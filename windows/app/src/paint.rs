@@ -110,10 +110,12 @@ pub struct Font {
     pub wrap: bool,
     /// Every letter is equally wide, for code.
     pub code: bool,
+    /// The font with the signs of Windows.
+    pub signs: bool,
 }
 
 pub fn font(size: f32, weight: i32) -> Font {
-    Font { size, weight, side: Side::Left, wrap: false, code: false }
+    Font { size, weight, side: Side::Left, wrap: false, code: false, signs: false }
 }
 
 impl Font {
@@ -123,6 +125,10 @@ impl Font {
 
     pub fn code(self) -> Font {
         Font { code: true, ..self }
+    }
+
+    pub fn signs(self) -> Font {
+        Font { signs: true, ..self }
     }
 
     pub fn wrap(self) -> Font {
@@ -187,7 +193,8 @@ pub struct Paint {
     /// How solid everything is that comes next.
     pub fade: f32,
     family: HSTRING,
-    formats: HashMap<(u32, i32, Side, bool, bool), IDWriteTextFormat>,
+    signs: HSTRING,
+    formats: HashMap<(u32, i32, Side, bool, bool, bool), IDWriteTextFormat>,
     pictures: HashMap<(String, u32), ID2D1Bitmap>,
 }
 
@@ -197,10 +204,11 @@ impl Paint {
             let writer: IDWriteFactory = DWriteCreateFactory(DWRITE_FACTORY_TYPE_SHARED)?;
             let mut fonts = None;
             writer.GetSystemFontCollection(&mut fonts, false)?;
-            let (mut at, mut found) = (0, false.into());
-            if let Some(fonts) = fonts {
-                let _ = fonts.FindFamilyName(w!("Segoe UI Variable Text"), &mut at, &mut found);
-            }
+            let has = |name: &str| {
+                let (mut at, mut found) = (0, false.into());
+                let _ = fonts.as_ref().map(|fonts| fonts.FindFamilyName(&HSTRING::from(name), &mut at, &mut found));
+                found.as_bool()
+            };
             Ok(Paint {
                 factory: D2D1CreateFactory(D2D1_FACTORY_TYPE_SINGLE_THREADED, None)?,
                 writer,
@@ -212,7 +220,9 @@ impl Paint {
                 used: SIZE::default(),
                 scale: 1.0,
                 fade: 1.0,
-                family: HSTRING::from(if found.as_bool() { "Segoe UI Variable Text" } else { "Segoe UI" }),
+                family: HSTRING::from(if has("Segoe UI Variable Text") { "Segoe UI Variable Text" } else { "Segoe UI" }),
+                // Windows 10 has the same signs under an older name.
+                signs: HSTRING::from(if has("Segoe Fluent Icons") { "Segoe Fluent Icons" } else { "Segoe MDL2 Assets" }),
                 formats: HashMap::new(),
                 pictures: HashMap::new(),
             })
@@ -401,13 +411,13 @@ impl Paint {
     }
 
     fn format(&mut self, font: Font) -> Option<IDWriteTextFormat> {
-        let key = ((font.size * 4.0) as u32, font.weight, font.side, font.wrap, font.code);
+        let key = ((font.size * 4.0) as u32, font.weight, font.side, font.wrap, font.code, font.signs);
         if let Some(known) = self.formats.get(&key) {
             return Some(known.clone());
         }
         let code = HSTRING::from("Consolas");
         unsafe {
-            let format = self.writer.CreateTextFormat(if font.code { &code } else { &self.family }, None, DWRITE_FONT_WEIGHT(font.weight), DWRITE_FONT_STYLE_NORMAL, DWRITE_FONT_STRETCH_NORMAL, font.size, w!("")).ok()?;
+            let format = self.writer.CreateTextFormat(if font.signs { &self.signs } else if font.code { &code } else { &self.family }, None, DWRITE_FONT_WEIGHT(font.weight), DWRITE_FONT_STYLE_NORMAL, DWRITE_FONT_STRETCH_NORMAL, font.size, w!("")).ok()?;
             let side: DWRITE_TEXT_ALIGNMENT = match font.side {
                 Side::Left => DWRITE_TEXT_ALIGNMENT_LEADING,
                 Side::Middle => DWRITE_TEXT_ALIGNMENT_CENTER,

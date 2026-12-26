@@ -2064,7 +2064,7 @@ pub fn title(facts: &Facts, tool: &str) -> String {
     facts.snapshot.rows.iter().find(|row| row.tool == tool).map_or_else(|| tool.to_string(), |row| row.title.clone())
 }
 
-pub const SMALL: Font = Font { size: 12.0, weight: 400, side: Side::Left, wrap: false, code: false };
+pub const SMALL: Font = Font { size: 12.0, weight: 400, side: Side::Left, wrap: false, code: false, signs: false };
 
 /// Games that turn with the mouse hide it.
 fn pointer() -> bool {

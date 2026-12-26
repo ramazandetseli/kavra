@@ -1,3 +1,21 @@
+# 0.31.0
+
+## English
+
+- Windows: the search finds the settings and tools of Windows, such as "sound settings", "dark mode" or "device manager". English and Turkish words both work.
+- It forgives a small typing mistake: "bluethooth" finds Bluetooth.
+- Files and folders show their real icons, and settings have the signs that Windows uses for them.
+- Apps that you have just installed are found within a minute or so, and well-known apps come first.
+- You can type "shut down", "restart", "sleep" or "lock". Shutting down and restarting ask once more.
+
+## Türkçe
+
+- Windows: arama artık Windows'un ayarlarını ve araçlarını buluyor. "Ses ayarları", "koyu mod" ya da "aygıt yöneticisi" yazman yeter. Türkçe de İngilizce de olur.
+- Küçük yazım hatalarını anlıyor: "bluethooth" yazsan da Bluetooth çıkar.
+- Dosya ve klasörler gerçek ikonlarıyla, ayarlar da Windows'un kendi işaretleriyle görünüyor.
+- Yeni kurduğun uygulama bir dakika kadar sonra bulunuyor, bilinen uygulamalar başta duruyor.
+- "Kapat", "yeniden başlat", "uyku" ya da "kilitle" yazabilirsin. Kapatmadan ve yeniden başlatmadan önce bir kez daha sorar.
+
 # 0.30.1
 
 ## English

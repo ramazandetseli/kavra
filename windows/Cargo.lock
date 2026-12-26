@@ -1824,7 +1824,7 @@ dependencies = [
 
 [[package]]
 name = "kavra"
-version = "0.30.1"
+version = "0.31.0"
 dependencies = [
  "arboard",
  "base64 0.22.1",

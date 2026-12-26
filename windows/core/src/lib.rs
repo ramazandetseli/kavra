@@ -10,6 +10,7 @@ pub mod live;
 pub mod logs;
 pub mod market;
 pub mod opencode;
+pub mod places;
 pub mod release;
 pub mod risk;
 pub mod search;

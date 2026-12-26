@@ -51,11 +51,29 @@ pub fn score(name: &str, asked: &str) -> u32 {
     if asked.chars().count() > 1 && name.contains(asked) {
         return 50;
     }
+    if asked.chars().count() > 3 && words().any(|word| near(word, asked)) {
+        return 40;
+    }
     let mut letters = name.chars();
     if asked.chars().count() > 2 && asked.chars().filter(|letter| *letter != ' ').all(|letter| letters.by_ref().any(|other| other == letter)) {
         return 10;
     }
     0
+}
+
+/// One slip of the finger away from the word or from its beginning: a letter too many, too few, wrong, or two in the wrong order.
+pub fn near(word: &str, asked: &str) -> bool {
+    let (word, asked): (Vec<char>, Vec<char>) = (word.chars().collect(), asked.chars().collect());
+    if word.first() != asked.first() {
+        return false;
+    }
+    let same = word.iter().zip(&asked).take_while(|(one, other)| one == other).count();
+    let (word, asked) = (&word[same..], &asked[same..]);
+    let begins = |word: &[char], asked: &[char]| word.starts_with(asked);
+    asked.is_empty()
+        || begins(word, &asked[1..])
+        || !word.is_empty() && (begins(&word[1..], asked) || begins(&word[1..], &asked[1..]))
+        || word.len() > 1 && asked.len() > 1 && word[0] == asked[1] && word[1] == asked[0] && begins(&word[2..], &asked[2..])
 }
 
 /// The answer to something like "12,5 * (3 + 4)". Nothing when it is not a sum.
@@ -182,6 +200,8 @@ mod tests {
         assert!(of("Not Defteri", "not") > of("Notion", "not") || of("Not Defteri", "not") == of("Notion", "not"));
         assert!(of("Hesap Makinesi", "hsp") > 0 && of("Chrome", "word") == 0 && of("Chrome", " ") == 0);
         assert!(of("Çizim", "ciz") == 100);
+        assert!(of("Spotify", "spotfy") == 40 && of("Discord", "dsicord") == 40 && of("Chrome", "chrmoe") == 40);
+        assert!(near("bluetooth", "bluethooth") && near("bluetooth", "bluetoot") && !near("bluetooth", "blackout") && !near("word", "chrome"));
     }
 
     #[test]

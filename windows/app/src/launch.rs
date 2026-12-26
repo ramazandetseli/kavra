@@ -1,13 +1,14 @@
 //! Kavra's own Start: type a few letters and open an app, a project, a file, a setting or a web page.
 use crate::bar::{aside, Act, Bar, Spot};
 use crate::config::{folder, home, note, Pin, Settings};
-use crate::paint::{font, Area, Colour, Side, AMBER, DIM, EMBER, ICE, LIGHT};
+use crate::paint::{font, Area, Colour, Side, DIM, EMBER, ICE, LIGHT};
 use crate::panel::sign;
 use crate::words::{self, l};
 use crate::{lock, news, shell, watch, KAVRA, LAUNCH};
 use kavra_core::choices::kind;
 use kavra_core::dock::Kind;
 use kavra_core::market::number;
+use kavra_core::places::{fits, Place, PLACES};
 use kavra_core::search::{fold, score, sum};
 use std::collections::HashMap;
 use std::path::PathBuf;
@@ -25,11 +26,10 @@ const COLUMNS: usize = 6;
 
 #[derive(Clone, Debug)]
 enum Face {
-    /// The icon of an app, by its key.
-    App(String),
-    /// A sheet with these letters on it.
-    Sheet(String),
-    Sign(&'static str),
+    /// The real icon of an app or a file: its key, and where Windows finds it.
+    App(String, String),
+    /// A letter of the font with the signs of Windows.
+    Glyph(char),
 }
 
 #[derive(Clone, Debug)]
@@ -66,28 +66,39 @@ fn count(key: &str) {
     let _ = std::fs::write(folder().join("usage.json"), serde_json::to_vec(&all).unwrap_or_default());
 }
 
-/// Settings and tools of Windows that people look for.
-fn tools() -> Vec<(&'static str, &'static str)> {
-    vec![
-        ("Wi-Fi", "ms-settings:network-wifi"),
-        ("Bluetooth", "ms-settings:bluetooth"),
-        (l("Display", "Ekran"), "ms-settings:display"),
-        (l("Sound", "Ses"), "ms-settings:sound"),
-        (l("Installed apps", "Yüklü uygulamalar"), "ms-settings:appsfeatures"),
-        ("Windows Update", "ms-settings:windowsupdate"),
-        (l("Battery and power", "Pil ve güç"), "ms-settings:powersleep"),
-        (l("Language and keyboard", "Dil ve klavye"), "ms-settings:regionlanguage"),
-        (l("Storage", "Depolama"), "ms-settings:storagesense"),
-        (l("Wallpaper", "Duvar kağıdı"), "ms-settings:personalization-background"),
-        (l("Notifications", "Bildirimler"), "ms-settings:notifications"),
-        (l("Mouse", "Fare"), "ms-settings:mousetouchpad"),
-        (l("Printers", "Yazıcılar"), "ms-settings:printers"),
-        (l("Windows settings", "Windows ayarları"), "ms-settings:"),
-        (l("Task Manager", "Görev Yöneticisi"), "taskmgr.exe"),
-        (l("Control Panel", "Denetim Masası"), "control.exe"),
-        (l("Recycle Bin", "Geri Dönüşüm Kutusu"), "shell:RecycleBinFolder"),
-    ]
+/// The pages and tools of Windows that fit, the best first.
+fn windows(asked: &str) -> Vec<Found> {
+    let mut all: Vec<(u32, &Place)> = PLACES.iter().map(|place| (fits(place, asked), place)).filter(|(fits, _)| *fits >= 40).collect();
+    all.sort_by_key(|(fits, _)| std::cmp::Reverse(*fits));
+    let found = all.into_iter().take(5).map(|(fits, place)| {
+        let (about, act) = match place.open.strip_prefix("power:") {
+            Some(what) => (l("This computer", "Bu bilgisayar"), Act::Power(what)),
+            None if place.open.starts_with("ms-settings") || place.open == "windowsdefender:" => (l("Windows settings", "Windows ayarı"), Act::Start(place.open.into())),
+            None => (l("Windows tool", "Windows aracı"), Act::Start(place.open.into())),
+        };
+        Found { title: l(place.en, place.tr).into(), about: about.into(), face: Face::Glyph(place.sign), act, score: fits * 2 }
+    });
+    found.collect()
 }
+
+/// Files of one kind share an icon. Only programs, shortcuts and the like have one of their own.
+fn file_face(path: &std::path::Path) -> Face {
+    let end = kind(path).to_lowercase();
+    let own = ["exe", "lnk", "ico", "url", "appref-ms", "msc"].contains(&end.as_str());
+    let open = path.to_string_lossy().into_owned();
+    if end.is_empty() || own { Face::App(format!("file {}", open.to_lowercase()), open) } else { Face::App(format!("kind {end}"), open) }
+}
+
+fn folder_face() -> Face {
+    let windows = std::env::var("SystemRoot").unwrap_or_else(|_| "C:\\Windows".into());
+    Face::App("kind folder".into(), format!("{windows}\\System32"))
+}
+
+/// Apps that most people look for come before the ones that only start with an A.
+const COMMON: [&str; 34] = [
+    "google chrome", "microsoft edge", "firefox", "opera", "brave", "whatsapp", "telegram", "discord", "spotify", "steam", "visual studio code", "cursor", "claude", "chatgpt", "word", "excel", "powerpoint", "outlook", "teams", "file explorer", "dosya gezgini", "windows explorer",
+    "settings", "ayarlar", "microsoft store", "photos", "fotograflar", "calculator", "hesap makinesi", "notepad", "not defteri", "snipping tool", "ekran alintisi araci", "paint",
+];
 
 fn web(engine: &str, text: &str) -> String {
     let start = match engine {
@@ -147,6 +158,25 @@ fn scan() {
     });
 }
 
+/// Looks again for apps, so one that was installed a minute ago is found.
+fn list() {
+    static LAST: std::sync::Mutex<Option<Instant>> = std::sync::Mutex::new(None);
+    let mut last = lock(&LAST);
+    if last.is_some_and(|time| time.elapsed() < Duration::from_secs(60)) {
+        return;
+    }
+    *last = Some(Instant::now());
+    drop(last);
+    std::thread::spawn(|| {
+        shell::com();
+        let all = shell::installed();
+        if !all.is_empty() {
+            *lock(&KAVRA.known) = all;
+            news();
+        }
+    });
+}
+
 fn place(path: &std::path::Path) -> String {
     let text = path.parent().map(|path| path.to_string_lossy().into_owned()).unwrap_or_default();
     let home = home().to_string_lossy().into_owned();
@@ -159,13 +189,13 @@ fn projects() -> Vec<Found> {
     let all = sessions.into_iter().filter(|work| !work.cwd.is_empty() && seen.insert(work.cwd.to_lowercase()));
     all.map(|work| {
         let name = work.cwd.rsplit(['/', '\\']).find(|part| !part.is_empty()).unwrap_or(&work.cwd).to_string();
-        Found { title: name, about: format!("{}, {}", work.tool.title(), words::ago(work.at)), face: Face::Sign("folder"), act: Act::Open(PathBuf::from(&work.cwd)), score: 0 }
+        Found { title: name, about: format!("{}, {}", work.tool.title(), words::ago(work.at)), face: folder_face(), act: Act::Open(PathBuf::from(&work.cwd)), score: 0 }
     })
     .collect()
 }
 
 fn app(pin: &Pin, score: u32) -> Found {
-    Found { title: pin.name.clone(), about: l("App", "Uygulama").into(), face: Face::App(pin.key.clone()), act: Act::Run(pin.clone()), score }
+    Found { title: pin.name.clone(), about: l("App", "Uygulama").into(), face: Face::App(pin.key.clone(), pin.open.clone()), act: Act::Run(pin.clone()), score }
 }
 
 fn tiles(settings: &Settings) -> Vec<Found> {
@@ -179,6 +209,12 @@ fn tiles(settings: &Settings) -> Vec<Found> {
             all.push(pin.clone());
         }
     }
+    let rank = |pin: &Pin| {
+        let name = fold(&pin.name);
+        COMMON.iter().position(|common| name == *common || name.ends_with(&format!(" {common}")) || name.starts_with(&format!("{common} "))).unwrap_or(COMMON.len())
+    };
+    let own = all.iter().take_while(|pin| used.contains_key(&pin.key) || pins.iter().any(|one| one.key == pin.key)).count();
+    all[own..].sort_by_key(rank);
     all.truncate(COLUMNS * 2);
     all.iter().map(|pin| app(pin, 0)).collect()
 }
@@ -195,10 +231,10 @@ fn find(text: &str, settings: &Settings) -> Vec<Found> {
         if !whole {
             shown = shown.trim_end_matches('0').to_string();
         }
-        all.push(Found { title: shown.clone(), about: l("Enter copies it", "Enter'a basınca kopyalanır").into(), face: Face::Sheet("=".into()), act: Act::Copy(shown), score: 500 });
+        all.push(Found { title: shown.clone(), about: l("Enter copies it", "Enter'a basınca kopyalanır").into(), face: Face::Glyph('\u{E8EF}'), act: Act::Copy(shown), score: 500 });
     }
     if let Some(page) = page(text.trim()) {
-        all.push(Found { title: text.trim().into(), about: l("Open this page", "Bu sayfayı aç").into(), face: Face::Sheet("WWW".into()), act: Act::Web(page), score: 400 });
+        all.push(Found { title: text.trim().into(), about: l("Open this page", "Bu sayfayı aç").into(), face: Face::Glyph('\u{E774}'), act: Act::Web(page), score: 400 });
     }
     let used = usage();
     let known = lock(&KAVRA.known).clone();
@@ -210,10 +246,9 @@ fn find(text: &str, settings: &Settings) -> Vec<Found> {
     if all.iter().any(|found| found.score >= 100) {
         all.retain(|found| found.score >= 100);
     }
-    all.extend(tools().into_iter().filter_map(|(name, open)| {
-        let fits = score(&fold(name), &asked);
-        (fits >= 50).then(|| Found { title: name.into(), about: "Windows".into(), face: Face::Sign("gear"), act: Act::Start(open.into()), score: fits * 2 })
-    }));
+    // An app that is there under the same name is better than its tool.
+    let names: Vec<String> = all.iter().map(|found| fold(&found.title)).collect();
+    all.extend(windows(&asked).into_iter().filter(|found| !names.contains(&fold(&found.title))));
     if settings.find_projects {
         all.extend(projects().into_iter().filter_map(|found| {
             let fits = score(&fold(&found.title), &asked);
@@ -225,8 +260,7 @@ fn find(text: &str, settings: &Settings) -> Vec<Found> {
         let mut files: Vec<(u32, &PathBuf)> = names.1.iter().filter_map(|(name, path)| Some((score(name, &asked), path)).filter(|(fits, _)| *fits >= 50)).collect();
         files.sort_by_key(|(fits, path)| (std::cmp::Reverse(*fits), path.as_os_str().len()));
         all.extend(files.into_iter().take(4).map(|(fits, path)| {
-            let end = kind(path).to_uppercase().chars().take(4).collect::<String>();
-            Found { title: path.file_name().map(|name| name.to_string_lossy().into_owned()).unwrap_or_default(), about: place(path), face: if end.is_empty() || path.is_dir() { Face::Sign("folder") } else { Face::Sheet(end) }, act: Act::Open(path.clone()), score: fits }
+            Found { title: path.file_name().map(|name| name.to_string_lossy().into_owned()).unwrap_or_default(), about: place(path), face: if path.is_dir() { folder_face() } else { file_face(path) }, act: Act::Open(path.clone()), score: fits }
         }));
     }
     all.sort_by_key(|found| std::cmp::Reverse(found.score));
@@ -237,7 +271,7 @@ fn find(text: &str, settings: &Settings) -> Vec<Found> {
         "yandex" => "Yandex",
         _ => "Google",
     };
-    all.push(Found { title: text.trim().into(), about: l(format!("Search with {name}"), format!("{name}'da ara").replace("Bing'da", "Bing'de").replace("Yandex'da", "Yandex'te")), face: Face::Sheet("WWW".into()), act: Act::Web(web(&settings.engine, text.trim())), score: 0 });
+    all.push(Found { title: text.trim().into(), about: l(format!("Search with {name}"), format!("{name}'da ara").replace("Bing'da", "Bing'de").replace("Yandex'da", "Yandex'te")), face: Face::Glyph('\u{E721}'), act: Act::Web(web(&settings.engine, text.trim())), score: 0 });
     all
 }
 
@@ -250,6 +284,7 @@ impl Bar {
         if self.settings.find_files {
             scan();
         }
+        list();
         let front = shell::front();
         // Whoever comes from the menu of Windows goes back to the window before it.
         let before = if shell::class(front) == "Windows.UI.Core.CoreWindow" { HWND::default() } else { front };
@@ -274,9 +309,10 @@ impl Bar {
 
     fn want_icons(&self) {
         let Some(launch) = &self.launch else { return };
-        let all = launch.tiles.iter().chain(&launch.rows).filter_map(|found| match &found.act {
-            Act::Run(pin) => Some((pin.key.clone(), pin.open.clone())),
-            _ => None,
+        let projects = if self.settings.find_projects { vec![folder_face()] } else { vec![] };
+        let all = launch.tiles.iter().chain(&launch.rows).map(|found| &found.face).chain(&projects).filter_map(|face| match face {
+            Face::App(key, open) => Some((key.clone(), open.clone())),
+            Face::Glyph(_) => None,
         });
         watch::want(all.collect());
     }
@@ -387,7 +423,7 @@ impl Bar {
         sign(&self.paint, "find", Area::new(field.x + 8.0, field.y, 34.0, field.h), DIM);
         let line = Area::new(field.x + 46.0, field.y, field.w - 60.0, field.h);
         if launch.text.is_empty() {
-            self.paint.text(l("Search apps, projects, files, or type a sum", "Uygulama, proje, dosya ara ya da hesap yaz"), line, font(15.0, 400), DIM);
+            self.paint.text(l("Search apps, settings, files, or type a sum", "Uygulama, ayar, dosya ara ya da hesap yaz"), line, font(15.0, 400), DIM);
         }
         let end = self.paint.measure(&launch.text, font(15.0, 500), 4000.0).0;
         let over = (end - line.w + 4.0).max(0.0);
@@ -428,7 +464,9 @@ impl Bar {
                 self.spot(&mut launch, place, at, found, picked);
                 self.draw_face(&found.face, Area::new(place.x + 10.0, place.y + 7.5, 28.0, 28.0));
                 self.paint.text(&found.title, Area::new(place.x + 50.0, place.y, place.w * 0.58 - 50.0, place.h), font(14.0, 500), LIGHT);
-                self.paint.text(&found.about, Area::new(place.x + place.w * 0.58 + 8.0, place.y, place.w * 0.42 - 20.0, place.h), font(12.0, 400).side(Side::Right), DIM);
+                let sure = matches!(found.act, Act::Power(what) if launch.sure == what);
+                let about = if sure { l("Press again to do it", "Emin misin? Bir daha bas") } else { &found.about };
+                self.paint.text(about, Area::new(place.x + place.w * 0.58 + 8.0, place.y, place.w * 0.42 - 20.0, place.h), font(12.0, 400).side(Side::Right), if sure { EMBER } else { DIM });
             }
         }
 
@@ -467,18 +505,17 @@ impl Bar {
 
     fn draw_face(&mut self, face: &Face, area: Area) {
         match face {
-            Face::App(key) => {
+            Face::App(key, _) => {
                 let pixels = self.icon_of(key);
                 match pixels.and_then(|pixels| self.paint.picture(&format!("find {} {key}", area.w), &pixels, area.w)) {
                     Some(picture) => self.paint.put(&picture, area, 1.0),
                     None => self.paint.fill(area, area.w * 0.24, Colour(0xffffff, 0.1)),
                 }
             }
-            Face::Sheet(end) => {
-                self.paint.fill(Area::new(area.x + area.w * 0.1, area.y, area.w * 0.8, area.h), 5.0, Colour(0xffffff, 0.15));
-                self.paint.text(end, area, font(8.5, 700).side(Side::Middle), AMBER);
+            Face::Glyph(sign) => {
+                self.paint.fill(area, area.w * 0.28, ICE.solid(0.16));
+                self.paint.text(&sign.to_string(), area, font((area.w * 0.57).round(), 400).side(Side::Middle).signs(), ICE);
             }
-            Face::Sign(name) => sign(&self.paint, name, area, AMBER),
         }
     }
 
@@ -492,7 +529,13 @@ impl Bar {
                 }
             }),
             Act::Web(page) | Act::Start(page) => aside(move || {
-                shell::open(&page);
+                let good = match page.strip_prefix("rundll32.exe ") {
+                    Some(what) => std::process::Command::new("rundll32.exe").arg(what).spawn().is_ok(),
+                    None => shell::open(&page),
+                };
+                if !good {
+                    note("could not open what was found");
+                }
             }),
             Act::Copy(text) => {
                 let done = arboard::Clipboard::new().and_then(|mut board| board.set_text(text.clone())).is_ok();

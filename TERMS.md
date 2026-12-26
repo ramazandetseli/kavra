@@ -20,7 +20,7 @@ Kavra is not made or approved by Anthropic, OpenAI, Google, Telegram, Apple or M
 
 | When | What goes | Where |
 |---|---|---|
-| Once a day, unless you turn it off | "One more computer", the version, the system, and whether it is the first time this week, this month or ever. No name, no number. | Our server |
+| Once a day, unless you turn it off | A count of how many people use Kavra: that one more computer used it today, the version, the system, and whether it is the first time this week, this month or ever. Not your name, and not what you do. | Our server |
 | Every hour, unless you turn it off | The question whether there is a new version | GitHub |
 | If Claude Code is already signed in on your computer | The question how much of your limit is left. Claude Code asks this itself. | Anthropic |
 | If you connect your phone | The messages between you and the bot, with the names of your projects and parts of your work | Telegram and our server |

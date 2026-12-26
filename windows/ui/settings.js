@@ -148,7 +148,7 @@ const pages = {
   },
   kavra: () => [make("h1", {}, "Kavra"), make("p", {}, L("The black island in the bar. Click it to see your latest work, tokens and what is left of your limits.", "Bardaki siyah ada. Tıklayınca son işlerin, token'ların ve kalan limitlerin açılır.")),
     flip(L("Show the island", "Adayı göster"), "island"),
-    flip(L("Count me in", "Kullananlar arasında say"), "count", L("Once a day Kavra tells its server that one more computer uses it, with the version and that it is Windows. No name, no number, nothing about you.", "Kavra günde bir kez sunucusuna bir bilgisayarın daha onu kullandığını söyler. Sürüm ve Windows olduğu gider. Ad, numara ya da seninle ilgili bir şey gitmez.")),
+    flip(L("Count me in", "Kullananlar arasında say"), "count", L("We count how many people use Kavra. Once a day only the version and that it is Windows goes along. This count does not tell us your name or what you do.", "Kaç kişinin Kavra kullandığını sayıyoruz. Günde bir kez sadece sürüm ve Windows olduğu gider. Bu sayımda adın ve ne yaptığın bize gelmez.")),
     row(L("Version", "Sürüm") + " " + version, make("button", { class: "soft", onclick: async event => {
       const button = event.target; button.disabled = true; button.textContent = L("Looking…", "Bakılıyor…")
       button.textContent = { newer: L("There is a new one, see the island", "Yenisi var, adaya bak"), current: L("Up to date", "Güncel") }[await invoke("look")] ?? L("GitHub did not answer", "GitHub cevap vermedi"); button.disabled = false

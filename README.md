@@ -193,7 +193,7 @@ Kavra speaks **English and Turkish**.
 - **The phone is off until you connect it,** and jobs, screen and files are closed until you open them.
 - **Only your own Telegram account** can reach your computer. The live screen checks this too, and its line is encrypted.
 - **Messages to the bot pass through Telegram and a [small server](relay/README.md)** of ours. It does not keep them, but whoever runs it could in theory read them or send some in your name. That is why those things start closed. You can also run your own.
-- **We count how many people use Kavra.** Once a day it says "one more", with the version and the system. No name, no number. You can turn it off in the settings.
+- **We count how many people use Kavra.** Once a day it says that one more computer used it, with the version and the system. This does not tell us your name or what you do. You can turn it off in the settings.
 
 What protects you, and honestly also what does not, is in [SECURITY.md](SECURITY.md). Every feature that uses the internet is listed in the [Mac guide](mac/README.md#privacy).
 

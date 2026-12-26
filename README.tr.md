@@ -193,7 +193,7 @@ Kavra **Türkçe ve İngilizce** konuşur.
 - **Telefon, sen bağlayana kadar kapalı.** İş verme, ekran ve dosyalar da sen açana kadar kapalı.
 - **Bilgisayarına sadece kendi Telegram hesabın ulaşır.** Canlı ekran da bunu kontrol eder, bağlantısı şifrelidir.
 - **Bota yazdıkların Telegram'dan ve bizim [küçük sunucumuzdan](relay/README.md#türkçe) geçer.** Sunucu bunları saklamaz ama işleten kişi teoride okuyabilir ya da senin adına mesaj gönderebilir. O yüzden bu özellikler kapalı başlar. İstersen kendi botunu kurarsın.
-- **Kaç kişinin kullandığını sayıyoruz.** Kavra günde bir kez "bir kişi daha" der, yanında sürüm ve sistem gider. Ad ve numara gitmez. Ayarlardan kapatabilirsin.
+- **Kaç kişinin kullandığını sayıyoruz.** Günde bir kez, bir bilgisayarın daha kullandığı haberi gelir, yanında sürüm ve sistem. Bu sayımda adın ve ne yaptığın bize gelmez. Ayarlardan kapatabilirsin.
 
 Seni neyin koruduğu, dürüstçe neyin korumadığı da [SECURITY.md](SECURITY.md#güvenlik) dosyasında. İnternet kullanan her özellik [Mac rehberinde](mac/README.tr.md#gizlilik) yazıyor.
 

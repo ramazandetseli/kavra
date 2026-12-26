@@ -396,7 +396,7 @@ private struct GeneralPage: View {
         Setting(title: L("Tell me about new versions", "Yeni sürüm çıkınca haber ver"), note: L("Kavra looks every hour and when the Mac wakes up.", "Kavra saatte bir ve Mac uyanınca bakar.")) {
             Flip(title: L("Tell me about new versions", "Yeni sürüm çıkınca haber ver"), on: store.updatesOn) { store.updatesOn.toggle() }
         }
-        Setting(title: L("Count me in", "Kullananlar arasında say"), note: L("Once a day Kavra tells its server that one more computer uses it, with the version and that it is a Mac. No name, no number, nothing about you.", "Kavra günde bir kez sunucusuna bir bilgisayarın daha onu kullandığını söyler. Sürüm ve Mac olduğu gider. Ad, numara ya da seninle ilgili bir şey gitmez.")) {
+        Setting(title: L("Count me in", "Kullananlar arasında say"), note: L("We count how many people use Kavra. Once a day only the version and that it is a Mac goes along. This count does not tell us your name or what you do.", "Kaç kişinin Kavra kullandığını sayıyoruz. Günde bir kez sadece sürüm ve Mac olduğu gider. Bu sayımda adın ve ne yaptığın bize gelmez.")) {
             Flip(title: L("Count me in", "Kullananlar arasında say"), on: store.counted) { store.counted.toggle() }
         }
         Setting(title: L("Version ", "Sürüm ") + Updater.version, note: store.updateNote) {

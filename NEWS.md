@@ -1,3 +1,13 @@
+# 0.30.1
+
+## English
+
+- The first screen now says in plain words that Kavra counts how many people use it, and that this count holds no name and nothing about what you do.
+
+## Türkçe
+
+- İlk açılış ekranında, kaç kişinin Kavra kullandığını saydığımız artık açıkça yazıyor. Bu sayımda adın ve ne yaptığın bize gelmez.
+
 # 0.30.0
 
 ## English

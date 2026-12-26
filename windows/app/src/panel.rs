@@ -100,7 +100,7 @@ fn wish(tool: &str) -> String {
 fn terms() -> [&'static str; 4] {
     [
         l("Kavra is free and needs no account. Your projects and what you write to the AI stay on this computer, unless you turn on something that needs them.", "Kavra ücretsiz, hesap istemez. Projelerin ve yapay zekaya yazdıkların bu bilgisayarda kalır. Sadece sen gerektiren bir özelliği açarsan dışarı çıkar."),
-        l("Once a day Kavra counts one more computer, without your name. You can turn that off in the settings.", "Kavra günde bir kez, adını vermeden \"bir bilgisayar daha\" diye sayılır. Bunu ayarlardan kapatabilirsin."),
+        l("We count how many people use Kavra. This count does not tell us your name or what you do. You can turn it off in the settings.", "Kaç kişinin Kavra kullandığını sayıyoruz. Bu sayımda adın ve ne yaptığın bize gelmez. İstersen ayarlardan kapatabilirsin."),
         l("If you connect your phone, messages pass through Telegram and our small server. If you also allow jobs and the screen, whoever opens your Telegram can use this computer. So lock your phone.", "Telefonunu bağlarsan mesajlar Telegram'dan ve bizim küçük sunucumuzdan geçer. İş verme ve ekranı da açarsan, Telegram'ına giren kişi bu bilgisayarı kullanabilir. Telefonunu kilitli tut."),
         l("You decide what the AI may do, so read it before you allow it, and keep a copy of important files. Kavra comes as it is, without a warranty. As far as the law allows, its developer is not liable for damage.", "Yapay zekanın neyi yapacağına sen izin verirsin. İzin vermeden oku, önemli dosyalarının yedeğini tut. Kavra olduğu gibi sunulur, garantisi yoktur. Yasanın izin verdiği ölçüde, oluşan zarardan geliştiricisi sorumlu değildir."),
     ]

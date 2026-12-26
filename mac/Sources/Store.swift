@@ -240,9 +240,9 @@ final class Store: ObservableObject {
     var wing: CGFloat { notch.height + 26 }
     var lively: Bool { watched || working || converting || showsSong?.playing == true }
     /// The tokens of today need nobody to sign in anywhere, so they stand beside the notch even when no limit is known.
-    var counted: Bool { tokensOn && snapshot.total > 0 }
-    var resting: Bool { mode == .closed && !lively && badges.isEmpty && !counted }
-    var counts: Bool { counted || (badges.isEmpty && lively) }
+    var tallied: Bool { tokensOn && snapshot.total > 0 }
+    var resting: Bool { mode == .closed && !lively && badges.isEmpty && !tallied }
+    var counts: Bool { tallied || (badges.isEmpty && lively) }
     /// The first limit stands left of the notch and the others right of it.
     private func reach(lively: Bool, counts: Bool) -> CGFloat {
         let sign = notch.height + 1

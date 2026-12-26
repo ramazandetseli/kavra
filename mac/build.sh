@@ -26,13 +26,22 @@ cat > "$app/Contents/Info.plist" <<'PLIST'
     <key>LSUIElement</key><true/>
     <key>NSAppTransportSecurity</key><dict><key>NSAllowsLocalNetworking</key><true/></dict>
     <key>NSHighResolutionCapable</key><true/>
-    <key>NSCameraUsageDescription</key><string>Kavra reads your lips while a question or a panel is open. A photo goes to your own Telegram chat only when you press Selfie or Photo of the screen on your phone.</string>
-    <key>NSAppleEventsUsageDescription</key><string>Kavra shows and controls your music, asks Finder which file you selected, and asks Pages, Keynote or Numbers to export it.</string>
-    <key>NSMicrophoneUsageDescription</key><string>Kavra listens only while you hold the right Option key.</string>
-    <key>NSSpeechRecognitionUsageDescription</key><string>Kavra turns what you whisper, or say from your phone, into text.</string>
+    <key>CFBundleDevelopmentRegion</key><string>en</string>
+    <key>NSCameraUsageDescription</key><string>Two uses, both only when you turn them on: reading your lips while a question or a panel is open, and one photo when you press Selfie or Photo of the screen on your phone. The lips are read on this Mac and nothing of it is kept. A photo goes only to your own Telegram chat. Without this the rest of Kavra works as before.</string>
+    <key>NSMicrophoneUsageDescription</key><string>Kavra listens only while you hold the right Option key and whisper. The sound becomes text and is not kept. Without this the rest of Kavra works as before.</string>
+    <key>NSSpeechRecognitionUsageDescription</key><string>Kavra turns what you whisper, or say in a voice message from your phone, into text. This Mac does it if it can. For some languages the sound goes to Apple. Kavra does not keep it.</string>
+    <key>NSAppleEventsUsageDescription</key><string>Kavra asks this app only for what you want at that moment: which song is playing, which file you have selected, or to export a document you dropped. It changes nothing else there.</string>
+    <key>NSDesktopFolderUsageDescription</key><string>Kavra opens this folder only for a project you work on there: it copies the project before a job from your phone, so that you can undo it, and converts files that you choose. The copies stay on this Mac.</string>
+    <key>NSDocumentsFolderUsageDescription</key><string>Kavra opens this folder only for a project you work on there: it copies the project before a job from your phone, so that you can undo it, and converts files that you choose. The copies stay on this Mac.</string>
+    <key>NSDownloadsFolderUsageDescription</key><string>Kavra opens this folder only for a project you work on there: it copies the project before a job from your phone, so that you can undo it, and converts files that you choose. The copies stay on this Mac.</string>
 </dict>
 </plist>
 PLIST
+# The reasons that macOS shows when it asks for a permission, in the language of the Mac.
+mkdir -p "$app/Contents/Resources/en.lproj" "$app/Contents/Resources/tr.lproj"
+cp words/en.strings "$app/Contents/Resources/en.lproj/InfoPlist.strings"
+cp words/tr.strings "$app/Contents/Resources/tr.lproj/InfoPlist.strings"
+plutil -lint "$app/Contents/Info.plist" "$app/Contents/Resources/"*.lproj/InfoPlist.strings
 if [ "$1" = pack ]; then
     codesign --force --sign - "$app"
     codesign --verify --strict "$app"

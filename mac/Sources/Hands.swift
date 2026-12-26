@@ -5,7 +5,7 @@ enum Hands {
     static var allowed: Bool { AXIsProcessTrusted() }
 
     static func askPermission() {
-        _ = AXIsProcessTrustedWithOptions(["AXTrustedCheckOptionPrompt": true] as CFDictionary)
+        Consent.first(.hands) { _ = AXIsProcessTrustedWithOptions(["AXTrustedCheckOptionPrompt": true] as CFDictionary) }
     }
 
     static var inTool: Bool {

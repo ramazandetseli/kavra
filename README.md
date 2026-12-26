@@ -197,7 +197,16 @@ Kavra speaks **English and Turkish**.
 
 What protects you, and honestly also what does not, is in [SECURITY.md](SECURITY.md). Every feature that uses the internet is listed in the [Mac guide](mac/README.md#privacy).
 
-**Which permissions does it ask for?** Windows asks for none. The Mac asks for *Screen Recording* and *Accessibility* only for the live screen and for control, and for the camera and microphone only for selfies, lips and whispers. You can say no to all of them and still see your limits.
+**Which permissions does it ask for?** Only when you use something that needs one. Kavra says why first, and you can say no: your tokens are counted anyway.
+
+| | Permission | What for |
+|---|---|---|
+| **Windows** | Location | Only when you open the Wi-Fi list on the Kavra bar. Windows 11 asks every program that lists the networks nearby. Kavra does not look up where you are, and the list stays on your computer. |
+| **Mac** | Accessibility | Music buttons, the ⌥ key, and typing or clicking for you. The keys you press are not kept. |
+| **Mac** | Screen Recording | Showing the screen to your own phone, when you ask for it there |
+| **Mac** | Camera | Lips, and a selfie that you ask for on your phone |
+| **Mac** | Microphone, Speech Recognition | Whispers and voice messages |
+| **Mac** | Folders, other apps | Copying a project before a job, converting files, showing the song |
 
 ## When something does not work
 

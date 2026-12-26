@@ -35,6 +35,8 @@ pub struct Settings {
     pub launcher: bool,
     /// The Windows key does too.
     pub winkey: bool,
+    /// The person has read why Windows asks for the location when the networks are shown.
+    pub air_told: bool,
     pub find_projects: bool,
     pub find_files: bool,
     pub engine: String,
@@ -88,6 +90,7 @@ impl Default for Settings {
             desk: true,
             launcher: true,
             winkey: true,
+            air_told: false,
             find_projects: true,
             find_files: true,
             engine: "google".into(),

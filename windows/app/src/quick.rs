@@ -222,6 +222,11 @@ impl Bar {
                     news();
                 });
             }
+            Act::Reveal => {
+                crate::change(|settings| settings.air_told = true);
+                lock(&SHARED).view = View::Asking;
+                stir();
+            }
             Act::Air(air) => {
                 let mut shared = lock(&SHARED);
                 if shared.joining {
@@ -347,7 +352,8 @@ impl Bar {
                     let open = shared.asking.as_ref().filter(|asking| all.iter().take(MOST).any(|air| air.ssid == asking.ssid));
                     all.len().min(MOST) as f32 * 40.0 + open.map_or(0.0, |_| if shared.trouble.is_some() { 72.0 } else { 50.0 }) + 10.0
                 }
-                View::Hidden => 100.0,
+                View::Why => 172.0,
+                View::Hidden => 154.0,
                 _ => 56.0,
             },
         }
@@ -486,7 +492,7 @@ impl Bar {
         };
         let (left, wide) = (area.x + 18.0, area.w - 36.0);
         let mut y = area.y + 50.0;
-        if matches!(view, View::On(_) | View::Off | View::Hidden) {
+        if matches!(view, View::On(_) | View::Off | View::Why | View::Hidden) {
             self.draw_switch(quick, Area::new(area.x + area.w - 92.0, area.y + 17.0, 40.0, 22.0), view != View::Off);
         }
         let say = match &view {
@@ -494,14 +500,28 @@ impl Bar {
             View::Without if self.tray.net.is_some() => l("Connected with a cable.", "Kabloyla bağlı."),
             View::Without => l("This computer has no Wi-Fi.", "Bu bilgisayarda Wi-Fi yok."),
             View::Off => l("Wi-Fi is off.", "Wi-Fi kapalı."),
-            View::Hidden => l("Windows shows the networks only to apps that may use the location. Allow it for desktop apps.", "Windows ağları sadece konum izni olan uygulamalara gösteriyor. Masaüstü uygulamalarına izin ver."),
+            View::Why => l(
+                "Windows may ask for your location now. It asks every program that lists the networks nearby, because their names can tell where you are. Kavra does not look up your place, and the list never leaves this computer. If you say no, the rest of Kavra works as before.",
+                "Windows şimdi konum izni isteyebilir. Yakındaki ağların adından yer tahmin edilebildiği için, ağları listeleyen her programa bunu soruyor. Kavra yerini öğrenmez, liste bilgisayarından çıkmaz. Hayır dersen Kavra'nın geri kalanı aynen çalışır.",
+            ),
+            View::Hidden => l(
+                "Windows shows the networks only with the location permission. If you allow it, Kavra sees their names, not your place. If you would rather not, choose your network in the settings of Windows.",
+                "Windows ağları konum izni olmadan göstermiyor. İzin verirsen Kavra ağların adını görür, yerini değil. Açmak istemezsen ağını Windows'un ayarından seç.",
+            ),
             View::On(all) if all.is_empty() => l("No network is near.", "Yakında ağ yok."),
             View::On(_) => "",
         };
         if !say.is_empty() {
-            self.paint.text(say, Area::new(left, y, wide, 52.0), font(13.0, 400).wrap(), DIM);
-            if view == View::Hidden {
-                self.pill(quick, "location", l("Open the setting", "Ayarı aç"), left + wide, area.y + area.h - 46.0, Some(Act::Start("ms-settings:privacy-location".into())));
+            self.paint.text(say, Area::new(left, y, wide, 140.0), font(13.0, 400).wrap(), DIM);
+            let first = match view {
+                View::Why => Some(("reveal", l("Show networks", "Ağları göster"), Act::Reveal)),
+                View::Hidden => Some(("location", l("Allow it", "İzni aç"), Act::Start("ms-settings:privacy-location".into()))),
+                _ => None,
+            };
+            if let Some((name, text, act)) = first {
+                let foot = area.y + area.h - 46.0;
+                let edge = self.pill(quick, name, text, left + wide, foot, Some(act));
+                self.pill(quick, "instead", l("Windows settings", "Windows ayarı"), edge - 8.0, foot, Some(Act::Start("ms-settings:network-wifi".into())));
             }
             return;
         }

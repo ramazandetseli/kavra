@@ -67,6 +67,7 @@ hook = ask(); until(asked); app.terminate(); app.wait(); say(ended(hook, 6) == "
 
 app = subprocess.Popen([program, "-toured", "NO", "-agreed", "1", "-AppleLanguages", "(en)"]); time.sleep(5); photo("tour.png"); app.kill()
 app = subprocess.Popen([program, "-toured", "YES", "-agreed", "0", "-AppleLanguages", "(tr)"]); time.sleep(5); photo("terms.png"); app.kill()
+app = subprocess.Popen([program, "--why", "-AppleLanguages", "(tr)"]); time.sleep(5); photo("why.png"); press = subprocess.run(["osascript", "-e", 'tell application "System Events" to key code 36'], capture_output=True, text=True, timeout=60); time.sleep(2); photo("why-screen.png"); app.kill()
 # An older Kavra finds this one on a small GitHub, takes its place and starts again.
 image = pathlib.Path(__file__).resolve().parent / "build/Kavra-mac.dmg"
 data, desk = image.read_bytes(), out.parent / "update"

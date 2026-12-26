@@ -198,6 +198,8 @@ pub enum Act {
     /// Plays through another speaker.
     Out(String),
     Radio(bool),
+    /// Show the networks now, although Windows may ask for the location.
+    Reveal,
     /// Opens a wireless network in the list, or joins a known one.
     Air(kavra_core::air::Air),
     Join,
@@ -1560,7 +1562,7 @@ impl Bar {
                 self.offer = lock(&KAVRA.offer).clone();
                 self.wake();
             }
-            Act::Mute(..) | Act::Out(_) | Act::Radio(_) | Act::Air(_) | Act::Join | Act::Part | Act::Seen => self.quick_act(act),
+            Act::Mute(..) | Act::Out(_) | Act::Radio(_) | Act::Reveal | Act::Air(_) | Act::Join | Act::Part | Act::Seen => self.quick_act(act),
             Act::Quit => unsafe { PostQuitMessage(0) },
         }
     }

@@ -15,6 +15,8 @@ pub enum View {
     Asking,
     /// No wireless card, or its service does not run.
     Without,
+    /// Windows is about to ask for the location. Nobody should have to guess why, so Kavra says it first.
+    Why,
     /// Windows keeps the list to itself until apps may know the location.
     Hidden,
     Off,
@@ -157,13 +159,21 @@ fn name(ssid: &DOT11_SSID) -> Vec<u8> {
 
 /// The networks around. `scan` asks the card to listen again, which takes some seconds.
 pub fn look(scan: bool) -> View {
+    // Since the end of 2024 Windows asks everybody who wants to see the names of the networks around.
+    let why = crate::shell::build() >= 25_977 && !crate::lock(&crate::KAVRA.settings).air_told;
     // The check script has no wireless card, so it brings its own networks.
     if let Some(all) = std::env::var("KAVRA_AIR").ok().filter(|_| std::env::var_os("KAVRA_CHECK_PORT").is_some()) {
+        if why {
+            return View::Why;
+        }
         return View::On(tidy(all.split('|').enumerate().map(|(at, name)| Air { ssid: name.into(), profile: (at < 2).then(|| name.into()), signal: 95 - at as u32 * 17, lock: [Lock::Wpa2, Lock::Wpa2, Lock::Wpa2, Lock::Open, Lock::Other][at.min(4)], on: at == 0 }).collect()));
     }
     let Some(radio) = Radio::open() else { return View::Without };
     if radio.off() {
         return View::Off;
+    }
+    if why {
+        return View::Why;
     }
     if scan {
         unsafe { call!(radio.all, "WlanScan", (HANDLE, *const GUID, *const c_void, *const c_void, *const c_void), radio.line, &radio.card, NONE, NONE, NONE) };

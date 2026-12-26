@@ -127,6 +127,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             Check.play(store, to: folder)
             exit(0)
         }
+        if CommandLine.arguments.contains(Consent.flag) {
+            return Consent.first(.hands) { Consent.first(.screen) { exit(0) } }
+        }
         let panel = Panel(contentRect: .zero, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
         panel.isOpaque = false
         panel.backgroundColor = .clear

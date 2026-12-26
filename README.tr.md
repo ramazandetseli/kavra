@@ -197,7 +197,16 @@ Kavra **Türkçe ve İngilizce** konuşur.
 
 Seni neyin koruduğu, dürüstçe neyin korumadığı da [SECURITY.md](SECURITY.md#güvenlik) dosyasında. İnternet kullanan her özellik [Mac rehberinde](mac/README.tr.md#gizlilik) yazıyor.
 
-**Hangi izinleri ister?** Windows'ta hiçbirini. Mac, *Ekran Kaydı* ve *Erişilebilirlik* iznini sadece canlı ekran ve yönetme için, kamera ve mikrofonu sadece selfie, dudak ve fısıltı için ister. Hepsine hayır desen de limitlerini görürsün.
+**Hangi izinleri ister?** Sadece izin gerektiren bir şeyi kullandığında ister. Önce nedenini söyler, hayır diyebilirsin. Token'ların yine sayılır.
+
+| | İzin | Ne için |
+|---|---|---|
+| **Windows** | Konum | Sadece Kavra barında Wi-Fi listesini açınca. Windows 11, yakındaki ağları listeleyen her programa bunu soruyor. Kavra nerede olduğunu öğrenmez, liste bilgisayarında kalır. |
+| **Mac** | Erişilebilirlik | Müzik düğmeleri, ⌥ tuşu, senin yerine yazmak ve tıklamak. Bastığın tuşlar saklanmaz. |
+| **Mac** | Ekran Kaydı | Telefonundan istediğinde ekranı kendi telefonuna göstermek |
+| **Mac** | Kamera | Dudak okumak ve telefonundan istediğin selfie |
+| **Mac** | Mikrofon, Konuşma Tanıma | Fısıltı ve sesli mesaj |
+| **Mac** | Klasörler, başka uygulamalar | İşten önce projeyi kopyalamak, dosya dönüştürmek, çalan şarkıyı göstermek |
 
 ## Bir şey çalışmazsa
 

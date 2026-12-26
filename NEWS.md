@@ -3,10 +3,14 @@
 ## English
 
 - The first screen now says in plain words that Kavra counts how many people use it, and that this count holds no name and nothing about what you do.
+- Before a permission is asked for, Kavra says what it is for, what it does not do and what happens if you say no.
+- Windows: the list of Wi-Fi networks explains why Windows asks for the location. Kavra does not look up where you are.
 
 ## Türkçe
 
 - İlk açılış ekranında, kaç kişinin Kavra kullandığını saydığımız artık açıkça yazıyor. Bu sayımda adın ve ne yaptığın bize gelmez.
+- Kavra izin istemeden önce ne için istediğini, ne yapmadığını ve hayır dersen ne olacağını söylüyor.
+- Windows: Wi-Fi listesi, Windows'un neden konum izni istediğini açıklıyor. Kavra nerede olduğunu öğrenmez.
 
 # 0.30.0
 

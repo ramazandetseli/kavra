@@ -1,0 +1,46 @@
+import AppKit
+
+/// Says why, before macOS asks. For these two macOS shows a question of its own without any reason in it.
+/// The reasons for the camera, the microphone, speech, folders and other apps stand in the question itself, from build.sh.
+enum Consent {
+    case hands, screen
+
+    /// `Kavra --why` only shows both, for the check script.
+    static let flag = "--why"
+    private static var said: [Consent] = []
+
+    /// Once each time Kavra runs. After that macOS is asked straight away.
+    static func first(_ what: Consent, then ask: @escaping () -> Void) {
+        guard !said.contains(what) else { return ask() }
+        said.append(what)
+        // Not in the middle of something else: everything goes on while the question waits for somebody.
+        RunLoop.main.perform(inModes: [.default]) {
+            let alert = NSAlert()
+            alert.messageText = what.title
+            alert.informativeText = what.reason
+            alert.addButton(withTitle: L("Continue", "Devam"))
+            alert.addButton(withTitle: L("Not now", "Şimdi değil"))
+            alert.window.level = .floating
+            NSApp.activate(ignoringOtherApps: true)
+            if alert.runModal() == .alertFirstButtonReturn { ask() }
+        }
+    }
+
+    private var title: String {
+        switch self {
+        case .hands: return L("Kavra needs the Accessibility permission for this", "Bunun için Erişilebilirlik izni gerekiyor")
+        case .screen: return L("Kavra needs the Screen Recording permission for this", "Bunun için Ekran Kaydı izni gerekiyor")
+        }
+    }
+
+    private var reason: String {
+        switch self {
+        case .hands:
+            return L("What for: pressing the music buttons, noticing the ⌥ key, typing and clicking when you ask for it, also from your phone.\n\nWhat it does not do: Kavra does not keep the keys you press and never reads or fills in passwords.\n\nWithout it: tokens, limits and Claude Code's questions work as before.\n\nmacOS asks next. Switch Kavra on there. You can switch it off again at any time under System Settings, Privacy & Security.",
+                     "Ne için: müzik düğmelerine basmak, ⌥ tuşunu fark etmek, sen istediğinde yazmak ve tıklamak. Telefonundan yaptıkların da buna dahil.\n\nNe yapmaz: Kavra bastığın tuşları saklamaz, şifre okumaz ve doldurmaz.\n\nVermezsen: token'lar, limitler ve Claude Code'un soruları aynen çalışır.\n\nŞimdi macOS soracak, orada Kavra'yı aç. İstediğin zaman Sistem Ayarları, Gizlilik ve Güvenlik bölümünden kapatabilirsin.")
+        case .screen:
+            return L("What for: your phone has asked to see this screen, as a live screen or a photo. Kavra uses this for nothing else.\n\nWhere it goes: only to your own Telegram account. The live screen passes through Cloudflare, a photo through Telegram.\n\nWithout it: everything else works as before.\n\nIf you did not ask for this on your phone, press Not now.\n\nmacOS asks next. Switch Kavra on there and open Kavra again.",
+                     "Ne için: telefonun bu ekranı görmek istedi, canlı ya da fotoğraf olarak. Kavra bunu başka bir şey için kullanmaz.\n\nNereye gider: sadece kendi Telegram hesabına. Canlı ekran Cloudflare'dan, fotoğraf Telegram'dan geçer.\n\nVermezsen: geri kalan her şey aynen çalışır.\n\nTelefonundan bunu sen istemediysen Şimdi değil'e bas.\n\nŞimdi macOS soracak, orada Kavra'yı aç, sonra Kavra'yı yeniden başlat.")
+        }
+    }
+}

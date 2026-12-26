@@ -147,7 +147,8 @@ hand("key", 0x1B); hand("move", 300, 200); hand("click"); await is(now => now.gr
 const near = by => { const { at: [x, y], wide } = item("tray"); return [x - wide / 2 + by, y] }
 // The icons grow on the way there and move the signs a little, so the hand looks once more before it presses.
 const touch = async by => { hand("move", ...near(by)); await nap(700); hand("move", ...near(by)); await nap(500); hand("click"); await nap(300) }
-await touch(10); await is(now => now.quick?.filter(spot => spot.name.startsWith("air ")).length === 5, "a click on the network shows the networks around"); await nap(500); photo("6-wifi.png")
+await touch(10); await is(now => now.quick?.some(spot => spot.name === "reveal"), "before Windows asks for the location, Kavra says why"); await nap(400); photo("6-wifi-why.png"); await press(spot("quick", "reveal").at)
+await is(now => now.quick?.filter(spot => spot.name.startsWith("air ")).length === 5, "a click on the network shows the networks around"); await nap(500); photo("6-wifi.png")
 await press(spot("quick", "air Komsu").at); await is(now => now.quick?.some(spot => spot.name === "join"), "a new one asks for its password"); say(hand("front") === "Kavra Bar", "with the keyboard"); hand("type", 0, 0, "gizli-sifre"); await nap(500); photo("6-wifi-key.png")
 say(!JSON.stringify(state()).includes("gizli") && !readFileSync(join(folder, "settings.json"), "utf8").includes("gizli"), "the password is written down nowhere")
 await press(spot("quick", "seen").at); await nap(300); photo("6-wifi-seen.png"); await press(spot("quick", "join").at); await nap(1500); photo("6-wifi-trouble.png"); hand("type", 0, 0, "{ESC}"); await is(now => !now.quick, "escape closes it")

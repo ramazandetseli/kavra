@@ -267,7 +267,7 @@ pub fn press(what: &str) {
     }
 }
 
-fn build() -> u32 {
+pub fn build() -> u32 {
     use windows::Win32::System::Registry::{RegGetValueW, HKEY_LOCAL_MACHINE, RRF_RT_REG_SZ};
     let mut buffer = [0u16; 32];
     let mut size = std::mem::size_of_val(&buffer) as u32;

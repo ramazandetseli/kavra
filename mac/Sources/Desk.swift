@@ -43,7 +43,7 @@ enum Desk {
 
     static func photo() -> Data? {
         guard CGPreflightScreenCaptureAccess() else {
-            DispatchQueue.main.async { CGRequestScreenCaptureAccess() }
+            DispatchQueue.main.async { Consent.first(.screen) { CGRequestScreenCaptureAccess() } }
             return nil
         }
         let url = FileManager.default.temporaryDirectory.appendingPathComponent("kavra-\(UUID().uuidString).jpg")
@@ -318,7 +318,7 @@ extension Store: LiveHost {
                      "Mac kilitli, gösterecek ekran yok. Önce kilidi oradan aç. Kendi kendine kilitlenmesin istersen Kavra'nın menüsünden Telefon için ekran hep açık kalsın'ı seç.")
         }
         guard CGPreflightScreenCaptureAccess() else {
-            CGRequestScreenCaptureAccess()
+            Consent.first(.screen) { CGRequestScreenCaptureAccess() }
             return P("On the Mac, allow Kavra under Privacy, Screen Recording, open Kavra again, then press Live screen.", "Mac'te Gizlilik, Ekran Kaydı bölümünden Kavra'ya izin ver, Kavra'yı kapatıp aç, sonra yine Canlı ekran'a bas.")
         }
         guard let tool = liveTool else { return P("The connection tool is missing.", "Bağlantı programı bulunamadı.") }

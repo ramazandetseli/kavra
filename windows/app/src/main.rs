@@ -109,6 +109,8 @@ pub struct Kavra {
     pub said: Mutex<Option<String>>,
     /// A job that is done, for the island.
     pub notice: Mutex<Option<String>>,
+    /// Windows that were asked to close and did not.
+    pub stuck: Mutex<Vec<isize>>,
     /// What Claude Code asks, the oldest first.
     pub asks: Mutex<Vec<kavra_core::door::Ask>>,
     /// What somebody has dropped on the island.

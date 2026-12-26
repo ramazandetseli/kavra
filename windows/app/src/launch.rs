@@ -70,7 +70,9 @@ fn count(key: &str) {
 fn windows(asked: &str) -> Vec<Found> {
     let mut all: Vec<(u32, &Place)> = PLACES.iter().map(|place| (fits(place, asked), place)).filter(|(fits, _)| *fits >= 40).collect();
     all.sort_by_key(|(fits, _)| std::cmp::Reverse(*fits));
-    let found = all.into_iter().take(5).map(|(fits, place)| {
+    // Next to a page that really fits, one that only fits a little is noise.
+    let least = all.first().map_or(0, |(fits, _)| fits.saturating_sub(16));
+    let found = all.into_iter().take_while(|(fits, _)| *fits >= least).take(5).map(|(fits, place)| {
         let (about, act) = match place.open.strip_prefix("power:") {
             Some(what) => (l("This computer", "Bu bilgisayar"), Act::Power(what)),
             None if place.open.starts_with("ms-settings") || place.open == "windowsdefender:" => (l("Windows settings", "Windows ayarı"), Act::Start(place.open.into())),

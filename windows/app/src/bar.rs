@@ -140,6 +140,8 @@ pub enum Act {
     Focus(isize),
     Pin(String, bool),
     Close(Vec<isize>),
+    /// Ends a program that did not close when it was asked.
+    End(Vec<isize>),
     Press(&'static str),
     Play(&'static str),
     Folder(String),
@@ -1192,6 +1194,10 @@ impl Bar {
                 if !app.windows.is_empty() {
                     let text = if app.windows.len() > 1 { l("Close all windows", "Tüm pencereleri kapat") } else { l("Close window", "Pencereyi kapat") };
                     all.push(Some((text.into(), Act::Close(app.windows.iter().map(|window| window.id).collect()))));
+                    let stuck: Vec<isize> = app.windows.iter().map(|window| window.id).filter(|id| lock(&KAVRA.stuck).contains(id) || shell::hung(*id)).collect();
+                    if !stuck.is_empty() && shell::endable(&app.key) {
+                        all.push(Some((l("Force to close, unsaved work is lost", "Zorla kapat, kaydedilmeyen gider").into(), Act::End(stuck))));
+                    }
                 }
                 return self.show_menu(Kind::App(at), all);
             }
@@ -1417,11 +1423,34 @@ impl Bar {
             Act::Focus(window) => shell::focus(window),
             Act::Close(windows) => {
                 // Windows does not let a normal program close one that runs as administrator, such as the Task Manager.
-                let kept: Vec<isize> = windows.into_iter().filter(|window| !shell::close(*window)).collect();
-                if !kept.is_empty() {
-                    aside(move || shell::close_as_admin(&kept));
-                }
+                let kept: Vec<isize> = windows.iter().copied().filter(|window| !shell::close(*window)).collect();
+                let name = self.apps.iter().find(|app| app.windows.iter().any(|window| windows.contains(&window.id))).filter(|app| shell::endable(&app.key)).map(|app| app.name.clone());
+                aside(move || {
+                    if !kept.is_empty() {
+                        return shell::close_as_admin(&kept);
+                    }
+                    // Some games do not listen. Then the menu gets a way to end them.
+                    std::thread::sleep(Duration::from_secs(5));
+                    let (stuck, asking) = shell::stubborn(&windows);
+                    if let Some(name) = name.filter(|_| !stuck.is_empty()) {
+                        let mut all = lock(&KAVRA.stuck);
+                        all.retain(|id| !stuck.contains(id));
+                        all.extend(stuck);
+                        let more = all.len().saturating_sub(50);
+                        all.drain(..more);
+                        drop(all);
+                        if asking {
+                            return;
+                        }
+                        *lock(&KAVRA.notice) = Some(l(format!("{name} did not close. Right-click it to force it"), format!("{name} kapanmadı. Sağ tıklayıp zorla kapat")));
+                        news();
+                    }
+                });
             }
+            Act::End(windows) => aside(move || {
+                shell::end(&windows);
+                watch::stir();
+            }),
             Act::Pin(key, on) => {
                 let pin = self.apps.iter().find(|app| app.key == key).filter(|_| on).map(|app| Pin { key: app.key.clone(), name: app.name.clone(), open: app.open.clone() });
                 crate::change(|settings| settings.pin(&key, pin));

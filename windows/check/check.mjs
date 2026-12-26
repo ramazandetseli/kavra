@@ -123,6 +123,12 @@ await press(spot("panel", "share").at)
 if (await until(() => existsSync(join(home, "Pictures", name)), "the week is saved")) { await nap(500); writeFileSync(join(out, "5-week.png"), readFileSync(join(home, "Pictures", name))) }
 await is(now => now.said, "and says so"); photo("5-said.png")
 await nap(1500); hand("move", 300, 200); hand("click"); await is(now => now.rise === 0, "a click elsewhere closes the island")
+{ const console = spawn("conhost.exe", ["cmd.exe", "/k", "title Kavra console"], { detached: true, stdio: "ignore" }); console.unref(); await is(now => now.apps.some(app => /\\(cmd|conhost)\.exe$/.test(app.key) && app.windows), "a console is on the bar"); photo("3-console.png")
+  const form = "Add-Type -AssemblyName System.Windows.Forms; $f = New-Object Windows.Forms.Form; $f.Text = 'Kavra game'; $f.Add_FormClosing({ $_.Cancel = $true }); $f.ShowDialog()"
+  const game = spawn("powershell.exe", ["-NoProfile", "-WindowStyle", "Hidden", "-Command", form], { detached: true, stdio: "ignore" }); game.unref(); await is(now => now.apps.some(app => app.key.endsWith("powershell.exe") && app.windows), "a program that does not want to close", 30000); await nap(1500)
+  const close = async word => { await press(item("powershell").at, "right"); await is(now => now.menu?.some(spot => spot.name.startsWith(word)), "its menu: " + word); await nap(300); if (word === "Force") photo("6-force.png"); await press(spot("menu", word).at) }
+  await close("Close"); hand("move", 300, 200); await press(item("notepad").at); await nap(6500); say(state().apps.some(app => app.key.endsWith("powershell.exe") && app.windows), "stays open when it is asked"); photo("6-stubborn.png"); await close("Force"); await is(now => !now.apps.some(app => app.key.endsWith("powershell.exe") && app.windows), "and is ended by force")
+  hand("move", 300, 200); try { process.kill(console.pid) } catch {} ; await nap(1500) }
 await press(item("notepad").at, "right"); await is(now => now.menu?.length > 3, "a right click opens the menu"); hand("move", ...spot("menu", "Keep").at); await nap(300); photo("6-menu.png")
 hand("move", 300, 200); hand("click"); await is(now => !now.menu, "and a click elsewhere closes it")
 

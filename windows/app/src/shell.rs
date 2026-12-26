@@ -18,7 +18,7 @@ use windows::Win32::UI::Shell::{
     SIGDN_PARENTRELATIVEPARSING, SIIGBF_BIGGERSIZEOK, SIIGBF_ICONONLY, SLGP_RAWPATH,
 };
 use windows::Win32::UI::WindowsAndMessaging::{
-    EnumWindows, GetClassNameW, GetForegroundWindow, GetWindow, GetWindowLongPtrW, GetWindowTextW, GetWindowThreadProcessId, IsIconic, IsWindowVisible, PostMessageW, SetForegroundWindow, ShowWindowAsync, GWL_EXSTYLE, GW_OWNER, SW_HIDE, SW_MINIMIZE, SW_RESTORE,
+    EnumWindows, GetClassNameW, GetForegroundWindow, GetWindow, GetWindowLongPtrW, GetWindowTextW, GetWindowThreadProcessId, IsHungAppWindow, IsIconic, IsWindow, IsWindowVisible, PostMessageW, SetForegroundWindow, ShowWindowAsync, GWL_EXSTYLE, GW_OWNER, SW_HIDE, SW_MINIMIZE, SW_RESTORE,
     SW_SHOWNORMAL, WM_CLOSE, WS_EX_APPWINDOW, WS_EX_TOOLWINDOW,
 };
 
@@ -123,6 +123,29 @@ pub fn of(id: u32) -> Option<(String, String)> {
     program.map(|program| (key_of(&program), program))
 }
 
+/// A program that does not let itself be looked at, such as one with more rights, still belongs on the bar. A console stays there too when the program that opened it has ended.
+fn stranger(window: HWND, id: u32) -> Option<(String, String)> {
+    let name = name_of(id).or_else(|| (class(window) == "ConsoleWindowClass").then(|| "cmd.exe".to_string()))?;
+    let system = std::env::var("SystemRoot").unwrap_or("C:\\Windows".into());
+    let open = [format!("{system}\\System32\\{name}"), format!("{system}\\{name}")].into_iter().find(|path| Path::new(path).is_file()).or_else(|| on_path(&name).map(|path| path.to_string_lossy().into_owned())).unwrap_or_else(|| name.clone());
+    Some((key_of(&open), open))
+}
+
+/// The name of the file that a process runs, from the list that everybody may read.
+fn name_of(id: u32) -> Option<String> {
+    use windows::Win32::System::Diagnostics::ToolHelp::{CreateToolhelp32Snapshot, Process32FirstW, Process32NextW, PROCESSENTRY32W, TH32CS_SNAPPROCESS};
+    unsafe {
+        let all = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0).ok()?;
+        let mut one = PROCESSENTRY32W { dwSize: std::mem::size_of::<PROCESSENTRY32W>() as u32, ..Default::default() };
+        let mut more = Process32FirstW(all, &mut one).is_ok();
+        while more && one.th32ProcessID != id {
+            more = Process32NextW(all, &mut one).is_ok();
+        }
+        let _ = CloseHandle(all);
+        more.then(|| text(&one.szExeFile))
+    }
+}
+
 /// What a window belongs to: its key, and what opens that app again.
 fn owner(window: HWND) -> Option<(String, String)> {
     let mut id = 0;
@@ -130,7 +153,7 @@ fn owner(window: HWND) -> Option<(String, String)> {
     if id == 0 || id == unsafe { GetCurrentProcessId() } {
         return None;
     }
-    let process = unsafe { OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, id).ok()? };
+    let Ok(process) = (unsafe { OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, id) }) else { return stranger(window, id) };
     let mut buffer = [0u16; 256];
     let mut size = buffer.len() as u32;
     let packaged = unsafe { GetApplicationUserModelId(process, &mut size, Some(PWSTR(buffer.as_mut_ptr()))).is_ok() };
@@ -138,7 +161,7 @@ fn owner(window: HWND) -> Option<(String, String)> {
     unsafe {
         let _ = CloseHandle(process);
     }
-    let program = program?;
+    let Some(program) = program else { return stranger(window, id) };
     let frame = program.to_lowercase().ends_with("\\applicationframehost.exe");
     let app = if packaged {
         Some(text(&buffer))
@@ -230,6 +253,11 @@ pub fn close(id: isize) -> bool {
 
 /// Asks once more with the rights of an administrator. Windows shows its own question first, and the person decides there.
 pub fn close_as_admin(windows: &[isize]) {
+    // Without /F the program is asked, not killed, so nothing unsaved is lost.
+    taskkill(&processes(windows), "");
+}
+
+fn processes(windows: &[isize]) -> Vec<u32> {
     let mut ids: Vec<u32> = windows
         .iter()
         .map(|window| {
@@ -237,15 +265,51 @@ pub fn close_as_admin(windows: &[isize]) {
             unsafe { GetWindowThreadProcessId(HWND(*window as *mut _), Some(&mut id)) };
             id
         })
-        .filter(|id| *id > 4)
+        .filter(|id| *id > 4 && *id != std::process::id())
         .collect();
     ids.sort_unstable();
     ids.dedup();
+    ids
+}
+
+/// The windows of these that are still there although they were asked to close, and whether their program is in front. Then it may only be asking whether to save.
+pub fn stubborn(windows: &[isize]) -> (Vec<isize>, bool) {
+    let front = processes(&[front().0 as isize]);
+    let left: Vec<isize> = windows.iter().copied().filter(|window| unsafe { IsWindow(Some(HWND(*window as *mut _))).as_bool() && IsWindowVisible(HWND(*window as *mut _)).as_bool() }).collect();
+    let asking = processes(&left).iter().any(|id| front.contains(id));
+    (left, asking)
+}
+
+/// Windows says that this window has not answered for some seconds.
+pub fn hung(window: isize) -> bool {
+    unsafe { IsHungAppWindow(HWND(window as *mut _)).as_bool() }
+}
+
+/// Whether a program may be ended by force. The desktop and the frame around all Store apps hang on more than their one window.
+pub fn endable(key: &str) -> bool {
+    !key.starts_with("app:") && !["\\explorer.exe", "\\applicationframehost.exe"].iter().any(|name| key.ends_with(name))
+}
+
+/// Ends the programs of these windows without asking them. Only the person can choose this, in the menu.
+pub fn end(windows: &[isize]) {
+    use windows::Win32::System::Threading::{TerminateProcess, PROCESS_TERMINATE};
+    let kept: Vec<u32> = processes(windows)
+        .into_iter()
+        .filter(|id| unsafe {
+            let Ok(process) = OpenProcess(PROCESS_TERMINATE, false, *id) else { return true };
+            let done = TerminateProcess(process, 1).is_ok();
+            let _ = CloseHandle(process);
+            !done
+        })
+        .collect();
+    taskkill(&kept, "/F ");
+}
+
+fn taskkill(ids: &[u32], how: &str) {
     if ids.is_empty() {
         return;
     }
-    // Without /F the program is asked, not killed, so nothing unsaved is lost.
-    let words = ids.iter().map(|id| format!("/PID {id}")).collect::<Vec<_>>().join(" ");
+    let words = how.to_string() + &ids.iter().map(|id| format!("/PID {id}")).collect::<Vec<_>>().join(" ");
     let tool = format!("{}\\System32\\taskkill.exe", std::env::var("windir").unwrap_or("C:\\Windows".into()));
     unsafe { ShellExecuteW(None, &HSTRING::from("runas"), &HSTRING::from(tool), &HSTRING::from(words), PCWSTR::null(), SW_HIDE) };
 }

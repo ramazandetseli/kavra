@@ -6,6 +6,7 @@
 - It forgives a small typing mistake: "bluethooth" finds Bluetooth.
 - Files and folders show their real icons, and settings have the signs that Windows uses for them.
 - Apps that you have just installed are found within a minute or so, and well-known apps come first.
+- A program that does not close when you ask it, such as some games, can be ended with a right click and "Force to close". Its unsaved work is lost, and the menu says so.
 - You can type "shut down", "restart", "sleep" or "lock". Shutting down and restarting ask once more.
 
 ## Türkçe
@@ -14,6 +15,7 @@
 - Küçük yazım hatalarını anlıyor: "bluethooth" yazsan da Bluetooth çıkar.
 - Dosya ve klasörler gerçek ikonlarıyla, ayarlar da Windows'un kendi işaretleriyle görünüyor.
 - Yeni kurduğun uygulama bir dakika kadar sonra bulunuyor, bilinen uygulamalar başta duruyor.
+- Bazı oyunlar gibi kapanmak istemeyen program, sağ tıklayıp "Zorla kapat" ile kapanıyor. Kaydetmediğin şey gider, menü bunu da yazıyor.
 - "Kapat", "yeniden başlat", "uyku" ya da "kilitle" yazabilirsin. Kapatmadan ve yeniden başlatmadan önce bir kez daha sorar.
 
 # 0.30.1

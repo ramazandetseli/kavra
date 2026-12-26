@@ -723,6 +723,8 @@ impl Bar {
                     }
                 }
             }
+            // Under a mouse on its way to an icon nothing may move.
+            Event::Tick(DONE) if self.mouse.is_some() || self.menu.is_some() => self.timer(DONE, 1200),
             Event::Tick(DONE) => {
                 self.stop(DONE);
                 self.notice = None;

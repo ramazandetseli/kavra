@@ -203,7 +203,7 @@ Seni neyin koruduğu, dürüstçe neyin korumadığı da [SECURITY.md](SECURITY.
 |---|---|---|
 | **Windows** | Konum | Sadece Kavra barında Wi-Fi listesini açınca. Windows 11, yakındaki ağları listeleyen her programa bunu soruyor. Kavra nerede olduğunu öğrenmez, liste bilgisayarında kalır. |
 | **Mac** | Erişilebilirlik | Müzik düğmeleri, ⌥ tuşu, senin yerine yazmak ve tıklamak. Bastığın tuşlar saklanmaz. |
-| **Mac** | Ekran Kaydı | Telefonundan istediğinde ekranı kendi telefonuna göstermek |
+| **Mac** | Ekran Kaydı | Telefonundan istediğinde ekranı kendi telefonuna göstermek, vurarak ekran görüntüsü almak |
 | **Mac** | Kamera | Dudak okumak ve telefonundan istediğin selfie |
 | **Mac** | Mikrofon, Konuşma Tanıma | Fısıltı ve sesli mesaj |
 | **Mac** | Klasörler, başka uygulamalar | İşten önce projeyi kopyalamak, dosya dönüştürmek, çalan şarkıyı göstermek |

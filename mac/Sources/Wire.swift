@@ -6,6 +6,9 @@ final class Line {
     private let queue = DispatchQueue(label: "kavra.line", qos: .userInteractive)
     private let guardian = NSLock()
     private var open = true
+    /// Whoever is there has shown who it is. Until then it has little time and may say only one short thing.
+    private var known = false
+    static let greeting = 10.0
 
     init(_ socket: Int32) {
         self.socket = socket
@@ -26,18 +29,22 @@ final class Line {
         open = false
     }
 
+    func trust() { known = true }
+
     func read(_ heard: (String) -> Void, sound: (Data) -> Void = { _ in }) {
         var whole = Data()
         var raw = false
-        while let head = Wire.take(2, from: socket) {
+        let end = Date().addingTimeInterval(Self.greeting)
+        func take(_ count: Int) -> [UInt8]? { Wire.take(count, from: socket, until: known ? .distantFuture : end) }
+        while let head = take(2) {
             let code = head[0] & 15
             var count = Int(head[1] & 127)
             guard head[1] & 128 != 0 else { break }
             if count > 125 {
-                guard let more = Wire.take(count == 126 ? 2 : 8, from: socket), more.count == 2 || more.prefix(4).allSatisfy({ $0 == 0 }) else { break }
+                guard let more = take(count == 126 ? 2 : 8), more.count == 2 || more.prefix(4).allSatisfy({ $0 == 0 }) else { break }
                 count = more.reduce(0) { $0 << 8 | Int($1) }
             }
-            guard count + whole.count <= 262_144, let mask = Wire.take(4, from: socket), var body = Wire.take(count, from: socket) else { break }
+            guard count + whole.count <= (known ? 262_144 : 16_384), known || code < 3, let mask = take(4), var body = take(count) else { break }
             for index in body.indices { body[index] ^= mask[index & 3] }
             if code == 8 { break }
             if code == 9 { send(10, Data(body)) }
@@ -80,6 +87,10 @@ final class Wire {
     private let page: (String) -> String
     private let joined: (Line) -> Void
     private var socket: Int32 = -1
+    /// One phone needs a few lines. Whoever opens hundreds only wants to keep the Mac busy.
+    private static let most = 32
+    private let gate = NSLock()
+    private var guests = 0
 
     init(secret: String, page: @escaping (String) -> String, joined: @escaping (Line) -> Void) {
         self.secret = secret
@@ -113,10 +124,26 @@ final class Wire {
                 let guest = accept(made, nil, nil)
                 if guest < 0 { break }
                 Self.limit(guest, seconds: 25)
-                Thread.detachNewThread { self.serve(guest) }
+                let room = self.count(1) <= Self.most
+                guard room else {
+                    _ = self.count(-1)
+                    _ = Foundation.close(guest)
+                    continue
+                }
+                Thread.detachNewThread {
+                    self.serve(guest)
+                    _ = self.count(-1)
+                }
             }
         }
         return true
+    }
+
+    private func count(_ more: Int) -> Int {
+        gate.lock()
+        defer { gate.unlock() }
+        guests += more
+        return guests
     }
 
     func stop() {
@@ -163,7 +190,8 @@ final class Wire {
 
     private static func head(from guest: Int32) -> String? {
         var data = Data()
-        while data.count < 16_384, let byte = take(1, from: guest) {
+        let end = Date().addingTimeInterval(25)
+        while data.count < 16_384, let byte = take(1, from: guest, until: end) {
             data += byte
             if data.suffix(4) == Data([13, 10, 13, 10]) { return String(decoding: data, as: UTF8.self) }
         }
@@ -182,10 +210,11 @@ final class Wire {
         #endif
     }
 
-    static func take(_ count: Int, from guest: Int32) -> [UInt8]? {
+    static func take(_ count: Int, from guest: Int32, until end: Date = .distantFuture) -> [UInt8]? {
         var bytes = [UInt8](repeating: 0, count: count)
         var done = 0
         while done < count {
+            guard Date() < end else { return nil }
             let got = bytes.withUnsafeMutableBytes { recv(guest, $0.baseAddress! + done, count - done, 0) }
             guard got > 0 else { return nil }
             done += got

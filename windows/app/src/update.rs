@@ -26,14 +26,20 @@ pub struct Offer {
 /// Windows brings this program along since 2018.
 pub fn curl(words: &[&str]) -> Command {
     let mut command = Command::new("curl.exe");
-    command.args(["--silent", "--fail", "--location", "--user-agent", "Kavra"]).args(words).stdin(Stdio::null()).stderr(Stdio::null()).creation_flags(0x0800_0000);
+    command.args(["--silent", "--fail", "--location", "--user-agent", "Kavra"]);
+    if !words.iter().any(|word| word.starts_with("http://127.0.0.1:")) {
+        command.args(["--proto", "=https", "--proto-redir", "=https"]);
+    }
+    command.args(words).stdin(Stdio::null()).stderr(Stdio::null()).creation_flags(0x0800_0000);
     command
 }
 
 pub fn ask() -> Option<Release> {
-    let place = std::env::var("KAVRA_RELEASES").unwrap_or(PLACE.into());
+    let other = std::env::var("KAVRA_RELEASES").ok().filter(|place| place.starts_with("http://127.0.0.1:"));
+    let near = other.is_some();
+    let place = other.unwrap_or(PLACE.into());
     let said = curl(&["--max-time", "20", &place]).output().map_err(|trouble| note(&format!("update: {trouble}"))).ok()?;
-    Release::read(&String::from_utf8_lossy(&said.stdout), words::turkish())
+    Release::read(&String::from_utf8_lossy(&said.stdout), words::turkish(), near)
 }
 
 /// Looks when Kavra starts and every hour after that.

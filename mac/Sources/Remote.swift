@@ -235,7 +235,7 @@ final class Remote {
     /// Tells the shared bot what this Mac can do, when that has changed.
     func tellState() {
         guard active, shared, var abilities = host?.abilities else { return }
-        if !full { for name in ["live_screen_view", "remote_control", "screen_jobs", "selfie", "screenshot", "process_management", "file_management"] { abilities[name] = "off" } }
+        if !full { for name in ["live_screen_view", "remote_control", "screen_jobs", "selfie", "screenshot", "process_management", "file_management", "clipboard", "file_receive", "voice_message"] { abilities[name] = "off" } }
         let telegram = telegram
         sender.async {
             guard abilities != self.told else { return }
@@ -422,6 +422,11 @@ final class Remote {
         switch news {
         case .update(let raw): Telegram.Incoming(raw).map(take)
         case .language(let language): speak(language)
+        case .bot(let id):
+            // Somebody who connected long ago does not know the number of the bot. A known one never changes.
+            guard saved.botID == nil else { return }
+            saved.botID = id
+            save()
         case .paired(let chat, let person), .hello(let chat?, let person):
             guard saved.chat == nil else {
                 sender.async { self.told = [:] }
@@ -458,8 +463,8 @@ final class Remote {
             return tell(P("This came while the Mac was off, so I did not do it: \(Telegram.clip(news.text ?? "", 200))\nSend it again if you still want it.",
                           "Bu mesaj Mac kapalıyken gelmiş, yapmadım: \(Telegram.clip(news.text ?? "", 200))\nHâlâ istiyorsan yeniden gönder."))
         }
-        if let voice = news.voice { return listen(voice, answers: news.answers) }
-        if let file = news.file { return fetch(file, name: news.name) }
+        if let voice = news.voice { return full ? listen(voice, answers: news.answers) : closed() }
+        if let file = news.file { return full ? fetch(file, name: news.name) : closed() }
         guard let text = news.text?.trimmingCharacters(in: .whitespacesAndNewlines), !text.isEmpty else { return }
         if text.hasPrefix("/start") { return welcome() }
         if !shared, ["/language", "/dil"].contains(text.lowercased()) { return askLanguage() }
@@ -477,11 +482,13 @@ final class Remote {
             let goal = text.dropFirst(word.count).trimmingCharacters(in: .whitespacesAndNewlines)
             return goal.isEmpty ? tell(P("Write the job after it: /job run the tests", "İşi yanına yaz: /is testleri çalıştır")) : draft(goal)
         }
+        // Even the clipboard is something that a phone could change on the Mac.
+        guard full else { return closed() }
         host?.copy(news.text ?? text)
         let id = next
         next += 1
         note(id, text, [])
-        tell(P("Copied to the Mac's clipboard.", "Mac'in panosuna kopyaladım."), !full ? [] : [[.init(title: P("Give it to Claude as a job", "Claude'a iş olarak ver"), data: "task:\(id)")]])
+        tell(P("Copied to the Mac's clipboard.", "Mac'in panosuna kopyaladım."), [[.init(title: P("Give it to Claude as a job", "Claude'a iş olarak ver"), data: "task:\(id)")]])
     }
 
     private func listen(_ voice: String, answers: Int64?) {
@@ -554,8 +561,8 @@ final class Remote {
 
     private func welcome() {
         if !full {
-            return greet(P("Connected to \(Relay.desk). I tell you when a job is done and when a limit runs low. Use the buttons for the rest. What you write here is copied to the Mac's clipboard.\n\nTo give jobs, see the screen or get files too, press Allow everything in Kavra on the Mac.",
-                           "\(Relay.desk) bağlandı. İş bitince ve limit azalınca haber veririm. Gerisi için alttaki düğmeleri kullan. Buraya yazdığın Mac'in panosuna kopyalanır.\n\nİş vermek, ekranı görmek ve dosya almak da istersen Mac'te Kavra'dan Her şeye izin ver'e bas."))
+            return greet(P("Connected to \(Relay.desk). I tell you when a job is done and when a limit runs low. Use the buttons for the rest.\n\nTo give jobs, see the screen or send text and files too, press Allow everything in Kavra on the Mac.",
+                           "\(Relay.desk) bağlandı. İş bitince ve limit azalınca haber veririm. Gerisi için alttaki düğmeleri kullan.\n\nİş vermek, ekranı görmek, yazı ve dosya göndermek de istersen Mac'te Kavra'dan Her şeye izin ver'e bas."))
         }
         greet(P("Connected to your Mac. What you write here is copied to the Mac's clipboard. To give Claude a job, start with /job. Use the buttons for the rest.",
                "Mac'ine bağlandın. Buraya yazdığın her şey Mac'in panosuna kopyalanır. Claude'a iş vermek için başına /is yaz. Gerisi için alttaki düğmeleri kullan."))
@@ -901,6 +908,7 @@ final class Remote {
         try? FileManager.default.createDirectory(at: asks, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
         let settings = folder.appendingPathComponent("remote-settings.json")
         try? Job.settings(binary: binary, asks: asks.path, sandbox: sandbox).write(to: settings, options: .atomic)
+        try? FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: settings.path)
         job.changed = { [weak self] job in self?.progress(job) }
         job.ended = { [weak self] job in
             self?.edited[job.id] = nil

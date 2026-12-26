@@ -9,6 +9,8 @@ enum Danger: String {
     case outside, net, hidden
 
     static let flag = "--risks"
+    /// The tools that take one file.
+    static let files = ["Read", "Edit", "MultiEdit", "Write", "NotebookEdit"]
 
     /// Where the command would run.
     struct Place {
@@ -31,8 +33,10 @@ enum Danger: String {
             return all
         }
         // A file is judged by its name. What is written into it is only text.
-        let file = ["Read", "Edit", "MultiEdit", "Write", "NotebookEdit"].contains(tool)
-        let text = file ? String(detail.split(separator: "\n", omittingEmptySubsequences: false).first ?? "") : detail
+        let name = String(detail.split(separator: "\n", omittingEmptySubsequences: false).first ?? "")
+        let file = files.contains(tool) && name != "{"
+        // In a list of fields each \\ stands there twice.
+        let text = file ? name : name == "{" ? detail.replacingOccurrences(of: "\\\\", with: "\\") : detail
         let plain = String(text.filter { !"\"'`^".contains($0) }.map { $0 == "\\" ? "/" : $0 })
 
         var secret = secrets.flatMap { $0.groups(0, in: plain) }.map { $0.trimmingCharacters(in: CharacterSet(charactersIn: ";|&(> \n\t")) }
@@ -48,9 +52,9 @@ enum Danger: String {
         look(text, place, &folder, &outside, 0)
         add(.outside, outside + system.groups(2, in: plain))
 
-        let links = link.groups(2, in: plain).filter { near.groups(0, in: $0).isEmpty }
+        let links = link.groups(2, in: plain).filter { !near($0) }
         var found = nets.flatMap { $0.groups(2, in: plain) }
-        if links.isEmpty, near.groups(0, in: plain).isEmpty { found += fetch.groups(2, in: plain) }
+        if links.isEmpty, !stays(plain) { found += fetch.groups(2, in: plain) }
         add(.net, found + links)
         add(.hidden, hides.groups(2, in: plain))
         return all
@@ -66,8 +70,8 @@ enum Danger: String {
         "(^|[^\\w.-])(gh" + flags + "[a-z]+)\\b",
     ].map(Rule.init)
     private static let fetch = Rule("(^|[^\\w.-])((curl|wget|iwr|irm|invoke-webrequest|invoke-restmethod|certutil)(\\.exe)?)(\\s|$)")
-    private static let link = Rule("\\b(https?|ftp|wss?|ssh|git)://([^\\s/:'\"\\\\)>]+)")
-    private static let near = Rule("\\b(localhost|127\\.0\\.0\\.1|0\\.0\\.0\\.0)\\b|\\[::1\\]")
+    private static let link = Rule("\\b(https?|ftp|wss?|ssh|git)://([^\\s/'\"\\\\)>?#]+)")
+    private static let host = Rule("^([a-z]+://)?([^/?#]+)")
     private static let secrets = [
         "(^|[\\s/~])(\\.ssh|\\.aws|\\.gnupg|\\.kube|\\.azure|\\.netrc|_netrc|\\.npmrc|\\.pypirc|\\.git-credentials|\\.pgpass|\\.vault-token)\\b",
         "\\bid_(rsa|dsa|ecdsa|ed25519)\\b",
@@ -95,6 +99,20 @@ enum Danger: String {
             let whole = text as NSString
             return form.matches(in: text, range: NSRange(location: 0, length: whole.length)).map { $0.range(at: part).location == NSNotFound ? "" : whole.substring(with: $0.range(at: part)) }
         }
+    }
+
+    /// Whether an address is this Mac itself. A name that only begins like it is somebody else's.
+    private static func near(_ host: String) -> Bool {
+        var bare = host.lowercased()
+        if let port = bare.range(of: ":[0-9]*$", options: .regularExpression) { bare.removeSubrange(port) }
+        return ["localhost", "127.0.0.1", "0.0.0.0", "[::1]"].contains(bare)
+    }
+
+    /// Whether all that a download names is this Mac. Whatever is not sure counts as the internet.
+    private static func stays(_ plain: String) -> Bool {
+        let hosts = plain.split(whereSeparator: \.isWhitespace).filter { !$0.hasPrefix("-") }.compactMap { host.groups(2, in: String($0)).first }
+        let strange = { (host: String) in host.contains { "$%@.".contains($0) } || host.count > 7 && host.allSatisfy { ("0"..."9").contains($0) } }
+        return hosts.contains(where: near) && !hosts.contains { !near($0) && strange($0) }
     }
 
     // MARK: paths

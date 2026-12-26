@@ -145,7 +145,8 @@ final class Pilot: ObservableObject {
         guard !busy, let plan, plan.options.indices.contains(index) else { return }
         chosen = index
         alive()
-        waiting = plan.options[index].risk(in: scene) != .free
+        // Nobody watches the notch when the wish came from the phone, so what opens the doors of the Mac asks there first.
+        waiting = plan.options[index].risk(in: scene) != .free || phone && plan.options[index].powerful(in: scene)
         let detail = plan.options[index].label + "\n" + plan.options[index].explain(in: scene, turkish: self.tongue)
         news(waiting ? .ask(detail) : .step(detail))
         guard !waiting else { return }

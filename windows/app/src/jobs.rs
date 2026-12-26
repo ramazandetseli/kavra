@@ -302,13 +302,15 @@ fn run(saved: &Saved, id: u32, goal: &str) -> Result<(), String> {
     std::fs::create_dir_all(asks()).map_err(wrong)?;
     let program = std::env::current_exe().map_err(wrong)?.to_string_lossy().into_owned();
     let settings = folder().join("job-settings.json");
-    std::fs::write(&settings, rules(&program, &asks().to_string_lossy()).to_string()).map_err(wrong)?;
+    let own = std::fs::read(crate::config::home().join(".claude/settings.json")).ok().and_then(|data| serde_json::from_slice(&data).ok()).unwrap_or(Value::Null);
+    std::fs::write(&settings, rules(&program, &asks().to_string_lossy(), &own).to_string()).map_err(wrong)?;
     let job = lock(&DESK).jobs[&id].clone();
     let resume = job.session.as_ref().filter(|session| session.chars().all(|letter| letter.is_ascii_alphanumeric() || letter == '-')).map(|session| format!(" --resume {session}")).unwrap_or_default();
     let how = "The user reads your answer on a phone. End with a short plain-text summary in the language of the user. Never delete files or throw changes away. Name what should be deleted instead.";
-    // Settings and servers that a project brings along could run commands without a question, so only the person's own count.
+    // Settings and servers that a project brings along could run commands without a question, and so could what the person has allowed
+    // at the computer once. So none are read, and the rules above bring along what is needed.
     let claude = crate::shell::on_path("claude").ok_or_else(|| l("Claude Code could not be started. Is it installed and signed in?", "Claude Code başlatılamadı. Kurulu ve oturumu açık mı?").to_string())?;
-    let line = format!("/D /S /C \"\"{}\" -p --setting-sources user --strict-mcp-config --output-format stream-json --verbose --permission-mode acceptEdits --append-system-prompt \"{how}\" --settings \"{}\"{resume}\"", claude.display(), settings.display());
+    let line = format!("/D /S /C \"\"{}\" -p --setting-sources \"\" --strict-mcp-config --output-format stream-json --verbose --permission-mode acceptEdits --append-system-prompt \"{how}\" --settings \"{}\"{resume}\"", claude.display(), settings.display());
     let mut child = Command::new("cmd").raw_arg(line).current_dir(&job.path).env("KAVRA_JOB", "1").stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::null()).creation_flags(NO_WINDOW).spawn().map_err(wrong)?;
     change(id, |job| job.process = child.id());
     let watching = saved.clone();
@@ -571,6 +573,12 @@ fn restore(copy: &Path, project: &Path) -> Result<PathBuf, String> {
     }
     for (file, _) in files(copy)? {
         let to = project.join(&file);
+        // A job could have put a link in the way that leads out of the project.
+        for part in file.ancestors().filter(|part| !part.as_os_str().is_empty()).map(|part| project.join(part)) {
+            if part.symlink_metadata().is_ok_and(|about| about.file_type().is_symlink()) {
+                std::fs::remove_file(&part).or_else(|_| std::fs::remove_dir(&part)).map_err(wrong)?;
+            }
+        }
         if !to.exists() {
             std::fs::create_dir_all(to.parent().unwrap_or(project)).map_err(wrong)?;
             std::fs::copy(copy.join(&file), to).map_err(wrong)?;

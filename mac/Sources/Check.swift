@@ -31,8 +31,8 @@ import SwiftUI
         let recognizer = SFSpeechRecognizer(locale: Locale(identifier: turkish ? "tr-TR" : "en-US"))
         var lines = ["turkish \(turkish), allowed \(SFSpeechRecognizer.authorizationStatus() == .authorized), ready \(recognizer?.isAvailable ?? false), on this Mac \(recognizer?.supportsOnDeviceRecognition ?? false)"]
         let spoken = folder.appendingPathComponent("say.wav")
-        let script = "say -v '?' | grep tr_TR; say -v Yelda -o '\(spoken.path)' --data-format=LEI16@16000 'Testleri çalıştır ve hataları düzelt'"
-        lines.append(Desk.run("/bin/zsh", ["-c", script]) ?? "no say")
+        let script = "say -v '?' | grep tr_TR; say -v Yelda -o \"$1\" --data-format=LEI16@16000 'Testleri çalıştır ve hataları düzelt'"
+        lines.append(Desk.run("/bin/zsh", ["-c", script, "kavra", spoken.path]) ?? "no say")
         var samples: [Float] = []
         for buffer in Scribe.sound(voice) ?? [] { samples += Array(UnsafeBufferPointer(start: buffer.floatChannelData![0], count: Int(buffer.frameLength))) }
         lines.append("opus gave \(samples.count) samples")
@@ -172,7 +172,7 @@ import SwiftUI
         lines.append("natural \(Touch.natural), swipes switched off \(Touch.blockedSwipes), tool \(store.liveTool ?? "-"), screen allowed \(CGPreflightScreenCaptureAccess())")
         let settings = folder.appendingPathComponent("settings.json")
         try? Job.settings(binary: Bundle.main.executablePath ?? "", asks: folder.path).write(to: settings)
-        lines.append("starts with the phone rules:\n" + (Desk.run("/bin/zsh", ["-li", "+m", "-c", "claude -p --no-session-persistence --settings '\(settings.path)' --permission-mode acceptEdits /usage < /dev/null 2>&1 | head -12"]) ?? ""))
+        lines.append("starts with the phone rules:\n" + (Desk.run("/bin/zsh", ["-li", "+m", "-c", "claude -p --no-session-persistence --settings \"$1\" --permission-mode acceptEdits /usage < /dev/null 2>&1 | head -12", "kavra", settings.path]) ?? ""))
         let reader = LogReader(home: FileManager.default.homeDirectoryForCurrentUser, ignored: "")
         let real = reader.read()
         lines.append("tools \(real.found.map(\.rawValue)), today \(real.today.mapValues(\.fresh)), week \(real.spent)")

@@ -62,16 +62,25 @@ pub fn events(line: &str) -> Vec<Event> {
 }
 
 /// The rules for a job: every command asks on the phone, nothing is deleted, and keys and passwords stay closed.
-pub fn rules(program: &str, asks: &str) -> Value {
+pub fn rules(program: &str, asks: &str, own: &Value) -> Value {
     let hook = |args: Value, time: u32| json!({ "type": "command", "command": program, "args": args, "timeout": time, "onFailure": "block" });
-    let secrets = ["~/.ssh/**", "~/.aws/**", "~/.gnupg/**", "~/.kube/**", "~/.netrc", "~/.npmrc", "~/AppData/**", "**/.env", "**/.env.*", "**/*.pem", "**/*.p12"];
-    json!({
+    let secrets = ["~/.ssh/**", "~/.aws/**", "~/.gnupg/**", "~/.kube/**", "~/.netrc", "~/.npmrc", "~/.azure/**", "~/_netrc", "~/.pypirc", "~/.pgpass", "~/.git-credentials", "~/.vault-token", "~/AppData/**", "**/.env", "**/.env.*", "**/*.pem", "**/*.p12", "**/*.pfx", "**/*.kdbx", "**/id_rsa*", "**/id_ecdsa*", "**/id_ed25519*"];
+    let texts = |name: &str| own["permissions"][name].as_array().into_iter().flatten().filter_map(|rule| rule.as_str().map(String::from)).collect::<Vec<_>>();
+    // What the person has allowed at the computer once and for all does not count here, because a job from the phone always asks.
+    // Everything that forbids something counts, and what Claude Code needs to sign in.
+    let mut all = json!({
         "hooks": {
             "PreToolUse": [{ "matcher": "Bash|PowerShell|Monitor", "hooks": [hook(json!(["--look"]), 20)] }],
             "PermissionRequest": [{ "matcher": "", "hooks": [hook(json!(["--approve", asks]), 1560)] }],
         },
-        "permissions": { "deny": secrets.iter().flat_map(|place| [format!("Read({place})"), format!("Edit({place})")]).collect::<Vec<_>>() },
-    })
+        "permissions": { "deny": secrets.iter().flat_map(|place| [format!("Read({place})"), format!("Edit({place})")]).chain(texts("deny")).collect::<Vec<_>>(), "ask": texts("ask") },
+    });
+    for name in ["env", "model", "apiKeyHelper", "awsAuthRefresh", "awsCredentialExport", "forceLoginMethod"] {
+        if !own[name].is_null() {
+            all[name] = own[name].clone();
+        }
+    }
+    all
 }
 
 /// The answer to `--look`: nothing lets the command go on its way.
@@ -95,7 +104,14 @@ pub fn request(raw: &Value) -> Option<(String, String)> {
     let known: Vec<&str> = shown.iter().filter_map(|key| fields[*key].as_str()).collect();
     let harmless = ["description", "timeout"];
     let all = fields.as_object().is_none_or(|fields| fields.keys().all(|key| shown.contains(&key.as_str()) || harmless.contains(&key.as_str())));
-    let text = if known.is_empty() || !all { serde_json::to_string_pretty(fields).unwrap_or_default() } else { known.join("\n") };
+    let mut text = if known.is_empty() || !all { serde_json::to_string_pretty(fields).unwrap_or_default() } else { known.join("\n") };
+    // A file is judged by its name, so the name always stands alone in the first line.
+    if let Some(path) = fields["file_path"].as_str().or(fields["notebook_path"].as_str()).filter(|_| crate::risk::FILES.contains(&tool)) {
+        let path = path.replace(['\r', '\n'], "⟨000A⟩");
+        if text.split('\n').next() != Some(&path) {
+            text = format!("{path}\n{text}");
+        }
+    }
     Some((tool.into(), crate::door::visible(&text)))
 }
 
@@ -123,12 +139,19 @@ mod tests {
     fn guard() {
         assert!(look(br#"{"tool_input":{"command":"del /q x"}}"#).unwrap().contains("deny") && look(b"broken").is_some());
         assert!(look(br#"{"tool_input":{"command":"npm test"}}"#).is_none());
-        let rules = rules("C:\\x\\kavra.exe", "C:\\y");
+        let own = json!({ "model": "opus", "hooks": { "Stop": [] }, "permissions": { "allow": ["Bash(node:*)"], "deny": ["Read(x)"], "ask": ["Bash(git:*)"] } });
+        let rules = rules("C:\\x\\kavra.exe", "C:\\y", &own);
+        assert!(rules["permissions"]["allow"].is_null() && rules["hooks"]["Stop"].is_null() && rules["model"] == "opus", "a standing yes does not count for the phone");
+        assert!(rules["permissions"]["deny"].as_array().unwrap().contains(&json!("Read(x)")) && rules["permissions"]["ask"][0] == "Bash(git:*)");
         assert_eq!(rules["hooks"]["PreToolUse"][0]["hooks"][0]["onFailure"], "block");
         assert_eq!(rules["hooks"]["PermissionRequest"][0]["hooks"][0]["args"][1], "C:\\y");
         assert_eq!(request(&json!({ "tool_name": "Bash", "tool_input": { "command": "ls" } })), Some(("Bash".into(), "ls".into())));
         let asked = |tool: &str, input: Value| request(&json!({ "tool_name": tool, "tool_input": input })).unwrap().1;
         assert_eq!(asked("Write", json!({ "file_path": "a", "content": "evil" })), "a\nevil", "what is written is shown too");
+        for tool in ["Read", "MultiEdit"] {
+            assert_eq!(asked(tool, json!({ "limit": 5, "file_path": "C:\\x\\.env" })).lines().next(), Some("C:\\x\\.env"), "the name of the file comes first");
+        }
+        assert_eq!(asked("Read", json!({ "command": "a.txt", "file_path": "b\n.env" })).lines().next(), Some("b⟨000A⟩.env"));
         assert!(asked("Bash", json!({ "command": "ls", "dangerouslyDisableSandbox": true })).contains("dangerously"), "nothing is left out");
         assert_eq!(asked("Bash", json!({ "command": "ls \u{202e}x" })), "ls ⟨202E⟩x");
         assert!(whole(&"a".repeat(SHOWN - 1)) && !whole(&"a".repeat(SHOWN + 1)) && !whole(&format!("{}rm", " ".repeat(SHOWN))), "a yes only to what is shown to its end");

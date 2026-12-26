@@ -78,7 +78,15 @@
   ["Bash", "eval_test.sh", ""],
   ["Bash", "node evaluate.js", ""],
   ["Bash", "ls -e", ""],
-  ["Bash", "make -j4 && ./run --input=../data/x.csv", "outside"]
+  ["Bash", "make -j4 && ./run --input=../data/x.csv", "outside"],
+  ["Bash", "curl https://localhost.evil.example/x", "net"],
+  ["Bash", "curl http://localhost:3000@evil.example/", "net"],
+  ["Bash", "curl evil.example # localhost", "net"],
+  ["Bash", "curl 3221226219 localhost", "net"],
+  ["Bash", "curl http://127.0.0.1:8080/a && curl evil.example", "net"],
+  ["Bash", "curl http://[::1]:3000/a", ""],
+  ["Read", "/Users/ann/.ssh/id_rsa\n{\n  \"file_path\": \"/Users/ann/.ssh/id_rsa\",\n  \"limit\": 5\n}", "secret outside"],
+  ["MultiEdit", "{\n  \"edits\": [],\n  \"path\": \"/Users/ann/.zshrc\"\n}", "outside"]
  ],
  "windows": [
   ["Bash", "npm test", ""],
@@ -155,6 +163,14 @@
   ["Bash", "eval_test.sh", ""],
   ["Bash", "node evaluate.js", ""],
   ["Bash", "ls -e", ""],
-  ["Bash", "make -j4 && ./run --input=../data/x.csv", "outside"]
+  ["Bash", "make -j4 && ./run --input=../data/x.csv", "outside"],
+  ["Bash", "curl https://localhost.evil.example/x", "net"],
+  ["Bash", "curl http://localhost:3000@evil.example/", "net"],
+  ["Bash", "curl evil.example # localhost", "net"],
+  ["Bash", "curl 3221226219 localhost", "net"],
+  ["Bash", "curl http://127.0.0.1:8080/a && curl evil.example", "net"],
+  ["Bash", "curl http://[::1]:3000/a", ""],
+  ["Read", "C:\\Users\\ann\\.ssh\\id_rsa\n{\n  \"limit\": 5\n}", "secret outside"],
+  ["MultiEdit", "{\n  \"edits\": [],\n  \"path\": \"D:\\\\x\\\\a.txt\"\n}", "outside"]
  ]
 }

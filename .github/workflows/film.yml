@@ -11,7 +11,7 @@ jobs:
     defaults: { run: { shell: bash, working-directory: film } }
     env: { GH_TOKEN: "${{ github.token }}" }
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - name: Kavra as people get it
         run: |
           gh release download v0.28.1 -p Kavra-windows.exe && ./Kavra-windows.exe //S; sleep 12; ls "$LOCALAPPDATA/Kavra"
@@ -29,7 +29,7 @@ jobs:
           Start-Process -Wait cable/VBCABLE_Setup_x64.exe "-i","-h"
           Start-Sleep 5; Restart-Service audiosrv -Force
       - run: for one in tr en; do timeout 420 node windows.mjs "$LOCALAPPDATA/Kavra/kavra.exe" out $one 2>&1 | tee -a out-$one.txt || true; taskkill //IM kavra.exe //F || true; sleep 4; done; mkdir -p out; cp out-*.txt out/
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: always()
         with: { name: windows, path: film/out }
   mac:
@@ -38,12 +38,12 @@ jobs:
     defaults: { run: { working-directory: film } }
     env: { GH_TOKEN: "${{ github.token }}" }
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - run: |
           gh release download v0.28.1 -p Kavra-mac.dmg; hdiutil attach -nobrowse Kavra-mac.dmg; cp -R /Volumes/Kavra/Kavra.app /tmp/; xattr -dr com.apple.quarantine /tmp/Kavra.app || true
           which ffmpeg || brew install ffmpeg
           for one in tr en; do python3 mac.py /tmp/Kavra.app/Contents/MacOS/Kavra out $one 2>&1 | tee -a out-$one.txt; sleep 3; done; cp out-*.txt out/
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: always()
         with: { name: mac, path: film/out }
   keep:
@@ -52,7 +52,7 @@ jobs:
     runs-on: ubuntu-latest
     permissions: { contents: write }
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with: { path: all }
       - run: |
           cd all && git init -qb films && git add . && git -c user.name=Kavra -c user.email=noreply@github.com commit -qm "Films of ${GITHUB_SHA::7}"

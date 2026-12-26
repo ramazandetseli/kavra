@@ -172,10 +172,11 @@ final class Live {
             if known { return self.hear(raw, line) }
             guard let hello = raw["hello"] as? String, Self.trusted(hello, by: proof, chat: chat, since: since) else { return line.close() }
             known = true
+            line.trust()
             self.join(line, video: raw["video"] as? Bool ?? false, round: current)
         }, sound: { data in
             guard known, data.count <= 65_536 else { return }
-            DispatchQueue.main.async { self.host?.sound(data) }
+            self.mine(line) { self.host?.sound(data) }
         })
         hot.async {
             guard self.line === line else { return }
@@ -204,6 +205,8 @@ final class Live {
             if let old = self.line {
                 old.send(json: ["taken": true])
                 self.camera.stop()
+                // The words need a moment to get there.
+                self.hot.asyncAfter(deadline: .now() + 0.2) { old.close() }
             }
             self.line = line
             self.pace = Pace()
@@ -229,6 +232,11 @@ final class Live {
         }
     }
 
+    /// Only the phone that watches now may do something. One that was replaced may not.
+    private func mine(_ line: Line, _ act: @escaping () -> Void) {
+        hot.async { if self.line === line { DispatchQueue.main.async(execute: act) } }
+    }
+
     private func hear(_ raw: [String: Any], _ line: Line) {
         if raw["beat"] != nil { return line.send(json: ["beat": 1]) }
         if let number = raw["got"] as? Int {
@@ -240,13 +248,13 @@ final class Live {
         }
         if raw["fresh"] != nil { return hot.async { if self.line === line { self.camera.fresh() } } }
         if let voice = raw["voice"] as? String {
-            return DispatchQueue.main.async {
+            return mine(line) {
                 guard voice == "start" else { return self.host?.hush(keep: voice == "stop") ?? () }
                 self.host?.listen(said: { line.send(json: ["said": $0, "end": $1]) }, failed: { line.send(json: ["deaf": $0]) })
             }
         }
-        if let text = raw["job"] as? String, !text.isEmpty { return DispatchQueue.main.async { self.host?.write(text) } }
-        if let data = raw["tap"] as? String, let card = Telegram.number(raw["on"]) { return DispatchQueue.main.async { self.host?.tap(data, on: card) } }
+        if let text = raw["job"] as? String, !text.isEmpty { return mine(line) { self.host?.write(text) } }
+        if let data = raw["tap"] as? String, let card = Telegram.number(raw["on"]) { return mine(line) { self.host?.tap(data, on: card) } }
         guard let act = Act(raw) else { return }
         hot.async {
             guard self.line === line, let spot = self.host?.act(act) else { return }

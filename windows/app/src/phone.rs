@@ -150,8 +150,8 @@ fn features(saved: &Saved) -> Value {
         "weekly_report": "on",
         "music_control": "on",
         "lock_computer": "on",
-        "clipboard": "on",
-        "file_receive": "on",
+        "clipboard": allowed("on"),
+        "file_receive": allowed("on"),
         "own_bar": switched(settings.taskbar),
         "own_search": switched(settings.taskbar && settings.launcher),
     })
@@ -289,10 +289,13 @@ fn titles() -> [&'static str; 6] {
 fn welcome(saved: &Saved) {
     let keys: Vec<Vec<Value>> = titles().chunks(2).map(|row| row.iter().map(|title| json!({ "text": title })).collect()).collect();
     let name = desk();
-    let text = l(
+    let text = if !saved.full { l(
+        format!("Connected to {name}. I tell you when a job is done and when a limit runs low. Use the buttons for the rest.\n\nTo give jobs, see the screen or send text and files too, open Phone in Kavra's settings on the computer and switch it on."),
+        format!("{name} bağlandı. İş bitince ve limit azalınca haber veririm. Gerisi için alttaki düğmeleri kullan.\n\nİş vermek, ekranı görmek, yazı ve dosya göndermek de istersen bilgisayarda Kavra'nın ayarlarından Telefon'u aç, izni ver."),
+    ) } else { l(
         format!("Connected to {name}. I tell you when a job is done and when a limit runs low. Use the buttons for the rest. What you write here is copied to the computer's clipboard, and a file you send goes to its Downloads."),
         format!("{name} bağlandı. İş bitince ve limit azalınca haber veririm. Gerisi için alttaki düğmeleri kullan. Buraya yazdığın bilgisayarın panosuna kopyalanır, gönderdiğin dosya İndirilenler'e gider."),
-    );
+    ) };
     // The server puts the buttons under it, with a lock on what this computer cannot do. An older one leaves that to us.
     let known = tell_state(saved);
     saved.write(&text, (!known).then(|| json!({ "keyboard": keys, "resize_keyboard": true, "is_persistent": true })));
@@ -310,8 +313,12 @@ fn update(update: &Value, feature: Option<&str>) {
     let Some(saved) = paired() else { return };
     let query = &update["callback_query"];
     let message = if query.is_null() { &update["message"] } else { &query["message"] };
-    if message["chat"]["id"].as_i64() != Some(saved.chat) || message["chat"]["type"] != "private" {
+    if message["chat"]["id"].as_i64() != Some(saved.chat) || message["chat"]["type"] != "private" || (if query.is_null() { message } else { query })["from"]["id"].as_i64() != Some(saved.chat) {
         return;
+    }
+    // Something old could start something that nobody expects any more.
+    if query.is_null() && message["date"].as_i64().is_some_and(|date| chrono::Local::now().timestamp() - date > 600) {
+        return saved.write(l("This came too late, so I did not do it. Send it again if you still want it.", "Bu mesaj çok geç geldi, yapmadım. Hâlâ istiyorsan yeniden gönder."), None);
     }
     if !query.is_null() {
         saved.post("/call/answerCallbackQuery", &json!({ "callback_query_id": query["id"] }));
@@ -344,6 +351,9 @@ fn update(update: &Value, feature: Option<&str>) {
     let document = &message["document"];
     let photo = message["photo"].as_array().and_then(|sizes| sizes.last());
     if let Some(id) = document["file_id"].as_str().or(photo.and_then(|photo| photo["file_id"].as_str())) {
+        if !saved.full {
+            return closed(&saved);
+        }
         return fetch(&saved, id, document["file_name"].as_str());
     }
     let Some(text) = message["text"].as_str().map(str::trim).filter(|text| !text.is_empty()) else {
@@ -390,11 +400,12 @@ fn update(update: &Value, feature: Option<&str>) {
             shell::lock_desk();
             saved.write(l("Locking the computer.", "Bilgisayarı kilitliyorum."), None);
         }
-        _ if !saved.full && ["/job", "/is", "/iş"].iter().any(|word| text.starts_with(word)) => closed(&saved),
-        _ if saved.full && jobs::hear(&saved, text) => {}
+        // Even the clipboard is something that a phone could change on the computer.
+        _ if !saved.full => closed(&saved),
+        _ if jobs::hear(&saved, text) => {}
         _ => {
             let copied = arboard::Clipboard::new().and_then(|mut board| board.set_text(text));
-            saved.write(if copied.is_ok() { l("Copied to the computer's clipboard.", "Bilgisayarın panosuna kopyaladım.") } else { l("The clipboard was busy. Send it again.", "Pano meşguldü. Yeniden gönder.") }, saved.full.then(|| jobs::offer(text)));
+            saved.write(if copied.is_ok() { l("Copied to the computer's clipboard.", "Bilgisayarın panosuna kopyaladım.") } else { l("The clipboard was busy. Send it again.", "Pano meşguldü. Yeniden gönder.") }, Some(jobs::offer(text)));
         }
     }
 }
@@ -430,7 +441,7 @@ fn send_shelf(saved: &Saved, key: &str) {
 
 fn closed(saved: &Saved) {
     saved.write(
-        l("Your phone may only look for now. To give jobs and see the screen, open Phone in Kavra's settings on the computer and switch it on.", "Telefonun şimdilik sadece bakabiliyor. İş vermek ve ekranı görmek için bilgisayarda Kavra'nın ayarlarından Telefon'u aç, izni ver."),
+        l("Your phone may only look for now. To give jobs, see the screen or send text and files, open Phone in Kavra's settings on the computer and switch it on.", "Telefonun şimdilik sadece bakabiliyor. İş vermek, ekranı görmek, yazı ve dosya göndermek için bilgisayarda Kavra'nın ayarlarından Telefon'u aç, izni ver."),
         None,
     );
 }

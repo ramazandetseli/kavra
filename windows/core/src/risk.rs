@@ -13,6 +13,9 @@ pub enum Risk {
     Hidden,
 }
 
+/// The tools that take one file.
+pub const FILES: [&str; 5] = ["Read", "Edit", "MultiEdit", "Write", "NotebookEdit"];
+
 /// Where the command would run.
 pub struct Place<'a> {
     pub windows: bool,
@@ -25,7 +28,7 @@ struct Rules {
     net: Vec<Regex>,
     fetch: Regex,
     link: Regex,
-    near: Regex,
+    host: Regex,
     secret: Vec<Regex>,
     env: Regex,
     hidden: Regex,
@@ -48,8 +51,8 @@ static RULES: LazyLock<Rules> = LazyLock::new(|| {
         .map(|text| rule(text))
         .collect(),
         fetch: rule(r"(^|[^\w.-])((curl|wget|iwr|irm|invoke-webrequest|invoke-restmethod|certutil)(\.exe)?)(\s|$)"),
-        link: rule(r"\b(https?|ftp|wss?|ssh|git)://([^\s/:'\x22\\)>]+)"),
-        near: rule(r"\b(localhost|127\.0\.0\.1|0\.0\.0\.0)\b|\[::1\]"),
+        link: rule(r"\b(https?|ftp|wss?|ssh|git)://([^\s/'\x22\\)>?#]+)"),
+        host: rule(r"^([a-z]+://)?([^/?#]+)"),
         secret: [
             r"(^|[\s/~])(\.ssh|\.aws|\.gnupg|\.kube|\.azure|\.netrc|_netrc|\.npmrc|\.pypirc|\.git-credentials|\.pgpass|\.vault-token)\b",
             r"\bid_(rsa|dsa|ecdsa|ed25519)\b",
@@ -88,8 +91,11 @@ pub fn risks(tool: &str, detail: &str, place: &Place) -> Vec<(Risk, String)> {
         return all;
     }
     // A file is judged by its name. What is written into it is only text.
-    let file = matches!(tool, "Read" | "Edit" | "MultiEdit" | "Write" | "NotebookEdit");
-    let text = if file { detail.split('\n').next().unwrap_or("") } else { detail };
+    let name = detail.split('\n').next().unwrap_or("");
+    let file = FILES.contains(&tool) && name != "{";
+    // In a list of fields each \\ stands there twice.
+    let listed = (name == "{").then(|| detail.replace("\\\\", "\\"));
+    let text = if file { name } else { listed.as_deref().unwrap_or(detail) };
     let plain: String = text.chars().filter(|letter| !"'\"`^".contains(*letter)).map(|letter| if letter == '\\' { '/' } else { letter }).collect();
 
     let mut secret: Vec<String> = RULES.secret.iter().flat_map(|rule| rule.find_iter(&plain).map(|part| part.as_str().trim_matches(|letter: char| letter.is_whitespace() || ";|&(>".contains(letter)).to_string()).collect::<Vec<_>>()).collect();
@@ -105,15 +111,29 @@ pub fn risks(tool: &str, detail: &str, place: &Place) -> Vec<(Risk, String)> {
         return all;
     }
 
-    let links: Vec<String> = RULES.link.captures_iter(&plain).map(|part| part[2].to_string()).filter(|host| !RULES.near.is_match(host)).collect();
+    let links: Vec<String> = RULES.link.captures_iter(&plain).map(|part| part[2].to_string()).filter(|host| !near(host)).collect();
     let mut net: Vec<String> = RULES.net.iter().flat_map(|rule| rule.captures_iter(&plain).map(|part| part[2].to_string()).collect::<Vec<_>>()).collect();
-    if links.is_empty() && !RULES.near.is_match(&plain) {
+    if links.is_empty() && !stays(&plain) {
         net.extend(RULES.fetch.captures_iter(&plain).map(|part| part[2].to_string()));
     }
     net.extend(links);
     add(Risk::Net, net);
     add(Risk::Hidden, RULES.hidden.captures_iter(&plain).map(|part| part[2].to_string()).collect());
     all
+}
+
+/// Whether an address is this computer itself. A name that only begins like it is somebody else's.
+fn near(host: &str) -> bool {
+    let bare = host.rsplit_once(':').filter(|(_, port)| port.chars().all(|one| one.is_ascii_digit())).map_or(host, |(bare, _)| bare);
+    ["localhost", "127.0.0.1", "0.0.0.0", "[::1]"].contains(&bare.to_lowercase().as_str())
+}
+
+/// Whether all that a download names is this computer. Whatever is not sure counts as the internet.
+fn stays(plain: &str) -> bool {
+    let words: Vec<&str> = plain.split_whitespace().filter(|word| !word.starts_with('-')).collect();
+    let hosts = || words.iter().filter_map(|word| RULES.host.captures(word).map(|part| part[2].to_string()));
+    let strange = |host: &String| host.contains(['$', '%', '@']) || host.contains('.') || host.len() > 7 && host.chars().all(|one| one.is_ascii_digit());
+    hosts().any(|host| near(&host)) && !hosts().any(|host| !near(&host) && strange(&host))
 }
 
 /// The words of a command. What stands between quotes stays together, and a sign says where a new command begins.

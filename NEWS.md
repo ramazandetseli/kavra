@@ -1,3 +1,21 @@
+# 0.29.1
+
+## English
+
+- A second pair of eyes went through all of Kavra's code for security, and what it found is repaired. Please update.
+- Your phone can send text and files to the computer only after you allow it in the settings, under Phone.
+- Before you allow a job from the phone to open a file, Kavra checks the name of the file in every case.
+- What you have allowed for Claude Code at the computer does not count for jobs from the phone. They always ask.
+- Nobody can disturb the live screen by knowing its address, and an update has to come from Kavra's own page.
+
+## Türkçe
+
+- Kavra'nın bütün kodu güvenlik için ikinci bir gözle incelendi, bulunanlar düzeltildi. Lütfen güncelle.
+- Telefonun bilgisayara yazı ve dosya göndermesi için artık önce ayarlardaki Telefon bölümünden izin vermen gerekiyor.
+- Telefondan verilen iş bir dosyayı açmak isteyince Kavra dosyanın adına her durumda bakıyor.
+- Bilgisayarda Claude Code'a verdiğin kalıcı izinler telefondan verilen işlerde geçmiyor, her zaman sorulur.
+- Canlı ekranın adresini bilen biri onu bozamaz, güncelleme de sadece Kavra'nın kendi sayfasından gelebilir.
+
 # 0.29.0
 
 ## English

@@ -17,7 +17,7 @@ jobs:
     continue-on-error: ${{ startsWith(github.ref, 'refs/heads/try/') }}
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - name: Build
         run: |
           set -o pipefail
@@ -30,12 +30,12 @@ jobs:
           cd relay && npm ci --no-audit --no-fund && node test.mjs 2>&1 | tee talk.log && [ "${PIPESTATUS[0]}" = 0 ] && open ../mac/build/Kavra-mac.dmg && sleep 5
           node play.mjs /Volumes/Kavra/Kavra.app/Contents/MacOS/Kavra 2>&1 | tee -a talk.log; result=${PIPESTATUS[0]}
           cp talk.log ../mac/photos/; grep FAIL talk.log | sed 's/^/::error title=FAIL::/'; exit $result
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: always()
         with:
           name: photos-mac
           path: mac/photos
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: mac
           path: mac/build/Kavra-mac.dmg
@@ -50,8 +50,8 @@ jobs:
         shell: bash
         working-directory: windows
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/cache@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
         with:
           path: |
             ~/.cargo/registry
@@ -63,7 +63,7 @@ jobs:
           (cargo test -p kavra-core && cd app && npx --yes @tauri-apps/cli@2.13.1 build) 2>&1 | tee build.log || {
             grep -E -A6 "^error|Error" build.log | head -60 | sed 's/%/%25/g' | awk '{printf "%s%%0A", $0}' | sed 's/^/::error title=build::/'; echo; exit 1; }
           cp target/release/bundle/nsis/*-setup.exe Kavra-windows.exe
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: windows
           path: windows/Kavra-windows.exe
@@ -79,7 +79,7 @@ jobs:
           cd ../relay && npm ci --no-audit --no-fund
           node play.mjs ../windows/target/release/kavra.exe 2>&1 | tee ../windows/photos/talk.log; result=${PIPESTATUS[0]}
           { grep FAIL ../windows/photos/talk.log | sed 's/^/::error title=FAIL::/' || true; }; exit $result
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: always()
         with:
           name: photos
@@ -96,7 +96,7 @@ jobs:
       TOKEN: ${{ github.token }}
       BRANCH: photos-mac
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         continue-on-error: true
         with:
           name: photos-mac
@@ -117,7 +117,7 @@ jobs:
       TOKEN: ${{ github.token }}
       BRANCH: photos
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         continue-on-error: true
         with:
           name: photos
@@ -137,8 +137,8 @@ jobs:
     env:
       GH_TOKEN: ${{ github.token }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
           pattern: "{mac,windows}"
       - name: Publish a new version

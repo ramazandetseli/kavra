@@ -20,6 +20,7 @@ say((await (await fetch(base)).text()).includes("@KavraTestBot") && stage.hook.u
 const face = last("setMyProfilePhoto"), about = await new Response(Buffer.from(face?.body ?? "", "latin1"), { headers: { "Content-Type": face?.type ?? "" } }).formData()
 say(JSON.parse(about.get("photo")).photo === "attach://picture" && about.get("picture").size > 10_000 && last("setMyName").body.name === "Kavra", "the bot gets its picture and name")
 const words = said.filter(one => one.method === "setMyDescription" || one.method === "setMyShortDescription"); say(words.length === 4 && words.every(one => one.body.description?.length <= 512 || one.body.short_description?.length <= 120), "and its words, in two languages, short enough")
+{ const mine = stage.hook; stage.hook = { ...mine, url: "https://elsewhere.example/hook" }; const answer = await fetch(base); say(answer.status === 409 && stage.hook.url.includes("elsewhere"), "whoever opens another address cannot move the bot there"); stage.hook = mine }
 said.length = 0; await fetch(base); say(!last("setWebhook") && !last("setMyName") && !last("setMyProfilePhoto"), "and only once")
 say((await tell(ann, { text: "hi" }, "wrong")).status === 403, "nobody else can play Telegram")
 await tell(ann, { text: "hi" }); say(last("sendMessage").body.text.includes("no computer yet"), "a stranger is told what to do")
@@ -41,6 +42,7 @@ await mac.ask("call/sendMessage", { chat_id: 22, text: "hello", parse_mode: "HTM
 let sent = last("sendMessage").body
 say(sent.chat_id === 11 && sent.text === "hello" && !("parse_mode" in sent), "a computer writes only to its own person, whatever it asks")
 say(sent.reply_markup.inline_keyboard[0][0].callback_data === "1~go:1:2" && sent.reply_markup.inline_keyboard[0][1].web_app, "buttons are marked")
+say((await mac.ask("call/toString", {})).status === 400 && (await mac.ask("photo", "x", { headers: { "X-About": "%" } })).status === 400, "nonsense is refused calmly")
 say((await mac.ask("call/getUpdates", {})).status === 400 && (await mac.ask("call/banChatMember", {})).status === 400, "other methods are closed")
 await tell(ann, { data: "1~go:1:2" }); await until(() => mac.got().length === 2); say(mac.got()[1].update.callback_query.data === "go:1:2", "a pressed button comes back without the mark")
 await tell(can, { data: "1~go:1:2" }); await nap(80); say(mac.got().length === 2, "the same button from another person does not arrive here")
@@ -61,6 +63,8 @@ const picture = crypto.getRandomValues(new Uint8Array(60_000)), label = Buffer.f
 say((await mac.ask("photo", picture, { headers: { "X-About": label } })).ok, "a picture passes")
 const form = last("sendPhoto"), parsed = await new Response(Buffer.from(form.body, "latin1"), { headers: { "Content-Type": form.type } }).formData(), file = parsed.get("photo")
 say(parsed.get("chat_id") === "11" && parsed.get("caption") === "MacBook\nBak şuna" && file.name === "çar'şı.png" && Buffer.compare(Buffer.from(await file.arrayBuffer()), Buffer.from(picture)) === 0, "whole, with its words, to its own person")
+const strange = await mac.ask("file/abc", undefined, { method: "GET", body: undefined }); say(strange.status === 404, "a file that nobody sent to this computer stays closed")
+await tell(ann, { voice: { file_id: "abc" } }); say((await pc.ask("file/abc", undefined, { method: "GET", body: undefined })).status === 404, "also when another computer got it")
 const voice = await mac.ask("file/abc", undefined, { method: "GET", body: undefined }); say(await voice.text() === "a voice" && decodeURIComponent(voice.headers.get("X-Name")) === "a b.oga", "a file comes without showing the bot's key")
 
 // What each computer can do, and the person's language

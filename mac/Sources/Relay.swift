@@ -4,7 +4,7 @@ import Foundation
 /// This Mac shows a secret of its own there, so it only hears and answers its own person.
 final class Relay: NSObject, URLSessionWebSocketDelegate {
     enum News {
-        case hello(chat: Int64?, person: String), paired(chat: Int64, person: String), update(Telegram.JSON), language(String), forgotten
+        case hello(chat: Int64?, person: String), paired(chat: Int64, person: String), update(Telegram.JSON), language(String), bot(Int64), forgotten
     }
 
     struct Invitation {
@@ -79,7 +79,10 @@ final class Relay: NSObject, URLSessionWebSocketDelegate {
     }
 
     private func take(_ raw: Telegram.JSON) {
-        for place in [raw, raw["paired"] as? Telegram.JSON ?? [:], raw["hello"] as? Telegram.JSON ?? [:]] { (place["language"] as? String).map { heard(.language($0)) } }
+        for place in [raw, raw["paired"] as? Telegram.JSON ?? [:], raw["hello"] as? Telegram.JSON ?? [:]] {
+            (place["language"] as? String).map { heard(.language($0)) }
+            Telegram.number(place["bot"]).map { heard(.bot($0)) }
+        }
         if var update = raw["update"] as? Telegram.JSON {
             // Which button it was, whatever language it was in.
             update["feature"] = raw["feature"]

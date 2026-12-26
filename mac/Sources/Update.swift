@@ -10,21 +10,27 @@ struct Release: Equatable {
     var digest: String
     /// macOS forgets the permissions, because this copy was not signed here.
     var forgets = false
+    /// It comes from the small GitHub of the check script, on this Mac.
+    var near = false
 
     /// Only for the pictures of the check.
     init(_ news: [String]) {
         (version, self.news, file, digest, forgets) = ("9.9.9", news, Self.place, "", true)
     }
 
+    private static let home = "https://github.com/ramazandetseli/mac-island/releases/download/"
     static let place = URL(string: "https://api.github.com/repos/ramazandetseli/mac-island/releases/latest")!
 
-    init?(_ data: Data, turkish: Bool) {
+    /// Only what lies in Kavra's own place on GitHub counts.
+    init?(_ data: Data, turkish: Bool, near: Bool = false) {
         guard let raw = try? JSONSerialization.jsonObject(with: data) as? [String: Any], let tag = raw["tag_name"] as? String,
               let asset = (raw["assets"] as? [[String: Any]])?.first(where: { $0["name"] as? String == "Kavra-mac.dmg" }),
-              let link = (asset["browser_download_url"] as? String).flatMap(URL.init(string:)),
+              let link = (asset["browser_download_url"] as? String).flatMap({ $0.hasPrefix(Self.home) || near && $0.hasPrefix("http://127.0.0.1:") ? URL(string: $0) : nil }),
+              tag.range(of: "^v?[0-9]+\\.[0-9]+\\.[0-9]+$", options: .regularExpression) != nil,
               let digest = asset["digest"] as? String, digest.hasPrefix("sha256:"), digest.count == 71 else { return nil }
         version = tag.hasPrefix("v") ? String(tag.dropFirst()) : tag
         file = link
+        self.near = near
         self.digest = String(digest.dropFirst(7)).lowercased()
         news = Self.news(in: raw["body"] as? String ?? "", turkish: turkish)
     }
@@ -56,10 +62,12 @@ final class Updater: NSObject, URLSessionDownloadDelegate {
     static var version: String { Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0.0.0" }
 
     static func look(at place: URL, _ found: @escaping (Release?) -> Void) {
+        let near = place.scheme == "http" && place.host == "127.0.0.1"
+        guard near || place == Release.place else { return found(nil) }
         let request = URLRequest(url: place, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 20)
         URLSession(configuration: .ephemeral).dataTask(with: request) { data, _, _ in
-            var release = data.flatMap { Release($0, turkish: turkish) }
-            release?.forgets = own() == nil
+            var release = data.flatMap { Release($0, turkish: turkish, near: near) }
+            release?.forgets = near || own() == nil
             DispatchQueue.main.async { found(release) }
         }.resume()
     }
@@ -135,7 +143,7 @@ final class Updater: NSObject, URLSessionDownloadDelegate {
         let fresh = app.deletingLastPathComponent().appendingPathComponent(".Kavra-\(release.version).app")
         try? files.removeItem(at: fresh)
         guard run("/usr/bin/ditto", [inside.path, fresh.path]) != nil else { return nil }
-        sign(fresh)
+        sign(fresh, mine: !release.near)
         return fresh
     }
 
@@ -145,8 +153,9 @@ final class Updater: NSObject, URLSessionDownloadDelegate {
     }
 
     /// Someone who builds Kavra has a certificate of their own. With it macOS keeps the permissions, without it they have to be given again.
-    private static func sign(_ app: URL) {
-        if let name = own(), run("/usr/bin/codesign", ["--force", "--sign", name, app.path]) != nil { return }
+    /// What does not come from GitHub never gets it, or any program could take over the permissions.
+    private static func sign(_ app: URL, mine: Bool) {
+        if mine, let name = own(), run("/usr/bin/codesign", ["--force", "--sign", name, app.path]) != nil { return }
         guard let id = Bundle.main.bundleIdentifier else { return }
         for right in ["Accessibility", "ScreenCapture"] { _ = run("/usr/bin/tccutil", ["reset", right, id]) }
     }

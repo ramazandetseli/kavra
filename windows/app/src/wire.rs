@@ -34,7 +34,12 @@ struct Open {
 fn split(base: &str) -> Option<(bool, &str, u16)> {
     let (secure, rest) = base.strip_prefix("https://").map(|rest| (true, rest)).or_else(|| base.strip_prefix("http://127.0.0.1").map(|_| (false, &base[7..])))?;
     let (host, port) = rest.trim_end_matches('/').split_once(':').map_or((rest.trim_end_matches('/'), if secure { 443 } else { 80 }), |(host, port)| (host, port.parse().unwrap_or(0)));
-    (!host.is_empty() && port > 0 && !host.contains('/')).then_some((secure, host, port))
+    (!host.is_empty() && port > 0 && !host.contains('/') && (secure || host == "127.0.0.1")).then_some((secure, host, port))
+}
+
+/// Whether it is a server on this computer, as the check scripts have one.
+pub fn near(base: &str) -> bool {
+    split(base).is_some_and(|(secure, host, _)| !secure && host == "127.0.0.1")
 }
 
 pub fn fits(base: &str) -> bool {

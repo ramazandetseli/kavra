@@ -7,12 +7,16 @@ use std::sync::mpsc::{sync_channel, SyncSender};
 use std::sync::Arc;
 use std::time::Duration;
 
+/// So long a visitor has to show who it is.
+const GREETING: Duration = Duration::from_secs(10);
+
 /// The other end of a web socket. What is sent waits in a short line, so a slow phone never holds up the screen.
 #[derive(Clone)]
 pub struct Line {
     out: SyncSender<Vec<u8>>,
     socket: Arc<TcpStream>,
     open: Arc<AtomicBool>,
+    known: Arc<AtomicBool>,
 }
 
 impl PartialEq for Line {
@@ -24,7 +28,8 @@ impl PartialEq for Line {
 impl Line {
     fn new(socket: TcpStream) -> std::io::Result<Line> {
         let (out, wait) = sync_channel::<Vec<u8>>(256);
-        let line = Line { out, socket: Arc::new(socket.try_clone()?), open: Arc::new(AtomicBool::new(true)) };
+        let line = Line { out, socket: Arc::new(socket.try_clone()?), open: Arc::new(AtomicBool::new(true)), known: Arc::new(AtomicBool::new(false)) };
+        socket.set_read_timeout(Some(GREETING))?;
         let mine = line.clone();
         std::thread::spawn(move || {
             let mut socket = socket;
@@ -73,12 +78,29 @@ impl Line {
         }
     }
 
+    /// This one has shown who it is. Until then it has little time and may say only one short thing.
+    pub fn trust(&self) {
+        self.known.store(true, Relaxed);
+        let _ = self.socket.set_read_timeout(Some(Duration::from_secs(25)));
+    }
+
     /// Reads until the other side goes. Text comes as true.
     pub fn read(&self, mut heard: impl FnMut(bool, Vec<u8>)) {
         let mut socket = &*self.socket;
+        let begin = std::time::Instant::now();
         let mut take = |count: usize| {
             let mut bytes = vec![0; count];
-            socket.read_exact(&mut bytes).ok().map(|_| bytes)
+            let mut at = 0;
+            while at < count {
+                if !self.known.load(Relaxed) && begin.elapsed() > GREETING {
+                    return None;
+                }
+                match socket.read(&mut bytes[at..]) {
+                    Ok(0) | Err(_) => return None,
+                    Ok(more) => at += more,
+                }
+            }
+            Some(bytes)
         };
         let (mut whole, mut text) = (Vec::new(), true);
         while let Some(head) = take(2) {
@@ -91,7 +113,10 @@ impl Line {
                 let Some(more) = take(if count == 126 { 2 } else { 8 }) else { break };
                 count = more.iter().fold(0, |sum, byte| sum << 8 | u64::from(*byte));
             }
-            if count + whole.len() as u64 > 262_144 {
+            let known = self.known.load(Relaxed);
+            let most = if known { 262_144 } else { 16_384 };
+            // The number comes from outside, so adding to it could start again at zero.
+            if count.saturating_add(whole.len() as u64) > most || !known && code > 2 {
                 break;
             }
             let (Some(mask), Some(mut body)) = (take(4), take(count as usize)) else { break };
@@ -276,6 +301,7 @@ mod tests {
         let (tell, wait) = channel();
         let wire = Wire::start("secret".into(), |mark| format!("<p>{mark}</p>"), move |line| {
             let mine = line.clone();
+            line.trust();
             line.read(|text, body| {
                 tell.send((text, body.clone())).unwrap();
                 mine.say(&"y".repeat(300));
@@ -304,6 +330,25 @@ mod tests {
         drop(wire);
         std::thread::sleep(Duration::from_millis(200));
         assert!(TcpStream::connect(("127.0.0.1", port)).is_err());
+    }
+
+    #[test]
+    fn a_stranger_cannot_break_it() {
+        let wire = Wire::start("secret".into(), |_| "page".into(), |line| line.read(|_, _| {})).unwrap();
+        let greeting = "Upgrade: websocket\r\nSec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\n";
+        let gone = |frames: &[u8]| {
+            let (mut guest, _) = visit(wire.port, "/secret/line", greeting);
+            guest.set_read_timeout(Some(Duration::from_secs(3))).unwrap();
+            guest.write_all(frames).unwrap();
+            matches!(guest.read(&mut [0; 8]), Ok(0)) || guest.write_all(&[0]).is_err()
+        };
+        // A first part, and then one that says it is almost endless.
+        let mut endless = vec![0x01, 0x81, 0, 0, 0, 0, b'a', 0x80, 0xff];
+        endless.extend(u64::MAX.to_be_bytes());
+        assert!(gone(&endless), "a length that is too big ends it");
+        assert!(gone(&[0x89, 0x80, 0, 0, 0, 0]), "nobody unknown keeps it open with pings");
+        assert!(gone(&[0x81, 0xfe, 0xff, 0xff]), "or says much");
+        assert!(visit(wire.port, "/secret", "").1.starts_with("HTTP/1.1 200"));
     }
 
     #[test]

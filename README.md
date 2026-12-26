@@ -147,8 +147,8 @@ Most things have a button under the chat. These also work:
 | `/pc` | Choose the computer |
 | `/language` | English or Turkish |
 | `/feedback` | Send us an idea or a bug |
-| any other text | Goes to the computer's clipboard, ready to paste |
-| a file or photo | Lands on the shelf of the computer |
+| any other text | Goes to the computer's clipboard, ready to paste (allow it first) |
+| a file or photo | Lands on the shelf of the computer (allow it first) |
 
 ### More than one computer
 
@@ -158,7 +158,7 @@ Connect each one in the same way, up to eight. Write `/pc` and pick one. From th
 
 A button with a lock does not work on this computer right now. Press it and the bot says why:
 
-- **You have not allowed it.** At first the phone may only look. To open jobs, the screen and files, switch on **Jobs and the screen** (Windows) or **Allow everything** (Mac) in the settings, on the page **Phone**.
+- **You have not allowed it.** At first the phone may only look. To open jobs, the screen, files and text to the clipboard, switch on **Jobs and the screen** (Windows) or **Allow everything** (Mac) in the settings, on the page **Phone**.
 - **Something is missing,** such as a permission, a camera or Claude Code.
 - **It is only on the other system.** The selfie, for example, is only on the Mac.
 

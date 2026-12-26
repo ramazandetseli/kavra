@@ -62,7 +62,7 @@ fn button(text: &str, data: &str) -> Value {
 
 /// The check script has no Telegram and no tunnel. It only gets around them when the bot is on this computer too.
 fn playing(saved: &Saved) -> Option<[u8; 32]> {
-    let seal = std::env::var("KAVRA_SEAL").ok().filter(|_| saved.relay.starts_with("http://127.0.0.1"))?;
+    let seal = std::env::var("KAVRA_SEAL").ok().filter(|_| crate::wire::near(&saved.relay))?;
     let bytes: Vec<u8> = (0..seal.len() / 2).filter_map(|at| u8::from_str_radix(seal.get(at * 2..at * 2 + 2)?, 16).ok()).collect();
     bytes.try_into().ok()
 }
@@ -219,8 +219,9 @@ fn greet(line: Line, number: u32, saved: &Saved, seal: [u8; 32], since: i64) {
             return line.close();
         }
         viewer = join(&line, number, raw["video"] == true);
-        if viewer.is_none() {
-            line.close();
+        match viewer {
+            Some(_) => line.trust(),
+            None => line.close(),
         }
     });
     if let Some(viewer) = viewer {

@@ -147,8 +147,8 @@ Bu kadar. Sadece kendi bilgisayarlarına ulaşırsın.
 | `/pc` | Bilgisayar seç |
 | `/dil` | Türkçe ya da İngilizce |
 | `/oneri` | Bize öneri ya da hata yaz |
-| başka bir yazı | Bilgisayarın panosuna gider, yapıştırmaya hazır |
-| dosya ya da fotoğraf | Bilgisayardaki rafa düşer |
+| başka bir yazı | Bilgisayarın panosuna gider, yapıştırmaya hazır (önce izin ver) |
+| dosya ya da fotoğraf | Bilgisayardaki rafa düşer (önce izin ver) |
 
 ### Birden fazla bilgisayar
 
@@ -158,7 +158,7 @@ Her birini aynı şekilde bağla, en fazla sekiz tane. `/pc` yaz, birini seç. B
 
 Kilitli düğme bu bilgisayarda şu an çalışmıyor demektir. Basınca bot sebebini söyler:
 
-- **İzin vermedin.** Telefon ilk başta sadece bakabilir. İş vermeyi, ekranı ve dosyaları açmak için ayarlarda **Telefon** bölümünden **İş verme ve ekran**'ı (Windows) ya da **Her şeye izin ver**'i (Mac) aç.
+- **İzin vermedin.** Telefon ilk başta sadece bakabilir. İş vermeyi, ekranı, dosyaları ve panoya yazıyı açmak için ayarlarda **Telefon** bölümünden **İş verme ve ekran**'ı (Windows) ya da **Her şeye izin ver**'i (Mac) aç.
 - **Bir şey eksik.** Mesela bir izin, kamera ya da Claude Code.
 - **Sadece öbür sistemde var.** Mesela selfie sadece Mac'te.
 

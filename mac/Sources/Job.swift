@@ -131,21 +131,27 @@ final class Job {
         func quote(_ text: String) -> String { "'" + text.replacingOccurrences(of: "'", with: "'\\''") + "'" }
         let note = "The user reads your answer on a phone. End with a short plain-text summary in the user's language. Never delete files or throw changes away; name what should be deleted instead."
         let old = resume.map { " --resume " + quote($0) } ?? ""
-        return "export \(Door.job)=1; exec claude -p --setting-sources user --strict-mcp-config --output-format stream-json --verbose --permission-mode acceptEdits --append-system-prompt " + quote(note) + " --settings " + quote(settings) + old
+        return "export \(Door.job)=1; exec claude -p --setting-sources '' --strict-mcp-config --output-format stream-json --verbose --permission-mode acceptEdits --append-system-prompt " + quote(note) + " --settings " + quote(settings) + old
     }
 
     static func settings(binary: String, asks: String, sandbox: Bool = true) -> Data {
         func quote(_ text: String) -> String { "'" + text.replacingOccurrences(of: "'", with: "'\\''") + "'" }
-        let ask: [String: Any] = ["type": "command", "command": quote(binary) + " " + Gate.flag + " " + quote(asks), "timeout": Int(Gate.patience) + 60]
+        let ask: [String: Any] = ["type": "command", "command": quote(binary) + " " + Gate.flag + " " + quote(asks), "timeout": Int(Gate.patience) + 60, "onFailure": "block"]
         let look: [String: Any] = ["type": "command", "command": quote(binary) + " " + Guard.flag, "timeout": 20, "onFailure": "block"]
-        let secrets = ["~/.ssh/**", "~/.aws/**", "~/.gnupg/**", "~/.kube/**", "~/.netrc", "~/.npmrc", "~/Library/**", "**/.env", "**/.env.*", "**/*.pem", "**/*.p12"]
+        let secrets = ["~/.ssh/**", "~/.aws/**", "~/.gnupg/**", "~/.kube/**", "~/.azure/**", "~/.netrc", "~/.npmrc", "~/.pypirc", "~/.pgpass", "~/.git-credentials", "~/.vault-token",
+                       "~/Library/**", "**/.env", "**/.env.*", "**/*.pem", "**/*.p12", "**/*.pfx", "**/*.kdbx", "**/id_rsa*", "**/id_ecdsa*", "**/id_ed25519*"]
+        // What the person has allowed at the Mac once and for all does not count here, because a job from the phone always asks.
+        // So their settings are not read. What forbids something still counts, and what Claude Code needs to sign in.
+        let own = (try? Data(contentsOf: FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".claude/settings.json"))).flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] } ?? [:]
+        let rules = own["permissions"] as? [String: Any] ?? [:]
         var all: [String: Any] = [
             "hooks": [
                 "PreToolUse": [["matcher": "Bash|Monitor", "hooks": [look]] as [String: Any]],
                 "PermissionRequest": [["matcher": "", "hooks": [ask]] as [String: Any]],
             ],
-            "permissions": ["deny": secrets.flatMap { ["Read(\($0))", "Edit(\($0))"] }],
+            "permissions": ["deny": secrets.flatMap { ["Read(\($0))", "Edit(\($0))"] } + (rules["deny"] as? [String] ?? []), "ask": rules["ask"] as? [String] ?? []],
         ]
+        for name in ["env", "model", "apiKeyHelper", "awsAuthRefresh", "awsCredentialExport", "forceLoginMethod"] { all[name] = own[name] }
         if sandbox {
             all["sandbox"] = [
                 "enabled": true, "failIfUnavailable": true, "allowUnsandboxedCommands": false, "autoAllowBashIfSandboxed": false,
@@ -230,7 +236,12 @@ enum Gate {
         let shown = ["command", "file_path", "notebook_path", "url", "content", "old_string", "new_string", "new_source"]
         var detail = shown.compactMap { fields[$0] as? String }.joined(separator: "\n")
         let all = Set(fields.keys).isSubset(of: shown + ["description", "timeout"])
-        if detail.isEmpty || !all, let data = try? JSONSerialization.data(withJSONObject: fields, options: [.prettyPrinted, .sortedKeys]) { detail = String(decoding: data, as: UTF8.self) }
+        if detail.isEmpty || !all, let data = try? JSONSerialization.data(withJSONObject: fields, options: [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]) { detail = String(decoding: data, as: UTF8.self) }
+        // A file is judged by its name, so the name always stands alone in the first line.
+        if Danger.files.contains(tool), let path = (fields["file_path"] ?? fields["notebook_path"]) as? String {
+            let name = path.components(separatedBy: .newlines).joined(separator: "⟨000A⟩")
+            if detail.components(separatedBy: "\n").first != name { detail = name + "\n" + detail }
+        }
         return Ask(tool: tool, detail: visible(detail), session: raw["session_id"] as? String ?? "", cwd: raw["cwd"] as? String ?? "")
     }
 

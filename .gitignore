@@ -6,3 +6,4 @@ target/
 node_modules/
 windows/app/gen/
 windows/photos/
+__pycache__/

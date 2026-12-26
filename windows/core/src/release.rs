@@ -1,6 +1,8 @@
 //! A newer version on GitHub, with what is new in it.
 use serde_json::Value;
 
+const HOME: &str = "https://github.com/ramazandetseli/mac-island/releases/download/";
+
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Release {
     pub version: String,
@@ -11,13 +13,14 @@ pub struct Release {
 }
 
 impl Release {
-    pub fn read(text: &str, turkish: bool) -> Option<Release> {
+    /// Only what lies in Kavra's own place on GitHub counts. The check script has a small GitHub on this computer.
+    pub fn read(text: &str, turkish: bool, near: bool) -> Option<Release> {
         let raw: Value = serde_json::from_str(text).ok()?;
         let asset = raw["assets"].as_array()?.iter().find(|asset| asset["name"] == "Kavra-windows.exe")?;
         let digest = asset["digest"].as_str()?.strip_prefix("sha256:").filter(|digest| digest.len() == 64 && digest.chars().all(|one| one.is_ascii_hexdigit()))?;
-        let link = asset["browser_download_url"].as_str().filter(|link| link.starts_with("https://") || link.starts_with("http://127.0.0.1:"))?;
+        let link = asset["browser_download_url"].as_str().filter(|link| link.starts_with(HOME) || near && link.starts_with("http://127.0.0.1:"))?;
         Some(Release {
-            version: raw["tag_name"].as_str()?.trim_start_matches('v').into(),
+            version: raw["tag_name"].as_str().map(|tag| tag.trim_start_matches('v')).filter(|version| numbers(version).is_some())?.into(),
             news: news(raw["body"].as_str().unwrap_or(""), turkish),
             link: link.into(),
             digest: digest.to_lowercase(),
@@ -50,14 +53,16 @@ mod tests {
     fn reads_a_release() {
         let body = "## English\n\n- One\n- **Two** things\n\n## Türkçe\r\n\r\n- Bir\r\n\n**Full Changelog**: x";
         let digest = "A".repeat(64);
-        let text = serde_json::json!({ "tag_name": "v1.10.0", "body": body, "assets": [{ "name": "Kavra-mac.dmg" }, { "name": "Kavra-windows.exe", "digest": format!("sha256:{digest}"), "browser_download_url": "https://x/y", "size": 5 }] }).to_string();
-        let english = Release::read(&text, false).unwrap();
+        let text = serde_json::json!({ "tag_name": "v1.10.0", "body": body, "assets": [{ "name": "Kavra-mac.dmg" }, { "name": "Kavra-windows.exe", "digest": format!("sha256:{digest}"), "browser_download_url": format!("{HOME}x"), "size": 5 }] }).to_string();
+        let english = Release::read(&text, false, false).unwrap();
         assert_eq!(english.news, ["One", "Two things"]);
         assert_eq!(english.digest, "a".repeat(64));
-        assert_eq!(Release::read(&text, true).unwrap().news, ["Bir"]);
+        assert_eq!(Release::read(&text, true, false).unwrap().news, ["Bir"]);
         assert!(english.newer("1.9.9") && !english.newer("1.10.0") && !english.newer("2.0.0") && !english.newer("odd"));
-        assert!(Release::read("{}", false).is_none());
-        assert!(Release::read(&text.replace("sha256:", ""), false).is_none());
-        assert!(Release::read(&text.replace("sha256:AAAA", "sha256:..\\\\"), false).is_none() && Release::read(&text.replace("https://x/y", "-o x"), false).is_none());
+        assert!(Release::read(&text.replace(HOME, "https://github.com/somebody/else/"), false, true).is_none() && Release::read(&text.replace(HOME, "http://127.0.0.1:9/"), false, false).is_none());
+        assert!(Release::read(&text.replace(HOME, "http://127.0.0.1:9/"), false, true).is_some() && Release::read(&text.replace("v1.10.0", "v1.10.0/../x"), false, false).is_none());
+        assert!(Release::read("{}", false, false).is_none());
+        assert!(Release::read(&text.replace("sha256:", ""), false, false).is_none());
+        assert!(Release::read(&text.replace("sha256:AAAA", "sha256:..\\\\"), false, false).is_none() && Release::read(&text.replace(HOME, "-o "), false, false).is_none());
     }
 }

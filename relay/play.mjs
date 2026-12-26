@@ -59,6 +59,8 @@ await ask({ text: "My week" }, one => one.method === "sendPhoto" || says("7 days
 await ask({ text: "Photo of the screen" }, says("is not allowed for your phone"), "the screen is closed at first")
 await ask({ text: "/job delete everything" }, says("is not allowed for your phone"), "and so are jobs")
 if (windows) await ask({ text: "Live screen" }, says("is not allowed for your phone"), "the live screen too"), await ask({ text: "Selfie" }, says("only on a Mac"), "Windows says what only a Mac has")
+await ask({ text: "to the clipboard" }, says("may only look"), "text does not reach the clipboard before it is allowed")
+await ask({ voice: { file_id: "v" }, document: { file_id: "abc", file_name: "bad.exe" } }, says("may only look"), "nor does a file reach the computer")
 await ask({ text: "/features" }, says("✓ Status"), "it lists what it can do")
 await ask({ data: "~lang:tr" }, says("Türkçe konuşuyorum"), "the bot changes its language"); await nap(1000)
 await ask({ text: "Durum" }, one => /Bugün|Açık, önde|Kilitli/.test(one.body.text ?? ""), "and the computer answers in it"); await ask({ data: "~lang:en" }, says("I speak English"), "and back"); await nap(1000)

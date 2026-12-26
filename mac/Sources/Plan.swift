@@ -122,6 +122,14 @@ extension Option {
         return true
     }
 
+    /// Whether it opens or types into an app that can change everything on the Mac.
+    func powerful(in scene: Scene) -> Bool {
+        let rooms = ["terminal", "iterm", "warp", "ghostty", "kitty", "alacritty", "hyper", "script editor", "betik düzenleyici", "automator", "shortcuts", "kestirmeler", "system settings", "sistem ayarları",
+                     "keychain", "anahtar zinciri", "passwords", "parolalar"]
+        let strong = { (app: String) in rooms.contains { app.lowercased().hasPrefix($0) || app.lowercased(with: Locale(identifier: "tr")).hasPrefix($0) } }
+        return strong(scene.app) || steps.contains { $0.do == "open" && strong($0.value) }
+    }
+
     func risk(in scene: Scene) -> Risk {
         let money = ["satın al", "öde", "sipariş", "havale", "buy", "pay", "purchase", "checkout", "transfer", "place order"]
         let careful = [

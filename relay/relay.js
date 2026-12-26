@@ -93,6 +93,14 @@ export class Computer extends DurableObject {
 
   async about() { return await this.ctx.storage.get("about") ?? null }
 
+  /// The files of the messages that came here. A computer can fetch these and no others.
+  async lend(files) {
+    const old = await this.ctx.storage.get("files") ?? []
+    await this.ctx.storage.put("files", [...old, ...files].slice(-60))
+  }
+
+  async lent(file) { return (await this.ctx.storage.get("files") ?? []).includes(await hash(file)) }
+
   here() { return this.ctx.getWebSockets().some(socket => socket.readyState === WebSocket.OPEN) }
 
   pass(news) {
@@ -270,6 +278,8 @@ export class Person extends DurableObject {
         await answer({ text: say(language, `Kavra on ${target.name} is an older version, so some buttons and the language do not work there. Update it on that computer: github.com/ramazandetseli/mac-island/releases/latest`, `${target.name} üzerindeki Kavra eski sürüm. Bu yüzden bazı düğmeler ve dil orada çalışmaz. O bilgisayarda güncelle: github.com/ramazandetseli/mac-island/releases/latest`), link_preview_options: { is_disabled: true } })
       }
     }
+    const sent = [message.document, message.voice, message.audio, message.video, ...message.photo ?? []].map(one => one?.file_id).filter(Boolean)
+    if (!query && sent.length) await room.lend(await Promise.all(sent.map(hash)))
     if (await room.pass(about ? { update, language, ...wanted && !message.text.startsWith("/") && { feature: wanted.id } } : { update })) return
     const text = say(language, `${target.name} is off, asleep or without Kavra, so nothing happened.`, `${target.name} kapalı, uykuda ya da Kavra açık değil. Bir şey yapmadım.`)
     if (query) return calm(text, { show_alert: true })
@@ -293,7 +303,7 @@ function marked(markup, slot) {
 }
 
 async function call(env, owner, method, request) {
-  const raw = await request.json().catch(() => null), fields = methods[method]
+  const raw = await request.json().catch(() => null), fields = Object.hasOwn(methods, method ?? "") && methods[method]
   if (!raw || !fields) return no(400, "not possible here")
   const body = Object.fromEntries(fields.filter(name => raw[name] !== undefined).map(name => [name, raw[name]]))
   if (method !== "answerCallbackQuery") body.chat_id = owner.chat
@@ -308,9 +318,10 @@ async function call(env, owner, method, request) {
 
 /// Pictures and files pass through without being read.
 async function upload(env, owner, kind, request) {
-  const about = JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(request.headers.get("X-About") ?? ""), letter => letter.charCodeAt(0))) || "{}")
+  let about
+  try { about = JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(request.headers.get("X-About") ?? ""), letter => letter.charCodeAt(0))) || "{}") ?? {} } catch { return no(400, "not readable") }
   const size = Number(request.headers.get("Content-Length"))
-  if (!request.body || !size || size > 49_500_000) return no(413, "too big")
+  if (!request.body || !(size > 0 && size <= 49_500_000)) return no(413, "too big")
   const border = "kavra-" + random(18), name = clean(about.name, 120).replaceAll('"', "'") || "kavra"
   const field = (key, value) => `--${border}\r\nContent-Disposition: form-data; name="${key}"\r\n\r\n${value}\r\n`
   const caption = (owner.many ? owner.name + "\n" : "") + String(about.caption ?? "")
@@ -396,6 +407,7 @@ async function together(env, message, from) {
 // ---- the doors
 
 async function hook(request, env) {
+  if (!env.BOT_KEY) return no(500, "the bot is not ready")
   if (!await same(request.headers.get("X-Telegram-Bot-Api-Secret-Token") ?? "", await hookWord(env))) return no(403, "not Telegram")
   const update = await request.json().catch(() => null), message = update?.callback_query?.message ?? update?.message
   const from = (update?.callback_query ?? message)?.from
@@ -452,13 +464,16 @@ async function introduce(env) {
   return missed
 }
 
-/// Opening the address once connects the bot to it.
+/// Opening the address once connects the bot to it. A bot that has a home already stays there, because anybody can open this:
+/// to move it, put the new address into PLACE in wrangler.jsonc, as in https://kavra.example.workers.dev
 async function front(url, env) {
   if (!env.BOT_KEY) return new Response("The bot's key is missing. Add it as the secret BOT_KEY.\nBotun anahtarı eksik. BOT_KEY adıyla gizli değer olarak ekle.", { status: 500 })
   const me = await result(await telegram(env, "getMe"))
   if (!me) return new Response("Telegram does not accept the bot's key.\nTelegram botun anahtarını kabul etmiyor.", { status: 500 })
   const place = url.origin + "/hook", now = await result(await telegram(env, "getWebhookInfo"))
-  if (now?.url !== place) {
+  if (!now) return new Response("Telegram did not answer. Try again.\nTelegram cevap vermedi. Yeniden dene.", { status: 502 })
+  if (now.url && now.url !== place && env.PLACE !== url.origin) return new Response("This bot lives at another address.\nBu bot başka bir adreste çalışıyor.", { status: 409 })
+  if (now.url !== place) {
     const set = await result(await telegram(env, "setWebhook", { url: place, secret_token: await hookWord(env), allowed_updates: ["message", "callback_query"], drop_pending_updates: true }))
     if (!set) return new Response("Telegram did not take this address.\nTelegram bu adresi kabul etmedi.", { status: 500 })
   }
@@ -474,13 +489,16 @@ async function front(url, env) {
 export default {
   async fetch(request, env) {
     const url = new URL(request.url), [, door, more] = url.pathname.split("/")
-    if (request.method === "GET" && !door) return front(url, env)
+    if (request.method === "GET" && !door) {
+      if (env.FEW && !(await env.FEW.limit({ key: "front " + request.headers.get("CF-Connecting-IP") })).success) return no(429, "slower, please")
+      return front(url, env)
+    }
     if (request.method === "POST" && door === "hook") return hook(request, env)
 
     if (request.method === "POST" && (door === "alive" || door === "word")) {
       // The address is only used to slow down whoever sends too much. It is not kept.
       if (env.FEW && !(await env.FEW.limit({ key: door + " " + request.headers.get("CF-Connecting-IP") })).success) return no(429, "slower, please")
-      if (Number(request.headers.get("Content-Length") ?? 0) > 20_000) return no(413, "too big")
+      if (!(Number(request.headers.get("Content-Length") ?? NaN) <= 20_000)) return no(413, "too big")
       const raw = await request.json().catch(() => null)
       if (door === "alive") return await board(env).alive(raw) ? json({ ok: true }) : no(400, "not a count")
       const note = word(raw)
@@ -507,7 +525,10 @@ export default {
 
     const owner = await computer.owner()
     if (!owner) return no(401, "not connected")
-    if (request.method === "GET" && door === "file" && more) return download(env, decodeURIComponent(more))
+    if (request.method === "GET" && door === "file" && more) {
+      const file = decodeURIComponent(more)
+      return await computer.lent(file) ? download(env, file) : no(404, "no such file")
+    }
     if (request.method !== "POST") return no(405, "not like this")
     owner.many = await env.PERSON.get(env.PERSON.idFromName(String(owner.chat))).count() > 1
     return door === "call" ? call(env, owner, more, request) : upload(env, owner, door, request)

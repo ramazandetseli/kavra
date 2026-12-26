@@ -115,6 +115,12 @@ final class Store: ObservableObject {
     private var chatted = false
     @Published private(set) var spent = Share.load()
     @Published private(set) var planSeen = Date.distantPast
+    @Published var tokensOn = UserDefaults.standard.object(forKey: "tokensOn") as? Bool ?? true {
+        didSet {
+            UserDefaults.standard.set(tokensOn, forKey: "tokensOn")
+            resize(size)
+        }
+    }
     @Published var limitsOn = UserDefaults.standard.object(forKey: "limitsOn") as? Bool ?? true {
         didSet {
             UserDefaults.standard.set(limitsOn, forKey: "limitsOn")
@@ -233,8 +239,10 @@ final class Store: ObservableObject {
 
     var wing: CGFloat { notch.height + 26 }
     var lively: Bool { watched || working || converting || showsSong?.playing == true }
-    var resting: Bool { mode == .closed && !lively && badges.isEmpty }
-    var counts: Bool { badges.count == 1 || (badges.isEmpty && lively) }
+    /// The tokens of today need nobody to sign in anywhere, so they stand beside the notch even when no limit is known.
+    var counted: Bool { tokensOn && snapshot.total > 0 }
+    var resting: Bool { mode == .closed && !lively && badges.isEmpty && !counted }
+    var counts: Bool { counted || (badges.isEmpty && lively) }
     /// The first limit stands left of the notch and the others right of it.
     private func reach(lively: Bool, counts: Bool) -> CGFloat {
         let sign = notch.height + 1
@@ -298,7 +306,7 @@ let rowsOfWork = max(CGFloat(snapshot.recent(Self.jobs).count) * 40 + 24, CGFloa
             guard let self else { return }
             let next = self.reader.read()
             DispatchQueue.main.async { self.receive(next) }
-            self.queue.asyncAfter(deadline: .now() + 3) { self.refresh() }
+            self.queue.asyncAfter(deadline: .now() + (next.now > 0 ? 1.5 : 3)) { self.refresh() }
         }
     }
 

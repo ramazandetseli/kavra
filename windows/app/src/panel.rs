@@ -100,19 +100,12 @@ fn wish(tool: &str) -> String {
 const STRIP: f32 = 44.0;
 
 impl Bar {
-    /// What the panel says at its top: that a newer version waits, and that Claude is not connected.
+    /// What the panel says at its top: that a newer version waits.
     fn strips(&self) -> Vec<(&'static str, String, Vec<(&'static str, &'static str, Act)>)> {
-        use std::sync::atomic::Ordering::Relaxed;
         let mut all = Vec::new();
         if let Some(release) = crate::lock(&crate::KAVRA.ready).as_ref() {
             let version = &release.version;
             all.push(("ready", l(format!("Update: Kavra {version} is here"), format!("Güncelleme var: Kavra {version}")), vec![("ready now", l("Update", "Güncelle"), Act::Ready(true))]));
-        }
-        let missing = crate::KAVRA.missing.load(Relaxed);
-        if missing != 0 && self.settings.limits && self.settings.offer_claude {
-            let text = if missing == 1 { l("To see Claude's limit, Kavra needs Claude Code", "Claude limitini görmek için Claude Code lazım") } else { l("To see Claude's limit, sign in to Claude Code", "Claude limitini görmek için Claude Code'a giriş yap") };
-            let name = if missing == 1 { l("Install", "Kur") } else { l("Sign in", "Giriş yap") };
-            all.push(("claude", text.to_string(), vec![("claude", name, Act::Claude), ("no claude", l("No need", "Gerek yok"), Act::NoClaude)]));
         }
         all
     }
@@ -304,7 +297,11 @@ impl Bar {
             return self.paint.text(&song.artist, Area::new(left + wide + 7.0, y, place.w - wide - 7.0, 28.0), SMALL, DIM);
         }
         let total = words::short(snapshot.rows.iter().map(|row| row.today.fresh()).sum());
-        let text = l(format!("{total} tokens today"), format!("Bugün {total} token"));
+        let mut text = l(format!("{total} tokens today"), format!("Bugün {total} token"));
+        if snapshot.now > 0 {
+            let now = words::short(snapshot.now);
+            text += &l(format!(", {now} in the last 5 minutes"), format!(", son 5 dakikada {now}"));
+        }
         self.paint.text(&text, place, SMALL, DIM);
     }
 
@@ -535,7 +532,7 @@ impl Bar {
 
     fn tour_words(&self) -> (&'static str, &'static str) {
         match self.tour_page() {
-            Page::Glance => (l("What is left stands on the island", "Kalan limitin adanın üstünde"), l("The percentage is what is left of your AI limits. Click the island for your latest work, your tokens and your week. The arrow at the top makes a picture of your week to share.", "Yüzde, yapay zeka limitinden ne kaldığını gösterir. Adaya tıkla: son işlerin, token'ların ve haftan açılır. Üstteki ok, haftanı paylaşabileceğin bir resim yapar.")),
+            Page::Glance => (l("Your tokens stand on the island", "Token'ların adanın üstünde"), l("The number is what your AI tools used today, and it grows while they work. If Claude Code or Codex is already signed in on this computer, a percentage shows what is left of the limit. Click the island for your latest work, your tokens and your week. The arrow at the top makes a picture of your week to share.", "Sayı, yapay zeka araçlarının bugün harcadığı token. Onlar çalıştıkça artar. Claude Code ya da Codex bu bilgisayarda zaten açıksa yanında limitinden kalan da yazar. Adaya tıkla: son işlerin, token'ların ve haftan açılır. Üstteki ok, haftanı paylaşabileceğin bir resim yapar.")),
             Page::Door => (l("Answer Claude from here", "Claude'a buradan cevap ver"), l("When Claude Code asks for permission or has a question, press the answer on the island. The terminal still asks too. This adds one line to Claude Code's settings, and you can turn it off at any time.", "Claude Code izin isteyince ya da soru sorunca cevabına adadan bas. Terminal de sormaya devam eder. Bunun için Claude Code'un ayarına bir satır eklenir, istediğin zaman kapatırsın.")),
             Page::Menu => (l("Right-click to change things", "Değiştirmek için sağ tıkla"), l("A right click on the island turns features on and off, opens the settings, and changes between the Windows taskbar and the Kavra bar.", "Adaya sağ tıklayınca özellikleri açıp kapatırsın, ayarlara girersin, Windows çubuğu ile Kavra barı arasında geçersin.")),
             Page::Phone => (l("Take it with you", "Telefonundan da takip et"), l("Kavra's Telegram bot tells you when a job is done or a limit runs low, and shows your week. It answers only about your own computer. You scan one code: no account, no key.", "Kavra'nın Telegram botu iş bitince ve limit azalınca haber verir, karneni gösterir. Sana sadece kendi bilgisayarını anlatır. Bir kod okutman yeter: hesap da anahtar da istemez.")),

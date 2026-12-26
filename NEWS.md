@@ -1,3 +1,21 @@
+# 0.29.0
+
+## English
+
+- Kavra no longer asks anybody to install Claude Code or to sign in. Your tokens are counted from what the AI tools write on your computer, without any account.
+- The tokens you used today now stand on the island and beside the notch, and grow while the AI works.
+- When you open Kavra it also shows how many tokens the last 5 minutes took.
+- Windows: new tokens show up within a few seconds. Before, it could take 20.
+- What is left of a limit still shows up by itself if Claude Code or Codex is already signed in on your computer.
+
+## Türkçe
+
+- Kavra artık kimseden Claude Code kurmasını ya da giriş yapmasını istemiyor. Token'ların, yapay zeka araçlarının bilgisayarına yazdığı kayıtlardan sayılır, hesap gerekmez.
+- Bugün harcadığın token artık adanın üstünde ve çentiğin yanında yazıyor, yapay zeka çalıştıkça artıyor.
+- Kavra'yı açınca son 5 dakikada kaç token gittiği de görünüyor.
+- Windows: yeni token'lar birkaç saniyede görünüyor. Önceden 20 saniyeyi bulabiliyordu.
+- Claude Code ya da Codex bilgisayarında zaten açıksa limitinden kalan yine kendiliğinden görünür.
+
 # 0.28.1
 
 ## English

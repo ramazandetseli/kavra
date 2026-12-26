@@ -125,7 +125,7 @@ struct Wings: View {
         let badges = closed || home ? store.badges : []
         HStack(spacing: 0) {
             HStack(spacing: 0) {
-                if home ? store.working || badges.isEmpty : !closed || store.lively { sign.frame(width: closed ? store.notch.height + 1 : nil).padding(.trailing, home && !badges.isEmpty ? 6 : 0) }
+                if home ? store.working || badges.isEmpty : !closed || store.lively || badges.isEmpty { sign.frame(width: closed ? store.notch.height + 1 : nil).padding(.trailing, home && !badges.isEmpty ? 6 : 0) }
                 if let first = badges.first { Badge(tool: first.tool, left: first.left) }
             }
             .frame(width: closed ? store.side : nil)
@@ -277,7 +277,13 @@ struct HomeView: View {
                 .foregroundStyle(Color.light)
         } else {
             VStack(alignment: .leading, spacing: 4) {
-                Text(store.notice ?? L("Latest work", "Son işler")).font(.system(size: 12)).foregroundStyle(store.notice == nil ? Color.dim : Color.amber).lineLimit(1).frame(height: 16)
+                HStack(spacing: 8) {
+                    Text(store.notice ?? L("Latest work", "Son işler")).foregroundStyle(store.notice == nil ? Color.dim : Color.amber)
+                    Spacer(minLength: 0)
+                    let now = store.snapshot.now
+                    if now > 0, store.notice == nil { Text(L("\(short(now, turkish: false)) tokens in 5 minutes", "Son 5 dakikada \(short(now, turkish: true)) token")).monospacedDigit().foregroundStyle(Color.ice) }
+                }
+                .font(.system(size: 12)).lineLimit(1).frame(height: 16)
                 ForEach(recent, id: \.key) { WorkRow(store: store, session: $0) }
             }
         }

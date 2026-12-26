@@ -11,6 +11,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 struct Usage {
     tool: Tool,
     day: NaiveDate,
+    at: i64,
     tokens: Tokens,
 }
 
@@ -138,6 +139,8 @@ impl Reader {
             row.1 += usage.tokens.fresh();
             days[6 - ago as usize] += usage.tokens.fresh();
         }
+        let fresh = now.timestamp() - 300;
+        let lately = self.usage.values().filter(|usage| usage.at > fresh).map(|usage| usage.tokens.fresh()).sum();
         let mut sessions: Vec<Session> = self.sessions.values().filter(|session| !session.prompt.is_empty() && session.cwd != self.ignored).cloned().collect();
         sessions.sort_by(|a, b| b.at.cmp(&a.at).then_with(|| a.id.cmp(&b.id)));
         let working = sessions.first().is_some_and(|session| !session.done && now.timestamp() - session.at < 180);
@@ -150,13 +153,13 @@ impl Reader {
                 Row { tool: tool.title().to_lowercase(), title: tool.title().into(), today, week }
             })
             .collect();
-        Snapshot { rows, days, sessions: recent(sessions, 5), projects, working }
+        Snapshot { rows, days, sessions: recent(sessions, 5), projects, working, now: lately }
     }
 
     fn record(&mut self, key: String, tool: Tool, at: i64, tokens: Tokens) {
         let day = Local.timestamp_opt(at, 0).earliest().map(|date| date.date_naive()).unwrap_or_default();
         let old = self.usage.get(&key).map(|usage| usage.day);
-        self.usage.insert(key, Usage { tool, day: old.unwrap_or(day), tokens });
+        self.usage.insert(key, Usage { tool, day: old.unwrap_or(day), at, tokens });
     }
 
     fn antigravity(&mut self, since: i64) {

@@ -188,7 +188,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     /// Steps back when the menus or the icons beside the clock reach the numbers, and comes back when they are gone.
     private func crowd() {
-        guard let screen, screen == NSScreen.screens.first, store.mode == .closed, !store.badges.isEmpty || store.lively, !asking else { return }
+        guard let screen, screen == NSScreen.screens.first, store.mode == .closed, !store.badges.isEmpty || store.lively || store.counted, !asking else { return }
         asking = true
         let notch = (middle - store.notch.width / 2)...(middle + store.notch.width / 2)
         let reach = store.wings + 4

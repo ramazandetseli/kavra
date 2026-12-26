@@ -18,7 +18,8 @@ Free, open source, no account.
 
 Do you use Claude Code, Codex, Antigravity, Cursor or another AI tool that writes code? Then you know these questions:
 
-- **How much of my limit is left?** Kavra always shows it, without opening anything.
+- **How much am I using?** Kavra counts your tokens while the AI works. You do not sign in anywhere.
+- **How much of my limit is left?** If Claude Code or Codex is already signed in on your computer, Kavra shows that too.
 - **Is it done yet?** Kavra tells you, on the screen and on your phone.
 - **Is it waiting for me?** When Claude Code asks for permission, Kavra opens with the question. One click answers it.
 - **Can I look from the sofa?** Yes: see your screen, use it by touch and start jobs from Telegram.
@@ -35,7 +36,7 @@ Do you use Claude Code, Codex, Antigravity, Cursor or another AI tool that write
 | **Mac** | macOS 14 or later. A Mac without a notch gets a small black pill in the same place. |
 | **Phone** | Any phone with [Telegram](https://telegram.org). Only if you want the phone part. |
 
-To see Claude's limit you also need [Claude Code](https://claude.com/product/claude-code), signed in. On Windows Kavra offers to install it for you.
+**You do not have to sign in anywhere.** Kavra reads the token counts that the AI tools write on your own computer. Chats on a website, in the Claude app or in the cloud write no count, so Kavra cannot count those.
 
 <details>
 <summary><b>What works on which computer</b></summary>
@@ -80,7 +81,7 @@ To see Claude's limit you also need [Claude Code](https://claude.com/product/cla
 
 ![The Kavra bar on Windows: icons grow under the mouse, and the black island opens into a panel with work, tokens and the limit](docs/windows-en.webp)
 
-The black **island** is the heart of it. It shows what is left of your limit. Click it to open the panel: your latest work, your tokens, how full the limit is, and your week.
+The black **island** is the heart of it. It shows the tokens you used today, and what is left of your limit if that is known. Click it to open the panel: your latest work, your tokens, how full the limit is, and your week.
 
 You choose between two ways:
 
@@ -114,7 +115,7 @@ To change it, right-click the island. There you also turn features on and off.
 
 ## Mac
 
-Your limits stand left and right of the notch. **Rest the mouse on the notch** and it opens: your latest work, your tokens, how full the limit is, and your week.
+The tokens you used today and what is left of your limits stand beside the notch. **Rest the mouse on the notch** and it opens: your latest work, your tokens, how full the limit is, and your week.
 
 **When Claude Code asks,** the notch opens with the whole question. A command that can delete files is marked in red and needs a second press. The first start offers to connect it.
 
@@ -202,8 +203,8 @@ What protects you, and honestly also what does not, is in [SECURITY.md](SECURITY
 
 | What you see | What to do |
 |---|---|
-| **The token number of Claude Code does not move** | It counts the work on this computer. Chats and work in the cloud leave no count here. Look at the two bars below it: they include everything you do with Claude. |
-| **Claude's limit is missing** | Claude Code has to be installed and signed in. On Windows, press the button at the top of Kavra's panel. On a Mac, open Terminal, write `claude` and sign in. |
+| **The token number of Claude Code does not move** | It counts the work on this computer. Chats and work in the cloud leave no count here. If the two bars below it are there, they include everything you do with Claude. |
+| **Claude's limit is missing** | That is fine, your tokens are counted without it. The percentage is known only to Claude Code, so it shows up if you use Claude Code on this computer with your own Claude account. |
 | **My number is not the same as Claude's own** | Kavra reads the limit every few minutes. On the Mac, **Read** in the settings under **AI tools** does it now. |
 | **The bot says my computer is off** | The computer must be on, online and awake, with Kavra open. |
 | **The code for the phone does not work** | It is good for 10 minutes. Press **Connect** again. |

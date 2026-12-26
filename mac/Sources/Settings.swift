@@ -201,7 +201,10 @@ private struct NotchPage: View {
         .frame(height: 74)
         .padding(.bottom, 8)
         .accessibilityHidden(true)
-        Setting(title: L("What is left of my limits", "Kalan limitlerim"), note: L("Beside the notch, always in sight. They step back when a menu needs the room.", "Çentiğin yanında hep görünür. Menü yer isteyince çekilir.")) {
+        Setting(title: L("Today's tokens", "Bugünkü token"), note: L("Beside the notch. It grows while your AI tools work.", "Çentiğin yanında yazar, yapay zeka araçların çalıştıkça artar.")) {
+            Flip(title: L("Today's tokens", "Bugünkü token"), on: store.tokensOn) { store.tokensOn.toggle() }
+        }
+        Setting(title: L("What is left of my limits", "Kalan limitlerim"), note: L("Kavra never asks you to sign in. The percentage shows up if Claude Code or Codex is already signed in on this Mac.", "Kavra senden giriş yapmanı istemez. Claude Code ya da Codex bu Mac'te zaten açıksa yüzde görünür.")) {
             Flip(title: L("What is left of my limits", "Kalan limitlerim"), on: store.limitsOn) { store.limitsOn.toggle() }
         }
         if store.hasClaude {

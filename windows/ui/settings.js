@@ -60,7 +60,7 @@ const pages = {
   features: () => [make("h1", {}, tabs.features), make("p", {}, L("Turn on what you want and off what you do not. The same switches are on the island: right-click it.", "İstediğini aç, istemediğini kapat. Aynı düğmeler adada da var: üstüne sağ tıkla.")),
     tongue(),
     claude && door(),
-    flip(L("Show what is left of my limits", "Kalan limitlerimi göster"), "limits", L("Claude's comes from Claude Code's own usage command, Codex's from its logs. Nothing leaves your computer except that command's own request to Anthropic.", "Claude'unki Claude Code'un kendi kullanım komutundan, Codex'inki kendi kayıtlarından gelir. O komutun Anthropic'e sorusu dışında bilgisayarından bir şey çıkmaz.")),
+    flip(L("Show what is left of my limits", "Kalan limitlerimi göster"), "limits", L("Kavra never asks you to sign in. If Claude Code or Codex is already signed in on this computer, what is left of the limit stands beside your tokens. Kavra asks that tool itself. If not, you see your tokens.", "Kavra senden giriş yapmanı istemez. Claude Code ya da Codex bu bilgisayarda zaten açıksa, token'larının yanında limitinden kalan da yazar, Kavra bunu o aracın kendisine sorar. Değilse sadece token'larını görürsün.")),
     flip(L("Tell me when a job is done", "İş bitince haber ver"), "done", L("The island says which project is done.", "Hangi projenin bittiği adada yazar.")),
     flip(L("Snow around New Year", "Yılbaşında kar yağsın"), "season", L("From 15 December to 3 January, now and then and when the mouse comes to the bar.", "15 Aralık ile 3 Ocak arasında, ara ara ve fare bara gelince.")),
     flip(L("Show music", "Müziği göster"), "music", L("The song and its buttons, in the open island.", "Çalan şarkı ve düğmeleri, ada açılınca görünür.")),

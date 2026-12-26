@@ -205,10 +205,6 @@ pub enum Act {
     Seen,
     /// The newer version, from the line at the top of the panel. True installs it at once.
     Ready(bool),
-    /// Installs Claude Code or signs in, in a window of its own.
-    Claude,
-    /// Never offer that again.
-    NoClaude,
     /// The form for ideas and bug reports, in the settings.
     Word,
     Quit,
@@ -511,16 +507,18 @@ impl Bar {
             self.pill.push((String::new(), notice.clone(), ICE));
         } else if !self.door.asks.is_empty() && !self.panel_open {
             self.pill.push((String::new(), l("Claude asks", "Claude soruyor").into(), AMBER));
-        } else if self.settings.limits {
-            for left in self.facts.lefts.iter().take(3) {
-                if let Some(least) = left.least(now) {
-                    self.pill.push((left.tool.clone(), words::percent(least), tint(least)));
-                }
-            }
-        }
-        if self.pill.is_empty() {
+        } else {
+            // The tokens need nobody to sign in anywhere. What is left of a limit joins them if it is known.
             let total: u64 = self.facts.snapshot.rows.iter().map(|row| row.today.fresh()).sum();
-            self.pill.push((String::new(), if total > 0 { words::short(total) } else { "Kavra".into() }, LIGHT));
+            let known: Vec<_> = self.facts.lefts.iter().filter(|_| self.settings.limits).take(3).filter_map(|left| Some((left.tool.clone(), left.least(now)?))).collect();
+            let short = words::short(total);
+            match (total, known.is_empty()) {
+                (0, true) => self.pill.push((String::new(), "Kavra".into(), LIGHT)),
+                (0, false) => {}
+                (_, true) => self.pill.push((String::new(), l(format!("{short} tokens"), format!("{short} token")), LIGHT)),
+                (_, false) => self.pill.push((String::new(), short, LIGHT)),
+            }
+            self.pill.extend(known.into_iter().map(|(tool, least)| (tool, words::percent(least), tint(least))));
         }
         let mut width = 24.0 + 10.0 * (self.pill.len() - 1) as f32;
         for (tool, text, _) in self.pill.clone() {
@@ -1546,8 +1544,6 @@ impl Bar {
                 self.offer = lock(&KAVRA.offer).clone();
                 self.wake();
             }
-            Act::Claude => aside(crate::watch::connect_claude),
-            Act::NoClaude => crate::change(|settings| settings.offer_claude = false),
             Act::Mute(..) | Act::Out(_) | Act::Radio(_) | Act::Air(_) | Act::Join | Act::Part | Act::Seen => self.quick_act(act),
             Act::Quit => unsafe { PostQuitMessage(0) },
         }
@@ -2013,7 +2009,7 @@ impl Bar {
         let over = areas.iter().map(|area| (-area.x).max(-area.y).max(area.x + area.w - self.wide())).fold(0.0, f32::max);
         let state = serde_json::json!({
             "date": self.time.1, "over": over, "saving": crate::tray::saving(), "tray": [self.tray.net.map(i32::from), self.tray.sound.map(i32::from), self.tray.battery.map(|(left, _)| i32::from(left))],
-            "ready": lock(&KAVRA.ready).as_ref().map(|release| release.version.clone()), "missing": KAVRA.missing.load(Relaxed), "quick": self.quick.as_ref().map(|quick| spots(&quick.spots)), "items": items.collect::<Vec<_>>(), "icon": self.icon, "grow": self.grow.value, "down": self.down.value, "rise": self.rise.value, "shown": self.shown, "full": KAVRA.full.load(Relaxed),
+            "ready": lock(&KAVRA.ready).as_ref().map(|release| release.version.clone()), "quick": self.quick.as_ref().map(|quick| spots(&quick.spots)), "items": items.collect::<Vec<_>>(), "icon": self.icon, "grow": self.grow.value, "down": self.down.value, "rise": self.rise.value, "shown": self.shown, "full": KAVRA.full.load(Relaxed),
             "name": self.named.is_some(), "menu": self.menu.as_ref().map(|menu| spots(&menu.spots)), "panel": spots(&self.spots), "pill": self.pill.iter().map(|(tool, text, _)| format!("{tool} {text}")).collect::<Vec<_>>(),
             "said": self.said, "ask": self.door.asks.first().map(|ask| &ask.detail), "sure": self.door.sure, "winter": self.winter(), "snows": self.snowing.elapsed() < SNOWS && !crate::tray::saving(), "find": self.launch.as_ref().map(|launch| serde_json::json!({ "text": launch.text, "picked": launch.picked, "spots": spots(&launch.spots) })), "hole": self.hole.as_ref().map(|hole| serde_json::json!({ "working": hole.working, "made": hole.made, "trouble": hole.trouble })), "shelf": self.shelf, "quotes": self.quotes.iter().map(|quote| format!("{} {}", quote.name, quote.price)).collect::<Vec<_>>(), "page": self.door.page, "offer": self.offer.as_ref().map(|offer| serde_json::json!({ "version": offer.release.version, "share": offer.share, "trouble": offer.trouble })), "look": self.settings.look, "small": self.stage.small.is_some(), "welcome": self.settings.welcome, "limits": self.settings.limits, "tour": self.settings.tour, "bottom": self.stage.floor, "days": self.facts.snapshot.days, "works": self.facts.snapshot.sessions.iter().map(|work| work.cwd.clone()).collect::<Vec<_>>(),
             "apps": self.apps.iter().map(|app| serde_json::json!({ "key": app.key, "name": app.name, "pinned": app.pinned, "windows": app.windows.len(), "icon": self.icons.get(&app.key).is_some_and(|icon| icon.is_some()) })).collect::<Vec<_>>(),

@@ -203,7 +203,7 @@ import SwiftUI
                         sessions: [session, other(.antigravity, "", L("Find and fix the bug on the login page", "Giriş sayfasındaki hatayı bul ve düzelt"), 3), other(.antigravity, "/x/site", L("Make the menu fit on a phone", "Menüyü telefona uygun yap"), 20),
                                    other(.opencode, "/x/quiz", L("Move the questions into a json file", "Soruları json dosyasına taşı"), 50, "questions.json"), other(.copilot, "/x/api", L("Run the tests", "Testleri çalıştır"), 120)],
                         found: [.claude, .antigravity, .cursor, .opencode, .copilot], spent: [.claude: 2_900_000, .antigravity: 6_100_000, .opencode: 1_240_000, .copilot: 88_000],
-                        last: [.claude: Date().addingTimeInterval(-840), .antigravity: Date().addingTimeInterval(-7200), .opencode: Date().addingTimeInterval(-180_000), .copilot: Date().addingTimeInterval(-430_000)])
+                        last: [.claude: Date().addingTimeInterval(-840), .antigravity: Date().addingTimeInterval(-7200), .opencode: Date().addingTimeInterval(-180_000), .copilot: Date().addingTimeInterval(-430_000)], now: 48_000)
     }
 
     private static func photograph(_ store: Store, to url: URL) {
@@ -246,7 +246,15 @@ import SwiftUI
                 store.quotas = [Left(name: "Gemini", five: Left.Window(left: 77), week: Left.Window(left: 91))]
             }),
             ("working", { store.working = true }),
+            ("tokens", {
+                store.working = false
+                store.plan = nil
+                store.quotas = []
+            }),
             ("ask", {
+                store.plan = Left(name: "Claude", five: Left.Window(left: 64), week: Left.Window(left: 88))
+                store.quotas = [Left(name: "Gemini", five: Left.Window(left: 77), week: Left.Window(left: 91))]
+                store.working = true
                 store.asks = [ask("Bash", ["command": "npm install stripe && npm run build", "description": "Add the payment library and build the shop"])].compactMap { $0 }
                 store.mode = .door
             }),

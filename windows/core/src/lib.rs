@@ -127,6 +127,8 @@ pub struct Snapshot {
     pub sessions: Vec<Session>,
     pub projects: usize,
     pub working: bool,
+    /// The tokens of the last five minutes.
+    pub now: u64,
 }
 
 /// A name that Windows takes and that cannot lead out of the folder.

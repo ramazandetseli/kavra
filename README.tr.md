@@ -18,7 +18,8 @@
 
 Claude Code, Codex, Antigravity, Cursor gibi kod yazan bir yapay zeka mı kullanıyorsun? O zaman bu soruları bilirsin:
 
-- **Limitimden ne kadar kaldı?** Kavra bunu hep gösterir, bir şey açman gerekmez.
+- **Ne kadar harcıyorum?** Kavra, yapay zeka çalışırken token'larını sayar. Hiçbir yere giriş yapmazsın.
+- **Limitimden ne kadar kaldı?** Claude Code ya da Codex bilgisayarında zaten açıksa Kavra bunu da gösterir.
 - **İşi bitti mi?** Bitince ekranda ve telefonunda haber verir.
 - **Beni mi bekliyor?** Claude Code izin isteyince Kavra soruyla birlikte açılır. Tek tıkla cevap verirsin.
 - **Koltuktan bakabilir miyim?** Evet. Telegram'dan ekranını görür, dokunarak yönetir, iş verirsin.
@@ -35,7 +36,7 @@ Claude Code, Codex, Antigravity, Cursor gibi kod yazan bir yapay zeka mı kullan
 | **Mac** | macOS 14 ve üstü. Çentiği olmayan Mac'te aynı yerde küçük siyah bir ada görünür. |
 | **Telefon** | [Telegram](https://telegram.org) olan her telefon. Sadece telefon kısmını istersen. |
 
-Claude'un limitini görmek için [Claude Code](https://claude.com/product/claude-code) kurulu ve giriş yapılmış olmalı. Windows'ta Kavra bunu senin yerine kurmayı teklif eder.
+**Hiçbir yere giriş yapman gerekmez.** Kavra, yapay zeka araçlarının kendi bilgisayarına yazdığı token sayılarını okur. İnternet sitesindeki, Claude uygulamasındaki ve buluttaki sohbetler sayı yazmaz, Kavra onları sayamaz.
 
 <details>
 <summary><b>Hangi özellik hangi bilgisayarda var</b></summary>
@@ -80,7 +81,7 @@ Claude'un limitini görmek için [Claude Code](https://claude.com/product/claude
 
 ![Windows'ta Kavra barı: ikonlar farenin altında büyüyor, siyah ada açılıp işleri, token'ları ve limiti gösteriyor](docs/windows-tr.webp)
 
-İşin kalbi siyah **ada**. Üstünde limitinden kalan yazar. Tıklayınca açılır: son işlerin, token'ların, limitin ne kadar dolduğu ve haftan.
+İşin kalbi siyah **ada**. Üstünde bugün harcadığın token yazar, biliniyorsa limitinden kalan da. Tıklayınca açılır: son işlerin, token'ların, limitin ne kadar dolduğu ve haftan.
 
 İki türlü kullanırsın:
 
@@ -114,7 +115,7 @@ Değiştirmek için adaya sağ tıkla. Özellikleri de oradan açıp kapatırsı
 
 ## Mac
 
-Kalan limitlerin çentiğin iki yanında yazar. **Fareyi çentiğin üstünde beklet**, açılır: son işlerin, token'ların, limitin ne kadar dolduğu ve haftan.
+Bugün harcadığın token ve kalan limitlerin çentiğin yanında yazar. **Fareyi çentiğin üstünde beklet**, açılır: son işlerin, token'ların, limitin ne kadar dolduğu ve haftan.
 
 **Claude Code bir şey sorunca** çentik sorunun tamamıyla açılır. Dosya silebilecek komut kırmızı görünür ve ikinci kez basman gerekir. Kavra ilk açılışta bunu bağlamayı teklif eder.
 
@@ -202,8 +203,8 @@ Seni neyin koruduğu, dürüstçe neyin korumadığı da [SECURITY.md](SECURITY.
 
 | Ne görüyorsun | Ne yap |
 |---|---|
-| **Claude Code'un token sayısı artmıyor** | O sayı bu bilgisayarda yapılan işi sayar. Sohbetler ve bulutta yapılan iş buraya sayı bırakmaz. Altındaki iki çubuğa bak, Claude ile yaptığın her şey onların içinde. |
-| **Claude'un limiti görünmüyor** | Claude Code kurulu ve giriş yapılmış olmalı. Windows'ta Kavra'nın panelindeki düğmeye bas. Mac'te Terminal'i aç, `claude` yaz, giriş yap. |
+| **Claude Code'un token sayısı artmıyor** | O sayı bu bilgisayarda yapılan işi sayar. Sohbetler ve bulutta yapılan iş buraya sayı bırakmaz. Altında iki çubuk varsa onlara bak, Claude ile yaptığın her şey onların içinde. |
+| **Claude'un limiti görünmüyor** | Sorun değil, token'ların onsuz da sayılır. Yüzdeyi sadece Claude Code bilir. Bu bilgisayarda Claude Code'u kendi Claude hesabınla kullanıyorsan kendiliğinden görünür. |
 | **Sayı Claude'un kendi sayısıyla aynı değil** | Kavra limiti birkaç dakikada bir okur. Mac'te ayarlardaki **Yapay zeka** bölümünde **Oku**'ya basınca hemen okur. |
 | **Bot bilgisayarın kapalı olduğunu söylüyor** | Bilgisayar açık, uyanık ve internette olmalı, Kavra da açık olmalı. |
 | **Telefon kodu çalışmıyor** | Kod 10 dakika geçerli. Yeniden **Bağla**'ya bas. |

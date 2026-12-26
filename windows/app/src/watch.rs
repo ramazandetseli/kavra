@@ -19,6 +19,9 @@ static STIRRED: AtomicBool = AtomicBool::new(true);
 /// A window has a new title. Some programs change theirs many times a second, so this one waits.
 static TITLED: AtomicBool = AtomicBool::new(false);
 static WINDOWS: OnceLock<Thread> = OnceLock::new();
+static FACTS: OnceLock<Thread> = OnceLock::new();
+/// An AI tool has just written into its log.
+static WRITTEN: AtomicBool = AtomicBool::new(false);
 
 /// Wakes the thread that knows the open windows.
 pub fn stir() {
@@ -58,6 +61,8 @@ pub fn start() {
     let _ = WINDOWS.set(std::thread::spawn(windows).thread().clone());
     std::thread::spawn(crate::update::watch);
     let panel = [std::thread::spawn(prices), std::thread::spawn(facts), std::thread::spawn(claude), std::thread::spawn(songs), std::thread::spawn(crate::tray::watch)];
+    let _ = FACTS.set(panel[1].thread().clone());
+    std::thread::spawn(logs);
     lock(&KAVRA.sleepers).extend(panel.iter().map(|one| one.thread().clone()));
 }
 
@@ -258,16 +263,57 @@ fn facts() {
             news();
             phone::saw(&old, &next);
         }
-        park_timeout(Duration::from_secs(match (busy, crate::tray::saving()) {
-            (true, false) => 4,
-            (true, true) => 8,
-            (false, false) => 20,
-            (false, true) => 60,
-        }));
+        // A tool writes many lines at once. A short rest hears them all.
+        sleep(Duration::from_millis(if crate::tray::saving() { 4000 } else { 1000 }));
+        if !WRITTEN.swap(false, Relaxed) {
+            park_timeout(Duration::from_secs(match (busy, crate::tray::saving()) {
+                (true, false) => 4,
+                (true, true) => 8,
+                (false, false) => 20,
+                (false, true) => 60,
+            }));
+            WRITTEN.store(false, Relaxed);
+        }
     }
 }
 
-/// Asks Claude Code how much of the limits is used. This does not call a model. It only asks again after Claude did something.
+/// Waits until Windows says that something changed in the logs, so that the tokens move at once and cost nothing in between.
+fn logs() {
+    use windows::Win32::Foundation::WAIT_OBJECT_0;
+    use windows::Win32::Storage::FileSystem::{FindFirstChangeNotificationW, FindNextChangeNotification, FILE_NOTIFY_CHANGE_FILE_NAME, FILE_NOTIFY_CHANGE_LAST_WRITE, FILE_NOTIFY_CHANGE_SIZE};
+    use windows::Win32::System::Threading::WaitForMultipleObjects;
+    let mut open: Vec<(std::path::PathBuf, windows::Win32::Foundation::HANDLE)> = Vec::new();
+    loop {
+        // A tool that was installed a minute ago has its folder only now.
+        for place in [".claude/projects", ".codex/sessions", ".gemini/tmp", ".copilot/session-state", ".local/share/opencode"].map(|part| home().join(part)) {
+            if place.is_dir() && !open.iter().any(|(known, _)| *known == place) {
+                let what = FILE_NOTIFY_CHANGE_FILE_NAME | FILE_NOTIFY_CHANGE_SIZE | FILE_NOTIFY_CHANGE_LAST_WRITE;
+                if let Ok(handle) = unsafe { FindFirstChangeNotificationW(&windows::core::HSTRING::from(place.as_os_str()), true, what) } {
+                    open.push((place, handle));
+                }
+            }
+        }
+        if open.is_empty() {
+            sleep(Duration::from_secs(60));
+            continue;
+        }
+        let handles: Vec<_> = open.iter().map(|(_, handle)| *handle).collect();
+        let heard = unsafe { WaitForMultipleObjects(&handles, false, 60_000) }.0.wrapping_sub(WAIT_OBJECT_0.0) as usize;
+        if let Some(handle) = handles.get(heard) {
+            WRITTEN.store(true, Relaxed);
+            if let Some(thread) = FACTS.get() {
+                thread.unpark();
+            }
+            sleep(Duration::from_millis(400));
+            if unsafe { FindNextChangeNotification(*handle) }.is_err() {
+                let (_, handle) = open.remove(heard);
+                let _ = unsafe { windows::Win32::Storage::FileSystem::FindCloseChangeNotification(handle) };
+            }
+        }
+    }
+}
+
+/// Asks Claude Code how much of the limits is used, if it is here and somebody has signed in anyway. Kavra never asks anybody to. This does not call a model. It only asks again after Claude did something.
 fn claude() {
     let place = crate::config::folder().join("share.json");
     if let Some(kept) = std::fs::read(&place).ok().and_then(|data| serde_json::from_slice(&data).ok()) {
@@ -293,11 +339,6 @@ fn claude() {
             before = used;
             chatted = false;
             let found = usage().and_then(|text| Left::from_usage(&text, chrono::Local::now()));
-            // Only what has never worked counts as missing. One silent moment does not.
-            let missing = if found.is_some() || lock(&KAVRA.claude).is_some() { 0 } else if shell::on_path("claude").is_none() { 1 } else { 2 };
-            if KAVRA.missing.swap(missing, Relaxed) != missing {
-                news();
-            }
             if let Some(found) = found {
                 *lock(&KAVRA.claude) = Some(found.clone());
                 if lock(&KAVRA.share).read(&found, chrono::Local::now()) {
@@ -313,24 +354,6 @@ fn claude() {
         }
         chatted |= chatting;
         park_timeout(Duration::from_secs(if KAVRA.looked_at.load(Relaxed) || chatting || chatted { 30 } else { 60 }));
-    }
-}
-
-/// Opens a window where the person sees everything: it installs Claude Code with the package manager of Windows, and then Claude's page asks to sign in.
-pub fn connect_claude() {
-    let quote = |path: &std::path::Path| format!("\"{}\"", path.display());
-    let done = crate::words::l("Done. You can close this window.", "Tamam. Bu pencereyi kapatabilirsin.");
-    let line = match shell::on_path("claude") {
-        Some(claude) => format!("{} auth login", quote(&claude)),
-        None => {
-            let links = std::env::var_os("LOCALAPPDATA").map(|place| std::path::Path::new(&place).join("Microsoft\\WinGet\\Links\\claude.exe")).unwrap_or_default();
-            format!("winget install --id Anthropic.ClaudeCode --exact --source winget && {} auth login", quote(&links))
-        }
-    };
-    const WINDOW: u32 = 0x10;
-    let line = format!("/D /S /C \"title Claude Code & {line} & echo. & echo {done} & pause\"");
-    if let Err(trouble) = Command::new("cmd").raw_arg(line).current_dir(home()).creation_flags(WINDOW).spawn() {
-        note(&format!("claude: {trouble}"));
     }
 }
 

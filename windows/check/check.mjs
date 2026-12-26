@@ -113,6 +113,7 @@ const before = hand("front"); hand("click"); await nap(1200); const after = hand
 say(before !== after || after !== again, `a click brings the window up and down: "${before}" > "${after}" > "${again}"`)
 await press(item("island").at); await is(now => now.rise === 1, "the island opens")
 await is(now => now.pill.join().includes("69"), "Claude's limit is read", 15000); await nap(800); photo("4-island.png")
+{ const file = join(home, ".claude/projects/magaza/a.jsonl"), before = state().days[6], start = Date.now(); appendFileSync(file, answer(1, 40_000, 2_000)); await is(now => now.days[6] === before + 42_000, "new tokens are counted at once", 6000); const took = Date.now() - start; say(took < 3500 && state().pill.join().includes("1.6 M"), `after ${took} ms, and the total stands on the island: ${state().pill.join(", ")}`) }
 say(state().panel.filter(spot => spot.name === "fill").length === 2, "two bars show how full Claude's limits are, also beside tokens")
 say(state().works.some(work => work.includes("magaza")) && state().days.filter(Boolean).length === 6, "work and tokens are read: " + JSON.stringify(state().days))
 const day = new Date(), name = `Kavra ${day.getFullYear()}-${String(day.getMonth() + 1).padStart(2, "0")}-${String(day.getDate()).padStart(2, "0")}.png`
@@ -228,7 +229,7 @@ newer = false; await nap(1500)
 const small = spawn(program, { env: { ...env, PATH: process.env.PATH, KAVRA_SCALE: "1.25", KAVRA_BATTERY: "22" }, stdio: "ignore" })
 await is(now => now.saving && now.tray?.[2] === 22 && now.items.some(item => item.key === "tray"), "a laptop without its cable", 40000); await nap(1500); photo("13-laptop.png")
 const fits = async (what, open) => { await is(open, what); await nap(700); say(state().over <= 0, `${what} fits a small screen (${state().over})`); photo(`13-laptop-${what.split(" ").at(-1)}.png`) }
-await press(item("island").at); await is(now => now.missing === 1, "without Claude Code its limit is not known"); await fits("the panel", now => now.rise === 1 && now.panel.some(spot => spot.name === "claude")); await press(spot("panel", "no claude").at); await is(now => !now.panel.some(spot => spot.name === "claude"), "the offer to install it goes away for good"); await press(item("island").at); await is(now => now.rise === 0, "closed")
+await press(item("island").at); await fits("the panel", now => now.rise === 1); await nap(1500); say(/tokens?/.test(state().pill.join()) && !state().panel.some(spot => ["claude", "fill"].includes(spot.name)), "without Claude Code there are the tokens, and nobody is asked to install it or to sign in: " + state().pill.join()); await press(item("island").at); await is(now => now.rise === 0, "closed")
 await press(item("start").at); await fits("the search", now => now.find); hand("type", 0, 0, "{ESC}"); await is(now => !now.find, "closed")
 await press(item("island").at, "right"); await fits("the menu", now => now.menu); await press(spot("menu", "Show me around").at); await is(now => now.tour === 1 && now.rise === 1, "the tour"); let widest = 0
 for (let page = 2; page <= 4; page++) { await press(spot("panel", "next").at); await is(now => now.tour === page, "page " + page); await nap(400); widest = Math.max(widest, state().over) } say(widest <= 0, "the tour fits too")

@@ -110,6 +110,8 @@ struct Snapshot: Equatable {
     /// When each tool last used tokens.
     var last: [Tool: Date] = [:]
     var codex: Left?
+    /// The tokens of the last five minutes.
+    var now = 0
 
     func recent(_ limit: Int) -> [Session] {
         var seen: Set<Tool> = []
@@ -225,6 +227,7 @@ final class LogReader {
 
         var result = Snapshot()
         result.codex = codexLeft
+        result.now = usage.values.reduce(0) { $0 + (now.timeIntervalSince($1.time) < 300 ? $1.tokens.fresh : 0) }
         for item in usage.values {
             let ago = calendar.dateComponents([.day], from: item.day, to: today).day ?? 0
             if ago == 0 {

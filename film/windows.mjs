@@ -21,7 +21,7 @@ const past = [6, 5, 4, 3, 2, 1].map((day, at) => line("user", day * 86400, { con
 works.forEach(([text, cwd, time], at) => writeFileSync(join(home, `.claude/projects/shop/w${at}.jsonl`), (at === 2 ? past : "") + line("user", time, { content: text }, cwd, "w" + at) + answer(time - 60, 420000 - at * 100000, cwd, "w" + at)))
 writeFileSync(join(home, "bin/claude.cmd"), "@echo Current session: 36%% used, resets 11pm (UTC)\r\n@echo Current week (all models): 23%% used, resets 11pm (UTC)\r\n")
 writeFileSync(join(home, ".claude/settings.json"), "{}")
-writeFileSync(join(home, "Kavra/settings.json"), JSON.stringify({ language, welcome: false, taskbar: true, tour: 0, edition: 3, season: false, door: true, updates: false, market: false }))
+writeFileSync(join(home, "Kavra/settings.json"), JSON.stringify({ language, welcome: false, agreed: 1, taskbar: true, tour: 0, edition: 3, season: false, door: true, updates: false, market: false }))
 const seal = generateKeyPairSync("ed25519"), raw = seal.publicKey.export({ type: "spki", format: "der" }).subarray(-32).toString("hex")
 const env = { ...process.env, USERPROFILE: home, KAVRA_HOME: home, PATH: join(home, "bin") + ";" + process.env.PATH, KAVRA_CHECK_PORT: "9333", KAVRA_BATTERY: "82", KAVRA_AIR: say("Home|Office|Guest|Cafe|eduroam", "Ev|Okul|Misafir|Kafe|eduroam"), KAVRA_RELAY: base, KAVRA_SEAL: raw }
 

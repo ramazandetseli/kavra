@@ -65,7 +65,7 @@ Do you use Claude Code, Codex, Antigravity, Cursor or another AI tool that write
 
 1. Download [Kavra-windows.exe](https://github.com/ramazandetseli/mac-island/releases/latest/download/Kavra-windows.exe) and open it.
 2. A blue window says "Windows protected your PC". Press **More info**, then **Run anyway**.
-3. Kavra opens and asks how you want it. You can change that at any time.
+3. Kavra opens, shows its [terms](TERMS.md) in short and asks how you want it. You can change that at any time.
 
 ### On a Mac
 
@@ -222,4 +222,4 @@ Something else? Write `/feedback` to the bot, use **Write to us** in the setting
 
 `windows/core` reads the logs, `windows/app` draws the bar and talks to Windows, `windows/ui` is the settings window. `windows/check` uses the finished app on a real desktop for every change. The films on this page show the real app too, with made-up projects; `film/` makes them.
 
-If Kavra helps you, a star helps others find it. License: [MIT](LICENSE).
+If Kavra helps you, a star helps others find it. License: [MIT](LICENSE). [Terms of use](TERMS.md).

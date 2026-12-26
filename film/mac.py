@@ -37,7 +37,7 @@ for mode in ["1440x900", "1470x956", "1280x800", "1680x1050", "1280x720"]:
     done = subprocess.run(f"id=$(displayplacer list | awk '/Persistent screen id/{{print $4; exit}}'); displayplacer \"id:$id res:{mode} scaling:on\" || displayplacer \"id:$id res:{mode} scaling:off\"", shell=True, capture_output=True, text=True); print(mode, done.returncode, done.stdout[-200:], done.stderr[-200:])
     if done.returncode == 0: break
 time.sleep(4)
-words = ["-door", "YES", "-toured", "YES", "-language", language, "-AppleLanguages", f"({language})"]
+words = ["-door", "YES", "-toured", "YES", "-agreed", "1", "-language", language, "-AppleLanguages", f"({language})"]
 app = subprocess.Popen([program, *words]); time.sleep(25)
 size = subprocess.run(["osascript", "-e", 'tell application "Finder" to get bounds of window of desktop'], capture_output=True, text=True).stdout.strip(); print("screen", size)
 wide = int(size.split(",")[2]) if "," in size else 1024

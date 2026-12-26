@@ -1,3 +1,17 @@
+# 0.30.0
+
+## English
+
+- Kavra says once, in four short lines, what it does with your data and what is up to you. You agree with one click.
+- On a new computer nothing goes to the internet before you agree.
+- The full terms are on GitHub, in English and Turkish, and you can open them from the settings.
+
+## Türkçe
+
+- Kavra bir kez, dört kısa satırda, verilerine ne olduğunu ve sana ne düştüğünü söylüyor. Tek tıkla kabul edersin.
+- Yeni kurulan bilgisayarda sen kabul etmeden internete hiçbir şey gitmez.
+- Şartların tamamı GitHub'da Türkçe ve İngilizce duruyor, ayarlardan da açabilirsin.
+
 # 0.29.1
 
 ## English

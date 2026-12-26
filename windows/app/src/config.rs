@@ -53,6 +53,8 @@ pub struct Settings {
     pub taskbar: bool,
     pub autostart: bool,
     pub welcome: bool,
+    /// Which terms the person has agreed to. Grows with TERMS when they change in a way that matters.
+    pub agreed: u32,
     /// The page of the tour, from 1. It is 0 when nobody needs it.
     pub tour: u32,
     /// Say when there is a new version.
@@ -98,6 +100,7 @@ impl Default for Settings {
             taskbar: false,
             autostart: false,
             welcome: true,
+            agreed: 0,
             tour: 0,
             updates: true,
             count: true,
@@ -124,7 +127,24 @@ pub fn home() -> PathBuf {
     std::env::var_os("USERPROFILE").map(PathBuf::from).unwrap_or_default()
 }
 
+/// Everybody sees the terms once more when this grows.
+pub const TERMS: u32 = 1;
+
 impl Settings {
+    pub fn agreed(&self) -> bool {
+        self.agreed >= TERMS
+    }
+
+    /// Kavra is new here and nobody has agreed to anything yet, so nothing goes to the internet.
+    pub fn silent(&self) -> bool {
+        self.welcome && !self.agreed()
+    }
+
+    /// The panel stays open until these questions are answered.
+    pub fn asking(&self) -> bool {
+        self.welcome || !self.agreed()
+    }
+
     pub fn load() -> Settings {
         let text = std::fs::read(folder().join("settings.json")).unwrap_or_default();
         let mut settings = serde_json::from_slice::<Settings>(&text).unwrap_or_default().tidy();

@@ -41,7 +41,7 @@ subprocess.run([program, "--demo", str(out), "-AppleLanguages", "(en)"], check=T
 bad += report.read_text().count("FAIL")
 same = subprocess.run([program, "--risks", str(pathlib.Path(__file__).resolve().parent.parent / "shared/risks.json")], capture_output=True, text=True).stdout.strip(); say(same.startswith("ALL OK"), "it sees what is risky in a command, as on Windows: " + same); say(same.endswith("111 none 000 100 010 111"), "and counts each day, week and month once")
 say(ended(ask()) == "", "without Kavra the question stays in the terminal")
-app = subprocess.Popen([program, "-door", "YES", "-toured", "YES", "-AppleLanguages", "(en)"])
+app = subprocess.Popen([program, "-door", "YES", "-toured", "YES", "-agreed", "1", "-AppleLanguages", "(en)"])
 say(until((door / "here").exists, 20), "Kavra waits for questions")
 time.sleep(2)
 
@@ -65,7 +65,8 @@ command = subprocess.Popen(["/bin/zsh", "-c", "true && eval 'sleep 6 && echo '\"
 hook = ask(); until(asked); hook.kill(); hook.wait(); say(until(lambda: not asked(), 4), "a question whose Claude Code is gone disappears")
 hook = ask(); until(asked); app.terminate(); app.wait(); say(ended(hook, 6) == "", "when Kavra ends, the question stays in the terminal")
 
-app = subprocess.Popen([program, "-toured", "NO", "-AppleLanguages", "(en)"]); time.sleep(5); photo("tour.png"); app.kill()
+app = subprocess.Popen([program, "-toured", "NO", "-agreed", "1", "-AppleLanguages", "(en)"]); time.sleep(5); photo("tour.png"); app.kill()
+app = subprocess.Popen([program, "-toured", "YES", "-agreed", "0", "-AppleLanguages", "(tr)"]); time.sleep(5); photo("terms.png"); app.kill()
 # An older Kavra finds this one on a small GitHub, takes its place and starts again.
 image = pathlib.Path(__file__).resolve().parent / "build/Kavra-mac.dmg"
 data, desk = image.read_bytes(), out.parent / "update"
@@ -84,7 +85,7 @@ class GitHub(http.server.BaseHTTPRequestHandler):
         self.send_response(200); self.send_header("Content-Length", str(len(body))); self.end_headers(); self.wfile.write(body)
     def log_message(self, *_): pass
 github = http.server.ThreadingHTTPServer(("127.0.0.1", 0), GitHub); threading.Thread(target=github.serve_forever, daemon=True).start()
-def start(*more): return subprocess.Popen([old / "Contents/MacOS/Kavra", "-toured", "YES", "-AppleLanguages", "(en)", "-releases", f"http://127.0.0.1:{github.server_port}/latest", *more])
+def start(*more): return subprocess.Popen([old / "Contents/MacOS/Kavra", "-toured", "YES", "-agreed", "1", "-AppleLanguages", "(en)", "-releases", f"http://127.0.0.1:{github.server_port}/latest", *more])
 def running(): return subprocess.run(["pgrep", "-f", str(old) + "/Contents/MacOS/Kavra"], capture_output=True, text=True).stdout.split()
 # Nothing new when it starts, and a while later there is.
 def mode():

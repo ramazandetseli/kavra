@@ -153,6 +153,7 @@ const pages = {
       const button = event.target; button.disabled = true; button.textContent = L("Looking…", "Bakılıyor…")
       button.textContent = { newer: L("There is a new one, see the island", "Yenisi var, adaya bak"), current: L("Up to date", "Güncel") }[await invoke("look")] ?? L("GitHub did not answer", "GitHub cevap vermedi"); button.disabled = false
     } }, L("Look for a new one", "Yenisi var mı, bak"))),
+    row(L("Terms", "Şartlar"), make("button", { class: "soft", onclick: () => invoke("terms") }, L("Read", "Oku"))),
     row(L("Kavra on GitHub", "GitHub'da Kavra"), make("button", { class: "soft", onclick: () => invoke("site") }, L("Open", "Aç"))),
     row(L("Quit Kavra", "Kavra'yı kapat"), make("button", { class: "soft", onclick: () => invoke("quit") }, L("Quit", "Kapat")))],
 }

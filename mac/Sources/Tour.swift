@@ -5,20 +5,32 @@ struct TourView: View {
     @ObservedObject var store: Store
 
     enum Page: CaseIterable {
-        case hello, glance, door, drop, phone, end
+        case terms, hello, glance, door, drop, phone, end
     }
 
-    static let size = CGSize(width: 520, height: 236)
+    static func size(_ page: Page) -> CGSize { page == .terms ? CGSize(width: 560, height: 330) : CGSize(width: 520, height: 236) }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             VStack(alignment: .leading, spacing: 7) {
                 Text(title).font(.system(size: 19, weight: .semibold)).foregroundStyle(Color.light)
-                Text(text).font(.system(size: 13)).foregroundStyle(Color(red: 0.72, green: 0.76, blue: 0.83)).lineSpacing(2).fixedSize(horizontal: false, vertical: true)
+                if store.tour == .terms {
+                    ForEach(Store.terms, id: \.self) { line in
+                        HStack(alignment: .firstTextBaseline, spacing: 9) {
+                            Circle().fill(Color.amber).frame(width: 5, height: 5).offset(y: -2)
+                            Text(line).font(.system(size: 13)).foregroundStyle(Color(red: 0.72, green: 0.76, blue: 0.83)).fixedSize(horizontal: false, vertical: true)
+                        }
+                    }
+                } else {
+                    Text(text).font(.system(size: 13)).foregroundStyle(Color(red: 0.72, green: 0.76, blue: 0.83)).lineSpacing(2).fixedSize(horizontal: false, vertical: true)
+                }
             }
             picture.frame(maxWidth: .infinity, maxHeight: .infinity)
             HStack(spacing: 8) {
-                if store.tour == .door, !store.doorOn {
+                if store.tour == .terms {
+                    Button(L("I have read this and agree", "Okudum, kabul ediyorum")) { store.agree() }.buttonStyle(Pill(strong: true))
+                    Button(L("Read all of it", "Tamamını oku")) { store.readTerms() }.buttonStyle(Pill(strong: false))
+                } else if store.tour == .door, !store.doorOn {
                     Button(L("Connect Claude Code", "Claude Code'u bağla")) { store.toggleDoor() }.buttonStyle(Pill(strong: true))
                     Button(L("Not now", "Şimdi değil")) { store.nextTour() }.buttonStyle(Pill(strong: false))
                 } else if store.tour == .phone, !store.remote.paired {
@@ -32,7 +44,8 @@ struct TourView: View {
                     Button(store.tour == .hello ? L("Show me", "Göster") : store.tour == .end ? L("Start", "Başla") : L("Next", "Devam")) { store.nextTour() }.buttonStyle(Pill(strong: true))
                 }
                 Spacer(minLength: 0)
-                if store.tour != .end { Button(L("Skip", "Geç")) { store.endTour() }.buttonStyle(Pill(strong: false)) }
+                if store.tour == .terms { Button(L("Quit Kavra", "Kavra'yı kapat")) { NSApp.terminate(nil) }.buttonStyle(Pill(strong: false)) }
+                else if store.tour != .end { Button(L("Skip", "Geç")) { store.endTour() }.buttonStyle(Pill(strong: false)) }
             }
         }
         .padding(.horizontal, 26)
@@ -44,8 +57,9 @@ struct TourView: View {
 
     private var title: String {
         switch store.tour {
+        case .terms: return L("Before you start", "Başlamadan önce")
         case .hello: return L("Hi, this is Kavra", "Selam, ben Kavra")
-        case .glance: return L("Your limits, always in sight", "Limitlerin hep gözünün önünde")
+        case .glance: return L("Your tokens, always in sight", "Token'ların hep gözünün önünde")
         case .door: return L("Answer Claude from here", "Claude'a buradan cevap ver")
         case .drop: return L("Drop a file on the notch", "Çentiğe dosya bırak")
         case .phone: return store.remote.paired ? L("Your phone is connected", "Telefonun bağlandı") : L("Take it with you", "Telefonundan da takip et")
@@ -55,8 +69,9 @@ struct TourView: View {
 
     private var text: String {
         switch store.tour {
+        case .terms: return ""
         case .hello: return L("I live in the notch and keep an eye on your AI coding tools. This takes half a minute.", "Çentikte yaşıyorum, yapay zeka araçlarına göz kulak oluyorum. Yarım dakikada göstereyim.")
-        case .glance: return L("What is left stands beside the notch. Point at it for your latest work and your tokens.", "Kalan limitin çentiğin yanında durur. Fareyi üstüne getir, son işlerin ve token'ların açılsın.")
+        case .glance: return L("What you used today stands beside the notch, and what is left of your limit if that is known. Point at it for more.", "Bugün harcadığın token çentiğin yanında durur, biliniyorsa limitinden kalan da. Fareyi üstüne getir, fazlası açılsın.")
         case .door:
             if store.doorOn { return L("Connected. When Claude asks for permission or has a question, it opens here. The terminal still works too.", "Bağlandı. Claude izin isteyince ya da soru sorunca burada açılır. Terminalden de cevap verebilirsin.") }
             return L("When Claude Code asks for permission or has a question, press the answer here. This adds one line to Claude Code's settings.", "Claude Code izin isteyince ya da soru sorunca cevabına buradan bas. Bunun için Claude Code'un ayarına bir satır ekler.")
@@ -72,6 +87,7 @@ struct TourView: View {
 
     @ViewBuilder private var picture: some View {
         switch store.tour {
+        case .terms: Color.clear
         case .hello:
             HStack(spacing: 14) { ForEach([Tool.claude, .codex, .antigravity, .cursor], id: \.self) { face($0) } }
         case .glance:
@@ -127,10 +143,10 @@ struct TourView: View {
 }
 
 extension Store {
-    var tourShare: Double { Double((TourView.Page.allCases.firstIndex(of: tour) ?? 0) + 1) / Double(TourView.Page.allCases.count) }
+    var tourShare: Double { Double(TourView.Page.allCases.firstIndex(of: tour) ?? 0) / Double(TourView.Page.allCases.count - 1) }
 
     func startTour() {
-        tour = .hello
+        tour = agreed ? .hello : .terms
         change(.tour)
     }
 
@@ -142,6 +158,43 @@ extension Store {
         if next == .phone, Relay.home == nil || remote.paired { next = .end }
         phoneNote = nil
         withAnimation(.easeOut(duration: 0.25)) { tour = next }
+    }
+
+    // MARK: the terms
+
+    /// Everybody sees the terms once more when this grows.
+    private static let version = 1
+    var agreed: Bool { UserDefaults.standard.integer(forKey: "agreed") >= Self.version }
+    private var toured: Bool { UserDefaults.standard.bool(forKey: "toured") }
+    /// Kavra is new here and nobody has agreed to anything yet, so nothing goes to the internet.
+    var silent: Bool { !agreed && !toured }
+
+    /// What everybody should know first. TERMS.md says it in full, and windows/app/src/panel.rs says the same.
+    static var terms: [String] {
+        [L("Kavra is free and needs no account. Your projects and what you write to the AI stay on this Mac, unless you turn on something that needs them.", "Kavra ücretsiz, hesap istemez. Projelerin ve yapay zekaya yazdıkların bu Mac'te kalır. Sadece sen gerektiren bir özelliği açarsan dışarı çıkar."),
+         L("Once a day Kavra counts one more computer, without your name. You can turn that off in the settings.", "Kavra günde bir kez, adını vermeden \"bir bilgisayar daha\" diye sayılır. Bunu ayarlardan kapatabilirsin."),
+         L("If you connect your phone, messages pass through Telegram and our small server. If you also allow jobs and the screen, whoever opens your Telegram can use this Mac. So lock your phone.", "Telefonunu bağlarsan mesajlar Telegram'dan ve bizim küçük sunucumuzdan geçer. İş verme ve ekranı da açarsan, Telegram'ına giren kişi bu Mac'i kullanabilir. Telefonunu kilitli tut."),
+         L("You decide what the AI may do, so read it before you allow it, and keep a copy of important files. Kavra comes as it is, without a warranty. As far as the law allows, its developer is not liable for damage.", "Yapay zekanın neyi yapacağına sen izin verirsin. İzin vermeden oku, önemli dosyalarının yedeğini tut. Kavra olduğu gibi sunulur, garantisi yoktur. Yasanın izin verdiği ölçüde, oluşan zarardan geliştiricisi sorumlu değildir.")]
+    }
+
+    /// The terms come back until somebody has agreed or closed Kavra.
+    func askTerms() {
+        guard !agreed else { return }
+        if mode == .closed { startTour() }
+        later(5) { self.askTerms() }
+    }
+
+    func agree() {
+        let first = silent
+        UserDefaults.standard.set(Self.version, forKey: "agreed")
+        if toured { change(.closed) } else { startTour() }
+        guard first else { return }
+        refreshPlan(now: true)
+        keepLooking()
+    }
+
+    func readTerms() {
+        NSWorkspace.shared.open(URL(string: "https://github.com/ramazandetseli/mac-island/blob/main/" + L("TERMS.md", "TERMS.tr.md"))!)
     }
 
     func endTour() {

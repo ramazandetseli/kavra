@@ -272,7 +272,7 @@ let rowsOfWork = max(CGFloat(snapshot.recent(Self.jobs).count) * 40 + 24, CGFloa
         case .knock: return CGSize(width: 500, height: notch.height + 284)
         case .door: return CGSize(width: 540, height: notch.height + (asks.first.map { DoorView.height($0, doorPage) } ?? 120))
         case .news: return CGSize(width: 520, height: notch.height + NewsView.height(release))
-        case .tour: return CGSize(width: TourView.size.width, height: notch.height + TourView.size.height)
+        case .tour: return CGSize(width: TourView.size(tour).width, height: notch.height + TourView.size(tour).height)
         case .pilot: return CGSize(width: 560, height: notch.height + 262)
         case .listen: return CGSize(width: 520, height: notch.height + 96 + CGFloat((commands.count + 2) / 3) * 26 + (pending?.steps == nil ? 0 : 84))
         }
@@ -298,7 +298,8 @@ let rowsOfWork = max(CGFloat(snapshot.recent(Self.jobs).count) * 40 + 24, CGFloa
         if commandsOn { waitForPermission() }
         openDoor()
         later(4) { self.keepLooking() }
-        if !UserDefaults.standard.bool(forKey: "toured") { later(1.2) { if self.mode == .closed { self.startTour() } } }
+        if !agreed { later(1.2) { self.askTerms() } }
+        else if !UserDefaults.standard.bool(forKey: "toured") { later(1.2) { if self.mode == .closed { self.startTour() } } }
     }
 
     private func refresh() {
@@ -490,6 +491,7 @@ let rowsOfWork = max(CGFloat(snapshot.recent(Self.jobs).count) * 40 + 24, CGFloa
     }
 
     func showPhone() {
+        guard !silent else { return startTour() }
         phoneNote = remote.problem
         ownBot = false
         change(.phone)
@@ -776,6 +778,7 @@ let rowsOfWork = max(CGFloat(snapshot.recent(Self.jobs).count) * 40 + 24, CGFloa
     }
 
     func refreshPlan(now: Bool = false) {
+        guard !silent else { return }
         // Somebody who looks at the numbers, or has just written to Claude, wants to see them move.
         let chatting = NSWorkspace.shared.frontmostApplication?.bundleIdentifier == "com.anthropic.claudefordesktop"
         let wait = mode == .home ? 45.0 : chatting || chatted ? 90 : 300

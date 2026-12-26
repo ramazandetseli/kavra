@@ -86,6 +86,12 @@ fn site() {
     shell::open("https://github.com/ramazandetseli/mac-island");
 }
 
+#[tauri::command]
+fn terms() {
+    shell::com();
+    shell::open(&crate::words::l("https://github.com/ramazandetseli/mac-island/blob/main/TERMS.md", "https://github.com/ramazandetseli/mac-island/blob/main/TERMS.tr.md"));
+}
+
 /// Says whether there is a newer version. The bar shows what is new in it.
 #[tauri::command(async)]
 fn look() -> &'static str {
@@ -179,7 +185,7 @@ pub fn run() {
     let port = std::env::var("KAVRA_CHECK_PORT").ok().and_then(|port| port.parse::<u16>().ok()).map(|port| format!(" --remote-debugging-port={port}")).unwrap_or_default();
     let build = tauri::Builder::default()
         .manage(Known::default())
-        .invoke_handler(tauri::generate_handler![begin, save, tongue, all_apps, icon, pin, site, look, door, assets, save_assets, phone_now, phone_connect, phone_allow, phone_forget, telegram, log, word, quit])
+        .invoke_handler(tauri::generate_handler![begin, save, tongue, all_apps, icon, pin, site, terms, look, door, assets, save_assets, phone_now, phone_connect, phone_allow, phone_forget, telegram, log, word, quit])
         .setup(move |app| {
             // A small laptop with big letters has less room than the window would like.
             let room = app.primary_monitor()?.map_or(620.0, |screen| screen.size().height as f64 / screen.scale_factor() - 90.0);

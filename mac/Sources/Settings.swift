@@ -403,6 +403,7 @@ private struct GeneralPage: View {
             Button(L("Look now", "Şimdi bak")) { store.lookForUpdate(asked: true) }.buttonStyle(Pill(strong: false))
         }
         Setting(title: L("Tour", "Tur"), note: nil) { Button(L("Show me around", "Tekrar göster"), action: store.startTour).buttonStyle(Pill(strong: false)) }
+        Setting(title: L("Terms", "Şartlar"), note: nil) { Button(L("Read", "Oku"), action: store.readTerms).buttonStyle(Pill(strong: false)) }
         Setting(title: L("Kavra on GitHub", "GitHub'da Kavra"), note: nil) {
             Button(L("Open", "Aç")) { NSWorkspace.shared.open(URL(string: "https://github.com/ramazandetseli/mac-island")!) }.buttonStyle(Pill(strong: false))
         }

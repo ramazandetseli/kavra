@@ -57,7 +57,9 @@ if (!await is(now => now.apps?.length > 1 && now.apps.some(app => app.key.includ
   say(false, `exit ${kavra.exitCode}, log: ${existsSync(log) ? readFileSync(log, "utf8") : "none"}, state: ${JSON.stringify(state())}`); process.exit(1)
 }
 say(state().apps.every(app => app.icon), "apps: " + state().apps.map(app => `${app.name} [${app.key}] ${app.windows}${app.pinned ? " pinned" : ""}${app.icon ? "" : " NO ICON"}`).join(" | "))
-await is(now => now.rise === 1, "the welcome opens"); photo("1-welcome.png")
+await is(now => now.rise === 1 && !now.agreed, "the terms come first"); await nap(400); photo("1-terms.png")
+await nap(6000); say(!heard.length && !state().pill.join().includes("69"), "and before a yes nothing goes to the internet"); hand("move", 300, 200); hand("click"); await nap(600); say(state().rise === 1, "a click elsewhere does not get around them")
+await press(spot("panel", "agree").at); await is(now => now.agreed && now.welcome && now.rise === 1 && now.panel.some(spot => spot.name === "keep"), "after a yes the welcome opens"); await nap(500); photo("1-welcome.png")
 const full = Number(hand("area").split(" ")[0])
 const over = () => { const [x, y] = item("island").at.map(Math.round); return hand("at", x, y) }
 say(state().small && hand("taskbar") === "True", "at first Kavra is an island on the Windows taskbar")

@@ -334,7 +334,8 @@ fn claude() {
             _ if crate::tray::saving() => 3600,
             _ => 900,
         };
-        if lock(&KAVRA.settings).limits && last.is_none_or(|time| time.elapsed() > Duration::from_secs(wait)) {
+        let asked = { let settings = lock(&KAVRA.settings); settings.limits && !settings.silent() };
+        if asked && last.is_none_or(|time| time.elapsed() > Duration::from_secs(wait)) {
             last = Some(Instant::now());
             before = used;
             chatted = false;

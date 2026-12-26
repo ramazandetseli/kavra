@@ -187,6 +187,10 @@ fn main() {
     }
     let only = unsafe { CreateMutexW(None, false, w!("KavraBar")) };
     if only.is_err() || unsafe { GetLastError() } == ERROR_ALREADY_EXISTS {
+        // The terms come before everything else, and they stand on the island.
+        if Settings::load().silent() {
+            return;
+        }
         // Kavra is already there, so whoever starts it again wants to change something.
         return page::run();
     }

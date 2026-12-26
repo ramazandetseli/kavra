@@ -65,7 +65,7 @@ Claude Code, Codex, Antigravity, Cursor gibi kod yazan bir yapay zeka mı kullan
 
 1. [Kavra-windows.exe](https://github.com/ramazandetseli/mac-island/releases/latest/download/Kavra-windows.exe) dosyasını indir ve aç.
 2. Mavi bir pencere çıkar: "Windows kişisel bilgisayarınızı korudu". **Ek bilgi**'ye, sonra **Yine de çalıştır**'a bas.
-3. Kavra açılır ve nasıl duracağını sorar. Bunu sonra istediğin an değiştirirsin.
+3. Kavra açılır, kısaca [şartlarını](TERMS.tr.md) gösterir ve nasıl duracağını sorar. Bunu sonra istediğin an değiştirirsin.
 
 ### Mac'te
 
@@ -222,4 +222,4 @@ Başka bir şey mi var? Bota `/oneri` yaz, ayarlardaki **Bize yaz** bölümünü
 
 `windows/core` kayıtları okur, `windows/app` barı çizer ve Windows'la konuşur, `windows/ui` ayar penceresidir. `windows/check` her değişiklikte bitmiş uygulamayı gerçek bir masaüstünde kullanır. Bu sayfadaki videolar da gerçek uygulamayı gösterir, içindeki projeler örnektir. Onları `film/` çeker.
 
-Kavra işine yaradıysa bir yıldız, başkalarının da bulmasını sağlar. Lisans: [MIT](LICENSE).
+Kavra işine yaradıysa bir yıldız, başkalarının da bulmasını sağlar. Lisans: [MIT](LICENSE). [Kullanım şartları](TERMS.tr.md).

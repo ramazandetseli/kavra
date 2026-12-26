@@ -50,6 +50,10 @@ pub fn watch() {
     loop {
         let now = chrono::Local::now().timestamp();
         let settings = Settings::load();
+        if settings.silent() {
+            park_timeout(Duration::from_secs(5));
+            continue;
+        }
         if settings.updates && now - looked >= 3600 {
             if let Some(release) = ask() {
                 looked = now;

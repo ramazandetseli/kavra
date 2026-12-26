@@ -150,6 +150,8 @@ pub enum Act {
     Mode(bool),
     Update,
     Later,
+    /// The terms.
+    Agree,
     /// The next page of the tour.
     Next,
     Phone,
@@ -393,7 +395,7 @@ impl Bar {
         let mut bar = Bar {
             window,
             paint: Paint::new()?,
-            panel_open: settings.welcome,
+            panel_open: settings.asking(),
             settings,
             stage,
             apps: vec![],
@@ -798,13 +800,16 @@ impl Bar {
             self.door = Door { asks, since: Some(Instant::now()), ..Door::default() };
             if self.door.asks.is_empty() {
                 self.open_panel(false);
-            } else if new && !self.panel_open && !KAVRA.full.load(Relaxed) && self.menu.is_none() && !self.settings.welcome {
+            } else if new && !self.panel_open && !KAVRA.full.load(Relaxed) && self.menu.is_none() && !self.settings.asking() {
                 self.open_panel(true);
             }
         } else {
             self.door.asks = asks;
         }
-        let free = !self.panel_open && !self.settings.welcome && !KAVRA.full.load(Relaxed) && self.menu.is_none();
+        let free = !self.panel_open && !self.settings.asking() && !KAVRA.full.load(Relaxed) && self.menu.is_none();
+        if !self.settings.agreed() && !self.panel_open && !KAVRA.full.load(Relaxed) && self.menu.is_none() {
+            self.open_panel(true);
+        }
         // After a change of the mode the tour waits until the island stands in its new place.
         if free && self.settings.tour > 0 && self.settings.taskbar == self.stage.small.is_none() {
             self.open_panel(true);
@@ -890,7 +895,7 @@ impl Bar {
 
     pub fn decide(&mut self) {
         let full = KAVRA.full.load(Relaxed);
-        let hide = self.wanted() && !self.near && self.mouse.is_none() && !self.panel_open && self.launch.is_none() && self.quick.is_none() && self.menu.is_none() && self.held.is_none() && (full || !self.settings.welcome);
+        let hide = self.wanted() && !self.near && self.mouse.is_none() && !self.panel_open && self.launch.is_none() && self.quick.is_none() && self.menu.is_none() && self.held.is_none() && (full || !self.settings.asking());
         if !hide {
             self.leaving = false;
             if self.down.goal > 0.0 {
@@ -1024,7 +1029,7 @@ impl Bar {
                 unsafe { SetCapture(self.window) };
             }
         }
-        if !matches!(under, Under::Panel(_) | Under::Island) && !self.settings.welcome {
+        if !matches!(under, Under::Panel(_) | Under::Island) && !self.settings.asking() {
             self.open_panel(false);
         }
         if let Under::App(key) = &under {
@@ -1167,6 +1172,10 @@ impl Bar {
     }
 
     fn context(&mut self) {
+        // The terms come before everything that the menu could turn on.
+        if self.settings.silent() {
+            return;
+        }
         let (_, x, y) = self.cursor();
         let kind = match self.under(x, y) {
             Under::App(key) => {
@@ -1307,7 +1316,7 @@ impl Bar {
             self.menu = None;
             self.close_launch(false);
             self.close_quick(false);
-            if !self.settings.welcome {
+            if !self.settings.asking() {
                 self.open_panel(false);
             }
             self.decide();
@@ -1437,6 +1446,13 @@ impl Bar {
             Act::Settings => {
                 self.open_panel(false);
                 settings_window(None);
+            }
+            Act::Agree => {
+                crate::change(|settings| settings.agreed = crate::config::TERMS);
+                watch::rouse();
+                if !self.settings.welcome && self.door.asks.is_empty() {
+                    self.open_panel(false);
+                }
             }
             Act::Mode(only) => {
                 // Closes first, so that the panel does not travel across the screen.
@@ -2011,7 +2027,7 @@ impl Bar {
             "date": self.time.1, "over": over, "saving": crate::tray::saving(), "tray": [self.tray.net.map(i32::from), self.tray.sound.map(i32::from), self.tray.battery.map(|(left, _)| i32::from(left))],
             "ready": lock(&KAVRA.ready).as_ref().map(|release| release.version.clone()), "quick": self.quick.as_ref().map(|quick| spots(&quick.spots)), "items": items.collect::<Vec<_>>(), "icon": self.icon, "grow": self.grow.value, "down": self.down.value, "rise": self.rise.value, "shown": self.shown, "full": KAVRA.full.load(Relaxed),
             "name": self.named.is_some(), "menu": self.menu.as_ref().map(|menu| spots(&menu.spots)), "panel": spots(&self.spots), "pill": self.pill.iter().map(|(tool, text, _)| format!("{tool} {text}")).collect::<Vec<_>>(),
-            "said": self.said, "ask": self.door.asks.first().map(|ask| &ask.detail), "sure": self.door.sure, "winter": self.winter(), "snows": self.snowing.elapsed() < SNOWS && !crate::tray::saving(), "find": self.launch.as_ref().map(|launch| serde_json::json!({ "text": launch.text, "picked": launch.picked, "spots": spots(&launch.spots) })), "hole": self.hole.as_ref().map(|hole| serde_json::json!({ "working": hole.working, "made": hole.made, "trouble": hole.trouble })), "shelf": self.shelf, "quotes": self.quotes.iter().map(|quote| format!("{} {}", quote.name, quote.price)).collect::<Vec<_>>(), "page": self.door.page, "offer": self.offer.as_ref().map(|offer| serde_json::json!({ "version": offer.release.version, "share": offer.share, "trouble": offer.trouble })), "look": self.settings.look, "small": self.stage.small.is_some(), "welcome": self.settings.welcome, "limits": self.settings.limits, "tour": self.settings.tour, "bottom": self.stage.floor, "days": self.facts.snapshot.days, "works": self.facts.snapshot.sessions.iter().map(|work| work.cwd.clone()).collect::<Vec<_>>(),
+            "said": self.said, "ask": self.door.asks.first().map(|ask| &ask.detail), "sure": self.door.sure, "winter": self.winter(), "snows": self.snowing.elapsed() < SNOWS && !crate::tray::saving(), "find": self.launch.as_ref().map(|launch| serde_json::json!({ "text": launch.text, "picked": launch.picked, "spots": spots(&launch.spots) })), "hole": self.hole.as_ref().map(|hole| serde_json::json!({ "working": hole.working, "made": hole.made, "trouble": hole.trouble })), "shelf": self.shelf, "quotes": self.quotes.iter().map(|quote| format!("{} {}", quote.name, quote.price)).collect::<Vec<_>>(), "page": self.door.page, "offer": self.offer.as_ref().map(|offer| serde_json::json!({ "version": offer.release.version, "share": offer.share, "trouble": offer.trouble })), "look": self.settings.look, "small": self.stage.small.is_some(), "welcome": self.settings.welcome, "limits": self.settings.limits, "tour": self.settings.tour, "agreed": self.settings.agreed(), "bottom": self.stage.floor, "days": self.facts.snapshot.days, "works": self.facts.snapshot.sessions.iter().map(|work| work.cwd.clone()).collect::<Vec<_>>(),
             "apps": self.apps.iter().map(|app| serde_json::json!({ "key": app.key, "name": app.name, "pinned": app.pinned, "windows": app.windows.len(), "icon": self.icons.get(&app.key).is_some_and(|icon| icon.is_some()) })).collect::<Vec<_>>(),
             "around": self.menu.as_ref().map(|menu| format!("{:?}", menu.kind)), "origin": self.origin,
         });

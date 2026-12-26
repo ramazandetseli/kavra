@@ -14,6 +14,7 @@ await fetch(base)
 const windows = process.platform === "win32", home = join(tmpdir(), "kavra-play"), project = join(home, "shop"), more = {}
 if (windows) {
   for (const place of [project, join(home, "bin"), join(home, ".claude/projects/shop")]) mkdirSync(place, { recursive: true })
+  mkdirSync(join(home, "Kavra"), { recursive: true }); writeFileSync(join(home, "Kavra/settings.json"), JSON.stringify({ welcome: false, agreed: 1, edition: 3 }))
   writeFileSync(join(project, "a.txt"), "before"); writeFileSync(join(project, "keep.txt"), "mine")
   const row = (type, message) => JSON.stringify({ type, timestamp: new Date(Date.now() - 60000).toISOString(), sessionId: "a", cwd: project, requestId: "1", message }) + "\n"
   writeFileSync(join(home, ".claude/projects/shop/a.jsonl"), row("user", { content: "Hello" }) + row("assistant", { id: "m", stop_reason: "end_turn", content: [], usage: { input_tokens: 5, output_tokens: 5 } }))
@@ -43,7 +44,7 @@ const opened = (id, when = Date.now() / 1000, key = seal.privateKey) => {
 }
 if (windows) more.KAVRA_SEAL = raw
 const start = (...words) => {
-  const app = spawn(program, [...words, "-toured", "YES", "-AppleLanguages", "(en)", "-relay", base], { env: { ...process.env, ...more, KAVRA_RELAY: base }, stdio: ["ignore", "pipe", "ignore"] })
+  const app = spawn(program, [...words, "-toured", "YES", "-agreed", "1", "-AppleLanguages", "(en)", "-relay", base], { env: { ...process.env, ...more, KAVRA_RELAY: base }, stdio: ["ignore", "pipe", "ignore"] })
   app.words = ""; app.stdout.on("data", part => app.words += part); return app
 }
 const texts = () => said.filter(one => one.method === "sendMessage").map(one => one.body.text)

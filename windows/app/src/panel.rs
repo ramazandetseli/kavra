@@ -96,6 +96,16 @@ fn wish(tool: &str) -> String {
     }
 }
 
+/// What everybody should know first. TERMS.md says it in full, and mac/Sources/Terms.swift says the same.
+fn terms() -> [&'static str; 4] {
+    [
+        l("Kavra is free and needs no account. Your projects and what you write to the AI stay on this computer, unless you turn on something that needs them.", "Kavra ücretsiz, hesap istemez. Projelerin ve yapay zekaya yazdıkların bu bilgisayarda kalır. Sadece sen gerektiren bir özelliği açarsan dışarı çıkar."),
+        l("Once a day Kavra counts one more computer, without your name. You can turn that off in the settings.", "Kavra günde bir kez, adını vermeden \"bir bilgisayar daha\" diye sayılır. Bunu ayarlardan kapatabilirsin."),
+        l("If you connect your phone, messages pass through Telegram and our small server. If you also allow jobs and the screen, whoever opens your Telegram can use this computer. So lock your phone.", "Telefonunu bağlarsan mesajlar Telegram'dan ve bizim küçük sunucumuzdan geçer. İş verme ve ekranı da açarsan, Telegram'ına giren kişi bu bilgisayarı kullanabilir. Telefonunu kilitli tut."),
+        l("You decide what the AI may do, so read it before you allow it, and keep a copy of important files. Kavra comes as it is, without a warranty. As far as the law allows, its developer is not liable for damage.", "Yapay zekanın neyi yapacağına sen izin verirsin. İzin vermeden oku, önemli dosyalarının yedeğini tut. Kavra olduğu gibi sunulur, garantisi yoktur. Yasanın izin verdiği ölçüde, oluşan zarardan geliştiricisi sorumlu değildir."),
+    ]
+}
+
 /// How high a line at the top of the panel is.
 const STRIP: f32 = 44.0;
 
@@ -122,6 +132,9 @@ impl Bar {
     }
 
     pub fn panel_height(&mut self) -> f32 {
+        if !self.settings.agreed() {
+            return 126.0 + terms().iter().map(|line| self.news_height(line)).sum::<f32>();
+        }
         if self.settings.welcome {
             return 262.0;
         }
@@ -160,6 +173,9 @@ impl Bar {
     }
 
     pub fn draw_panel(&mut self, area: Area) {
+        if !self.settings.agreed() {
+            return self.draw_terms(area);
+        }
         if self.settings.welcome {
             return self.draw_welcome(area);
         }
@@ -303,6 +319,20 @@ impl Bar {
             text += &l(format!(", {now} in the last 5 minutes"), format!(", son 5 dakikada {now}"));
         }
         self.paint.text(&text, place, SMALL, DIM);
+    }
+
+    fn draw_terms(&mut self, area: Area) {
+        let left = area.x + 26.0;
+        self.paint.text(l("Before you start", "Başlamadan önce"), Area::new(left, area.y + 20.0, 500.0, 30.0), font(21.0, 600), LIGHT);
+        let mut y = area.y + 60.0;
+        for line in terms() {
+            let tall = self.news_height(line);
+            self.paint.fill(Area::new(left, y + 6.0, 5.0, 5.0), 2.5, AMBER);
+            self.paint.text(line, Area::new(left + 15.0, y, 530.0, tall), font(13.0, 400).wrap(), HINT);
+            y += tall;
+        }
+        let page = PathBuf::from(l("https://github.com/ramazandetseli/mac-island/blob/main/TERMS.md", "https://github.com/ramazandetseli/mac-island/blob/main/TERMS.tr.md"));
+        self.pills(left, area.y + area.h - 52.0, vec![("agree", l("I have read this and agree", "Okudum, kabul ediyorum"), Act::Agree), ("terms", l("Read all of it", "Tamamını oku"), Act::Open(page)), ("quit", l("Quit Kavra", "Kavra'yı kapat"), Act::Quit)]);
     }
 
     fn draw_welcome(&mut self, area: Area) {

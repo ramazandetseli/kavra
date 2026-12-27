@@ -43,7 +43,7 @@ Claude Code, Codex, Antigravity, Cursor gibi kod yazan bir yapay zeka mı kullan
 
 | | Windows | Mac |
 |---|:-:|:-:|
-| Claude Code, Codex, Antigravity, OpenCode, Copilot ve Gemini CLI token'ları | var | var |
+| Kendisinin bulduğu 18 yapay zeka aracının token'ları: Claude Code, Codex, Antigravity, OpenCode, Copilot, Gemini CLI, Kilo, Cline, Roo Code, Qwen, Kimi, Goose, Droid, OpenClaw, Pi, Hermes, Ollama ve LM Studio | var | var |
 | Claude ve Codex limitinin ne kadar dolduğu | var | var |
 | Cursor'ın token'ları, Antigravity'nin limiti | | var |
 | Son işlerin, klasörü bir tık uzakta | var | var |

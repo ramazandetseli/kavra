@@ -10,7 +10,7 @@ Kurulum ve ilk adımlar [ana sayfada](../README.tr.md#kurulum). Burada Mac'e öz
 
 ## Neler yapar?
 
-- **Token.** Mac'indeki yapay zeka araçlarının bugünkü ve bu haftaki token'ları: Claude Code, Codex, Antigravity, Cursor, OpenCode, Copilot, Gemini CLI.
+- **Token.** Mac'indeki yapay zeka araçlarının bugünkü ve bu haftaki token'ları: Claude Code, Codex, Antigravity, Cursor, OpenCode, Copilot, Gemini CLI, Kilo, Cline, Roo Code, Qwen, Kimi, Goose, Droid, OpenClaw, Pi, Hermes, Ollama ve LM Studio. Önünde ≈ olan sayı tahmindir: Claude sohbetler ve buluttaki işler için sayı vermez, Kavra bunu limitinin dolmasından hesaplar. Ollama'nın uygulaması da sayı tutmaz, dört harf bir token sayılır.
 - **Kalan limit.** Claude, Codex ve Antigravity limitinden kalan, kapalı çentiğin yanında.
 - **Claude Code'a cevap.** İzin isteyince ya da soru sorunca çentik açılır.
 - **Telefon.** Mac'ini Telegram'dan takip et ve yönet.

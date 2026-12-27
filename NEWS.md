@@ -1,3 +1,23 @@
+# 0.32.0
+
+## English
+
+- Kavra finds the AI tools on your computer by itself. New ones it counts: Kilo, Cline, Roo Code, Qwen, Kimi, Goose, Droid, OpenClaw, Pi, Hermes, Ollama and LM Studio.
+- Every number now stands beside the sign of its own tool. Before, one sum of all tools stood there and looked like it belonged to the tool next to it.
+- Claude gives no count for chats and work in the cloud. Kavra guesses it from how full your limit is and puts ≈ in front, so the number moves while you chat.
+- When your 5 hour limit would be full before it renews, Kavra says when: "At this pace Claude's limit is full at 14:35".
+- AI tools that write no count, such as ChatGPT, Zed or Warp, are listed by name.
+- Lighter on the Mac: Kavra no longer looks through the logs every 3 seconds. macOS tells it when there is something new.
+
+## Türkçe
+
+- Kavra bilgisayarındaki yapay zeka araçlarını kendisi buluyor. Yeni saydıkları: Kilo, Cline, Roo Code, Qwen, Kimi, Goose, Droid, OpenClaw, Pi, Hermes, Ollama ve LM Studio.
+- Her sayı artık kendi aracının simgesinin yanında. Önceden orada bütün araçların toplamı duruyordu ve yanındaki araca aitmiş gibi görünüyordu.
+- Claude sohbetler ve buluttaki işler için sayı vermiyor. Kavra bunu limitin dolmasından tahmin edip önüne ≈ koyuyor, yani sohbet ederken sayı artıyor.
+- 5 saatlik limitin yenilenmeden önce dolacaksa Kavra saatini söylüyor: "Bu hızla Claude limiti 14:35 gibi dolar".
+- ChatGPT, Zed ve Warp gibi sayısını yazmayan araçlar da adıyla görünüyor.
+- Mac'te daha hafif: Kavra kayıtlara artık 3 saniyede bir bakmıyor, yeni bir şey olunca macOS haber veriyor.
+
 # 0.31.0
 
 ## English

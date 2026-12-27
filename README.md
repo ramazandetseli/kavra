@@ -43,7 +43,7 @@ Do you use Claude Code, Codex, Antigravity, Cursor or another AI tool that write
 
 | | Windows | Mac |
 |---|:-:|:-:|
-| Tokens of Claude Code, Codex, Antigravity, OpenCode, Copilot and Gemini CLI | yes | yes |
+| Tokens of 18 AI tools, found by themselves: Claude Code, Codex, Antigravity, OpenCode, Copilot, Gemini CLI, Kilo, Cline, Roo Code, Qwen, Kimi, Goose, Droid, OpenClaw, Pi, Hermes, Ollama and LM Studio | yes | yes |
 | How full your Claude and Codex limits are | yes | yes |
 | Tokens of Cursor, limit of Antigravity | | yes |
 | Your latest work, one click from its folder | yes | yes |

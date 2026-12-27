@@ -14,7 +14,7 @@ Sit in a library, mouth "find the bug", and Claude Code gets to work. Whisper "o
 - **Whisper.** Hold the right ⌥ key and whisper anything. An AI model looks at the buttons and text on screen and does it step by step.
 - **Learn this.** When a whispered task is done, Kavra can save it under a short phrase. Next time, mouth the phrase: the same steps run without AI and without a sound.
 - **Head.** Nod twice for "okay", shake for "skip".
-- **Tokens.** Today's and this week's tokens for every AI coding tool on your Mac: Claude Code, Codex, Antigravity, Cursor, OpenCode, Copilot and Gemini CLI. The count sits next to the notch while something is running, and in the panel when you rest the pointer on the notch.
+- **Tokens.** Today's and this week's tokens for every AI coding tool on your Mac: Claude Code, Codex, Antigravity, Cursor, OpenCode, Copilot, Gemini CLI, Kilo, Cline, Roo Code, Qwen, Kimi, Goose, Droid, OpenClaw, Pi, Hermes, Ollama and LM Studio. Each count sits next to the sign of its tool beside the notch, and in the panel when you rest the pointer on the notch.
 - **Black hole.** Drag an error, file or screenshot onto the notch and get a ready prompt on your clipboard.
 - **Convert.** Drop a PDF, document, picture or video on the notch and pick what it should become by mouthing "one", "two" or "three", or with a click.
 - **Music.** What is playing in YouTube, YouTube Music, Spotify, Apple Music or any other app, with buttons in the notch and two lip commands: "next song" and "stop the music".
@@ -201,7 +201,7 @@ The other columns count only tools that keep logs on this Mac. The Claude app do
 
 The number shown is input, cache writes and output. Tokens read from cache are left out because they would hide everything else; hover over a tool to see them. Counts come from your own Mac, so they can differ from your provider's bill.
 
-- **Claude Code, Codex, Gemini CLI, Antigravity, OpenCode, and Copilot's command line** are read from the logs they already keep. Copilot's chat inside VS Code writes no counts that Kavra can read.
+- **Claude Code, Codex, Gemini CLI, Antigravity, OpenCode, and Copilot's command line** are read from the logs they already keep. So are Kilo, Cline, Roo Code, Qwen, Kimi, Goose, Droid, OpenClaw, Pi, Hermes and LM Studio. Ollama's app keeps no count, so Kavra takes four letters of a chat for one token. A number with ≈ in front is a guess: Claude gives no count for chats and work in the cloud, so Kavra works it out from how full your limit is. Copilot's chat inside VS Code writes no counts that Kavra can read.
 - **Cursor** writes no counts to disk, so Kavra adds one entry to `~/.cursor/hooks.json`. Cursor then hands over the numbers after each turn, and Kavra stores only those numbers. Counting starts from that moment and leaves out subagents. Your other hooks are kept, and a backup is saved. Turn off **Count Cursor tokens** to remove the entry; do that before deleting Kavra.
 
 **Latest work** lists the newest request from these tools, at least one from each. Click a row to open its folder; the button on the row copies the command that goes on with it. Cursor keeps no request Kavra can read, so it shows only its tokens.

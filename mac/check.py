@@ -135,6 +135,9 @@ def read(name):
     except OSError: return ""
 def key(code): subprocess.run(["osascript", "-e", f'tell application "System Events" to key code {code}'], capture_output=True, timeout=30)
 print("macOS", subprocess.run(["sw_vers", "-productVersion"], capture_output=True, text=True).stdout.strip())
+def windows():
+    told = subprocess.run(["osascript", "-e", 'tell application "System Events" to count windows of process "Kavra"'], capture_output=True, text=True, timeout=30).stdout.strip()
+    return int(told) if told.isdigit() else 0
 def copy(text): subprocess.run(["pbcopy"], input=text, text=True)
 def moving(what): stuck, still = map(float, (read("pulse.txt") or "99 0").split()); say(stuck < 1.5, f"{what} freezes nothing: stuck for {stuck} seconds at most, the Mac itself for {still}, {read('clips.txt')}, while opening {read('opening.txt')}")
 for asks in [False, True]:
@@ -142,7 +145,7 @@ for asks in [False, True]:
     if asks: subprocess.run(["defaults", "write", "com.ramazan.kavra", "EnablePasteboardPrivacyDeveloperPreview", "-bool", "yes"])
     # The program of macOS that finds icons may be slow, above all on a Mac that has just started. Held still, it shows whether Kavra waits for it.
     subprocess.run(["pkill", "-STOP", "-x", "iconservicesagent"]); copy("copied before"); app = start("--live", str(out), "--try-clips"); time.sleep(9); photo("clips-ask.png"); moving("the question before the copies"); key(36); time.sleep(4)
-    if asks: moving("a question of macOS whose icon does not come"); subprocess.run(["pkill", "-CONT", "-x", "iconservicesagent"]); time.sleep(12); photo("clips-macos.png"); moving("a question of macOS"); key(36); time.sleep(3)
+    if asks: moving("a question of macOS whose icon does not come"); subprocess.run(["pkill", "-CONT", "-x", "iconservicesagent"]); some = windows(); came = until(lambda: windows() > some, 60); time.sleep(2); photo("clips-macos.png"); say(came, "once the icon is there, macOS asks"); moving("a question of macOS"); key(36); time.sleep(3)
     say("copied before" in read("clips.txt"), "the copy that was there is in the list: " + read("clips.txt"))
     copy("copied in another app"); time.sleep(4); photo(f"clips-{'held' if asks else 'free'}.png"); moving("a new copy")
     if asks: say(read("clips.txt").startswith("asks"), "macOS is not made to ask at every copy: " + read("clips.txt"))

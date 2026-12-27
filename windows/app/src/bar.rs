@@ -4,7 +4,7 @@ use crate::launch::Launch;
 use crate::quick::Part;
 use crate::paint::{font, Area, Colour, Font, Ink, Paint, Pixels, Side, Step, AMBER, DIM, EMBER, ICE, LIGHT};
 use crate::words::{self, l};
-use crate::{city, lock, media, news, phone, files, shell, taskbar, update, watch, App, Facts, Stage, Window, KAVRA, LAUNCH, LOOK, NEWS, PHONE, SETTINGS};
+use crate::{city, lock, media, news, phone, files, shell, taskbar, update, watch, App, Facts, Stage, Window, JOBS, KAVRA, LAUNCH, LOOK, NEWS, PHONE, SETTINGS};
 use kavra_core::choices::Target;
 use kavra_core::door::{Answer, Ask};
 use kavra_core::market::Quote;
@@ -102,6 +102,19 @@ unsafe extern "system" fn hear(window: HWND, message: u32, first: WPARAM, second
             DragFinish(drop);
             Event::Drop(paths, (spot.x, spot.y))
         }
+        WM_POWERBROADCAST => {
+            if first.0 as u32 == PBT_POWERSETTINGCHANGE {
+                let about = &*(second.0 as *const windows::Win32::System::Power::POWERBROADCAST_SETTING);
+                if about.PowerSetting == crate::lid::SWITCH {
+                    crate::lid::moved(about.Data[0] == 0);
+                }
+            }
+            return LRESULT(1);
+        }
+        JOBS => {
+            std::thread::spawn(crate::jobs::desk);
+            return LRESULT(0);
+        }
         WM_CLOSE => Event::Quit,
         WM_CHAR => match char::from_u32(first.0 as u32) {
             Some(letter) => Event::Letter(letter),
@@ -111,6 +124,7 @@ unsafe extern "system" fn hear(window: HWND, message: u32, first: WPARAM, second
         WM_KILLFOCUS => Event::Blur,
         LAUNCH => Event::Launch(first.0 == 1),
         WM_ENDSESSION if first.0 != 0 => {
+            crate::lid::give_back();
             taskbar::restore();
             return LRESULT(0);
         }
@@ -370,6 +384,7 @@ pub fn run() -> Result<()> {
         // Windows asks a program that runs as administrator to say who else may talk to it. Explorer's drag and drop needs this.
         DragAcceptFiles(window, true);
         KAVRA.bar.store(window.0 as isize, Relaxed);
+        crate::lid::listen(window);
 
         let settings = lock(&KAVRA.settings).clone();
         let stage = watch::stage(settings.taskbar);
@@ -2136,7 +2151,7 @@ impl Bar {
         let over = areas.iter().map(|area| (-area.x).max(-area.y).max(area.x + area.w - self.wide())).fold(0.0, f32::max);
         let state = serde_json::json!({
             "date": self.time.1, "over": over, "saving": crate::tray::saving(), "tray": [self.tray.net.map(i32::from), self.tray.sound.map(i32::from), self.tray.battery.map(|(left, _)| i32::from(left))],
-            "ready": lock(&KAVRA.ready).as_ref().map(|release| release.version.clone()), "center": crate::center::state(), "leaf": self.quick.as_ref().map(|quick| (quick.month, quick.day.map(|day| day.to_string()))), "quick": self.quick.as_ref().map(|quick| spots(&quick.spots)), "items": items.collect::<Vec<_>>(), "icon": self.icon, "grow": self.grow.value, "down": self.down.value, "rise": self.rise.value, "shown": self.shown, "full": KAVRA.full.load(Relaxed),
+            "ready": lock(&KAVRA.ready).as_ref().map(|release| release.version.clone()), "center": crate::center::state(), "lid": crate::lid::state(), "leaf": self.quick.as_ref().map(|quick| (quick.month, quick.day.map(|day| day.to_string()))), "quick": self.quick.as_ref().map(|quick| spots(&quick.spots)), "items": items.collect::<Vec<_>>(), "icon": self.icon, "grow": self.grow.value, "down": self.down.value, "rise": self.rise.value, "shown": self.shown, "full": KAVRA.full.load(Relaxed),
             "name": self.named.is_some(), "menu": self.menu.as_ref().map(|menu| spots(&menu.spots)), "panel": spots(&self.spots), "pill": self.pill.iter().map(|(tool, text, _)| format!("{tool} {text}")).collect::<Vec<_>>(),
             "covered": KAVRA.covered.load(Relaxed), "tools": self.facts.busy().iter().map(|row| format!("{} {}", row.title, words::about(self.facts.today(&row.tool)))).collect::<Vec<_>>(), "quiet": self.facts.quiet(), "paces": self.facts.full,
             "said": self.said, "ask": self.door.asks.first().map(|ask| &ask.detail), "sure": self.door.sure, "winter": self.winter(), "snows": self.snowing.elapsed() < SNOWS && !crate::tray::saving(), "find": self.launch.as_ref().map(|launch| serde_json::json!({ "text": launch.text, "picked": launch.picked, "spots": spots(&launch.spots) })), "hole": self.hole.as_ref().map(|hole| serde_json::json!({ "working": hole.working, "made": hole.made, "trouble": hole.trouble })), "shelf": self.shelf, "quotes": self.quotes.iter().map(|quote| format!("{} {}", quote.name, quote.price)).collect::<Vec<_>>(), "page": self.door.page, "offer": self.offer.as_ref().map(|offer| serde_json::json!({ "version": offer.release.version, "share": offer.share, "trouble": offer.trouble })), "look": self.settings.look, "small": self.stage.small.is_some(), "welcome": self.settings.welcome, "limits": self.settings.limits, "tour": self.settings.tour, "agreed": self.settings.agreed(), "bottom": self.stage.floor, "days": self.facts.snapshot.days, "works": self.facts.snapshot.sessions.iter().map(|work| work.cwd.clone()).collect::<Vec<_>>(),

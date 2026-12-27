@@ -4,6 +4,7 @@ use crate::phone::Saved;
 use crate::words::l;
 use crate::{lock, KAVRA};
 use kavra_core::risk::{risks, Place, Risk};
+use kavra_core::queue::{split, Queue, Wish, MARGIN, MOST as LINE};
 use kavra_core::jobs::{SHOWN, clip, events, look, request, rules, verdict, Event};
 use serde_json::{json, Value};
 use std::collections::{BTreeSet, HashMap};
@@ -23,6 +24,8 @@ enum State {
     Finished,
     Failed,
     Stopped,
+    /// The limit is used up, and it goes on by itself when that renews.
+    Waiting,
 }
 
 #[derive(Clone, Debug)]
@@ -37,6 +40,15 @@ struct Job {
     copy: Option<PathBuf>,
     process: u32,
     card: i64,
+    /// What was asked last, and the place in the line it came from.
+    goal: String,
+    wish: Option<Wish>,
+}
+
+/// Why a job did not finish.
+enum End {
+    Limit(Option<i64>),
+    Trouble(String),
 }
 
 #[derive(Default)]
@@ -46,6 +58,11 @@ struct Desk {
     jobs: HashMap<u32, Job>,
     /// The next message belongs to this job.
     follow: Option<u32>,
+    queue: Queue,
+    /// Something looks every few seconds whether the next one may start.
+    beating: bool,
+    /// Kavra is closing. What waits stays as it is.
+    ending: bool,
 }
 
 static DESK: LazyLock<Mutex<Desk>> = LazyLock::new(Mutex::default);
@@ -109,12 +126,17 @@ pub fn draft(saved: &Saved, goal: &str) {
     };
     let mut rows: Vec<Value> = places.iter().enumerate().map(|(at, path)| json!([button(clip(&name(path), 40), format!("go:{id}:{at}"))])).collect();
     rows.push(json!([button(l("Cancel", "Vazgeç"), format!("drop:{id}"))]));
-    saved.write(&format!("{}\n\n{}", l("Where should I do it?", "Nerede yapayım?"), clip(goal, 300)), Some(json!({ "inline_keyboard": rows })));
+    let many = split(goal).len();
+    let question = if many > 1 { l(format!("{many} jobs, one after another. Where?"), format!("{many} iş, sırayla yapacağım. Nerede yapayım?")) } else { l("Where should I do it?", "Nerede yapayım?").into() };
+    saved.write(&format!("{question}\n\n{}", clip(goal, 300)), Some(json!({ "inline_keyboard": rows })));
 }
 
 pub fn list(saved: &Saved) {
-    let jobs = lock(&DESK).jobs.clone();
-    if jobs.is_empty() {
+    let (jobs, waiting) = {
+        let desk = lock(&DESK);
+        (desk.jobs.clone(), !desk.queue.wishes.is_empty())
+    };
+    if jobs.is_empty() && !waiting {
         return saved.write(l("No jobs yet. Start one with /job and what you want done.", "Henüz iş yok. Başlatmak için /is yazıp yanına ne istediğini ekle."), None);
     }
     let mut ids: Vec<u32> = jobs.keys().copied().collect();
@@ -122,6 +144,7 @@ pub fn list(saved: &Saved) {
     for id in ids.iter().rev().take(5).rev() {
         saved.write(&words(&jobs[id]), Some(buttons(*id, &jobs[id])));
     }
+    show_line(saved, None, None);
 }
 
 /// A button on one of our messages. Says whether it was ours.
@@ -140,16 +163,28 @@ pub fn press(saved: &Saved, data: &str, message: i64) -> bool {
             id.and_then(|id| lock(&DESK).drafts.remove(&id));
             saved.rewrite(message, l("Cancelled.", "Vazgeçildi."), None);
         }
-        ("go", Some(id)) => {
+        ("go" | "now" | "line", Some(id)) => {
             let Some((goal, places)) = lock(&DESK).drafts.remove(&id) else {
                 saved.rewrite(message, l("This is too old. Send the text again.", "Bu eskimiş. Metni yeniden gönder."), None);
                 return true;
             };
             let Some(path) = number(2).and_then(|at| places.get(at as usize)).cloned() else { return true };
             let running = lock(&DESK).jobs.values().filter(|job| job.state == State::Running).map(|job| job.path.clone()).collect::<Vec<_>>();
-            if running.contains(&path) || running.len() >= 3 {
+            let texts = split(&goal);
+            let holding = lock(&DESK).queue.holding(now());
+            if texts.len() > 1 || parts[0] == "line" || holding || running.contains(&path) {
+                enqueue(saved, texts, &path, Some(message));
+                return true;
+            }
+            if !running.is_empty() && parts[0] == "go" || running.len() >= 3 {
+                let place = parts.get(2).copied().unwrap_or("0");
+                let mut row = vec![button(l("Put it in line", "Sıraya koy"), format!("line:{id}:{place}"))];
+                if running.len() < 3 {
+                    row.push(button(l("Start now", "Şimdi başlat"), format!("now:{id}:{place}")));
+                }
+                let text = format!("{}: {}\n\n{}", name(&path), clip(&goal, 1000), l("Another job is running.", "Şu an başka bir iş çalışıyor."));
                 lock(&DESK).drafts.insert(id, (goal, places));
-                saved.write(l("A job is already running there, or three are running in all. Wait for it or stop it first.", "Orada zaten bir iş çalışıyor ya da toplam üç iş var. Bitmesini bekle ya da önce durdur."), None);
+                saved.rewrite(message, &text, Some(json!({ "inline_keyboard": [row, [button(l("Cancel", "Vazgeç"), format!("drop:{id}"))]] })));
                 return true;
             }
             saved.rewrite(message, &format!("{}: {}", name(&path), clip(&goal, 1000)), None);
@@ -157,10 +192,37 @@ pub fn press(saved: &Saved, data: &str, message: i64) -> bool {
                 let mut desk = lock(&DESK);
                 desk.next += 1;
                 let id = desk.next;
-                desk.jobs.insert(id, Job { name: name(&path), path, state: State::Finished, session: None, doing: String::new(), answer: String::new(), files: BTreeSet::new(), copy: None, process: 0, card: 0 });
+                desk.jobs.insert(id, Job { name: name(&path), path, state: State::Finished, session: None, doing: String::new(), answer: String::new(), files: BTreeSet::new(), copy: None, process: 0, card: 0, goal: String::new(), wish: None });
                 id
             };
             start(saved.clone(), id, goal);
+        }
+        ("qgo", _) => {
+            {
+                let queue = &mut lock(&DESK).queue;
+                queue.paused = false;
+                queue.wishes.iter_mut().for_each(|wish| wish.tries = wish.tries.min(1));
+            }
+            keep_line();
+            pump();
+            show_line(saved, Some(message), None);
+        }
+        ("qwait", _) => {
+            lock(&DESK).queue.paused = true;
+            keep_line();
+            show_line(saved, Some(message), None);
+        }
+        ("qdel", Some(id)) => {
+            lock(&DESK).queue.wishes.retain(|wish| wish.id != id);
+            keep_line();
+            show_line(saved, Some(message), None);
+        }
+        ("qnone", _) => {
+            let old = std::mem::take(&mut lock(&DESK).queue.wishes);
+            lock(&DESK).queue.paused = false;
+            keep_line();
+            let text = if old.is_empty() { l("Nothing is waiting.", "Sırada iş yok.").into() } else { format!("{}\n\n{}", l("I emptied the line. These will not run:", "Sırayı boşalttım. Bunlar yapılmayacak:"), numbered(&old)) };
+            saved.rewrite(message, &text, None);
         }
         ("stop", Some(id)) => stop(id),
         ("more", Some(id)) => {
@@ -214,6 +276,7 @@ fn words(job: &Job) -> String {
         State::Finished => l(format!("Done: {}", job.name), format!("Bitti: {}", job.name)),
         State::Failed => l(format!("Did not finish: {}", job.name), format!("Tamamlanamadı: {}", job.name)),
         State::Stopped => l(format!("Stopped: {}", job.name), format!("Durduruldu: {}", job.name)),
+        State::Waiting => l(format!("Waiting for the limit: {}", job.name), format!("Limit bekliyor: {}", job.name)),
     };
     let more = if job.state == State::Running { &job.doing } else { &job.answer };
     let files = if job.state != State::Running && !job.files.is_empty() { l(format!("\n\n{} files changed", job.files.len()), format!("\n\n{} dosya değişti", job.files.len())) } else { String::new() };
@@ -244,48 +307,302 @@ fn start(saved: Saved, id: u32, goal: String) {
         let mut desk = lock(&DESK);
         let Some(job) = desk.jobs.get_mut(&id).filter(|job| job.state != State::Running) else { return };
         (job.state, job.doing, job.answer) = (State::Running, String::new(), String::new());
+        job.goal = goal.clone();
         job.files.clear();
     }
     std::thread::spawn(move || {
         crate::words::to_phone();
+        crate::lid::tend();
         let job = lock(&DESK).jobs[&id].clone();
         let card = saved.write_id(&words(&job), Some(buttons(id, &job)));
         change(id, |job| job.card = card);
-        let end = match save(&job.path) {
+        // One that goes on after the limit keeps the copy from before it began, so undo takes all of it back.
+        let kept = job.wish.as_ref().and_then(|wish| wish.copy.clone()).filter(|copy| copy.is_dir());
+        let end = match kept.map_or_else(|| save(&job.path), Ok) {
             Err(trouble) => {
                 note(&format!("backup: {trouble}"));
-                Err(l(format!("I could not make a copy of {} first, so I did not start. Is it very big, or is the disk full?", job.name), format!("{} önce yedeklenemedi, bu yüzden başlamadım. Çok büyük olabilir ya da disk dolu olabilir.", job.name)))
+                Err(End::Trouble(l(format!("I could not make a copy of {} first, so I did not start. Is it very big, or is the disk full?", job.name), format!("{} önce yedeklenemedi, bu yüzden başlamadım. Çok büyük olabilir ya da disk dolu olabilir.", job.name))))
             }
             Ok(copy) => {
                 change(id, |job| job.copy = Some(copy));
-                awake(true);
-                let end = run(&saved, id, &goal);
-                awake(false);
-                end
+                run(&saved, id, &goal)
             }
         };
         change(id, |job| {
             if job.state == State::Running {
-                job.state = if end.is_ok() { State::Finished } else { State::Failed };
+                job.state = match &end {
+                    Ok(()) => State::Finished,
+                    Err(End::Limit(_)) => State::Waiting,
+                    Err(End::Trouble(_)) => State::Failed,
+                };
             }
             job.process = 0;
-            if let Err(trouble) = &end {
+            if let Err(End::Trouble(trouble)) = &end {
                 job.answer = trouble.clone();
             }
         });
+        if lock(&DESK).ending {
+            return;
+        }
         let job = lock(&DESK).jobs[&id].clone();
         if card != 0 {
             saved.rewrite(card, &words(&Job { answer: String::new(), files: BTreeSet::new(), ..job.clone() }), None);
         }
-        saved.write(&words(&job), Some(buttons(id, &job)));
+        if job.state != State::Waiting {
+            saved.write(&words(&job), Some(buttons(id, &job)));
+        }
+        settle(&saved, id, match end { Err(End::Limit(renews)) => renews, _ => None });
+        crate::lid::tend();
     });
 }
 
-/// A laptop does not fall asleep in the middle of a job, unless its battery is nearly empty. A closed lid still sends it to sleep.
-fn awake(on: bool) {
-    use windows::Win32::System::Power::{SetThreadExecutionState, ES_CONTINUOUS, ES_SYSTEM_REQUIRED};
-    let enough = crate::shell::battery().is_none_or(|(left, plugged)| plugged || left > 20);
-    unsafe { SetThreadExecutionState(if on && enough { ES_CONTINUOUS | ES_SYSTEM_REQUIRED } else { ES_CONTINUOUS }) };
+// ---- the line
+
+fn now() -> i64 {
+    chrono::Local::now().timestamp()
+}
+
+fn margin() -> i64 {
+    // The check does not wait a minute and a half.
+    std::env::var("KAVRA_MARGIN").ok().filter(|_| std::env::var_os("KAVRA_CHECK_PORT").is_some()).and_then(|text| text.parse().ok()).unwrap_or(MARGIN)
+}
+
+/// Whether a job runs, and whether one waits that will go on by itself.
+pub fn load() -> (bool, bool) {
+    let desk = lock(&DESK);
+    (desk.jobs.values().any(|job| job.state == State::Running), !desk.queue.paused && !desk.queue.wishes.is_empty())
+}
+
+fn place() -> PathBuf {
+    folder().join("queue.json")
+}
+
+/// What was waiting when Kavra was closed.
+pub fn load_line() {
+    let Some(mut queue) = std::fs::read(place()).ok().and_then(|data| serde_json::from_slice::<Queue>(&data).ok()) else { return };
+    queue.wake();
+    if queue.wishes.is_empty() {
+        return;
+    }
+    let mut desk = lock(&DESK);
+    desk.next = queue.wishes.iter().map(|wish| wish.id).max().unwrap_or(0);
+    desk.queue = queue;
+    drop(desk);
+    std::thread::spawn(|| {
+        crate::words::to_phone();
+        // The line to the phone needs a moment.
+        for _ in 0..60 {
+            if let Some(saved) = crate::phone::paired().filter(|saved| saved.full) {
+                return show_line(&saved, None, Some(l("Kavra was closed while jobs were waiting. Shall I go on?", "Sırada iş varken Kavra kapanmıştı. Devam edeyim mi?")));
+            }
+            sleep(Duration::from_secs(5));
+        }
+    });
+}
+
+fn keep_line() {
+    let (queue, beat) = {
+        let mut desk = lock(&DESK);
+        if desk.queue.wishes.is_empty() && desk.queue.now.is_none() {
+            desk.queue = Queue::default();
+        }
+        let beat = !desk.queue.wishes.is_empty() && !desk.beating;
+        desk.beating |= beat;
+        (desk.queue.clone(), beat)
+    };
+    if queue == Queue::default() {
+        let _ = std::fs::remove_file(place());
+    } else if let Ok(text) = serde_json::to_vec(&queue) {
+        let new = folder().join("queue.new");
+        if std::fs::write(&new, text).is_ok() {
+            let _ = std::fs::rename(new, place());
+        }
+    }
+    if beat {
+        std::thread::spawn(|| {
+            crate::words::to_phone();
+            loop {
+                sleep(Duration::from_secs(if margin() < 10 { 1 } else { 15 }));
+                {
+                    let mut desk = lock(&DESK);
+                    if desk.queue.wishes.is_empty() || desk.ending {
+                        desk.beating = false;
+                        return;
+                    }
+                }
+                pump();
+            }
+        });
+    }
+}
+
+/// Starts the next one, if nothing runs and nothing holds it.
+fn pump() {
+    let Some(saved) = crate::phone::paired().filter(|saved| saved.full) else { return };
+    let wish = {
+        let mut desk = lock(&DESK);
+        if desk.ending || desk.jobs.values().any(|job| job.state == State::Running) || !desk.queue.ready(now()) {
+            return;
+        }
+        let wish = desk.queue.wishes.remove(0);
+        desk.queue.hold = None;
+        if wish.path.is_dir() {
+            desk.queue.now = Some(wish.clone());
+            let job = desk.jobs.entry(wish.id).or_insert_with(|| Job { name: wish.name.clone(), path: wish.path.clone(), state: State::Finished, session: None, doing: String::new(), answer: String::new(), files: BTreeSet::new(), copy: None, process: 0, card: 0, goal: String::new(), wish: None });
+            job.session = wish.session.clone().or(job.session.take());
+            job.wish = Some(wish.clone());
+        }
+        wish
+    };
+    keep_line();
+    if !wish.path.is_dir() {
+        return saved.write(&format!("{}{}", l("I skipped a job because its folder is gone: ", "Klasörü bulunamadığı için bir işi atladım: "), wish.name), None);
+    }
+    start(saved, wish.id, wish.prompt);
+}
+
+fn enqueue(saved: &Saved, texts: Vec<String>, path: &Path, message: Option<i64>) {
+    let left = {
+        let mut desk = lock(&DESK);
+        let room = LINE.saturating_sub(desk.queue.wishes.len());
+        for text in texts.iter().take(room) {
+            desk.next += 1;
+            let id = desk.next;
+            desk.queue.wishes.push(Wish { id, name: name(path), path: path.into(), prompt: text.clone(), ..Wish::default() });
+        }
+        texts.len().saturating_sub(room)
+    };
+    keep_line();
+    if left > 0 {
+        saved.write(&l(format!("The line holds {LINE} jobs. I left out the last {left}."), format!("Sıraya en fazla {LINE} iş sığıyor. Son {left} işi almadım.")), None);
+    }
+    show_line(saved, message, None);
+    pump();
+    crate::lid::tend();
+}
+
+fn numbered(wishes: &[Wish]) -> String {
+    wishes.iter().enumerate().map(|(at, wish)| format!("{}. {}: {}", at + 1, wish.name, clip(&wish.goal().replace(['\r', '\n'], " "), 110))).collect::<Vec<_>>().join("\n")
+}
+
+/// When the five hour limit renews, if Kavra has read it.
+fn renewal() -> Option<i64> {
+    lock(&KAVRA.claude).clone().and_then(|left| left.five).and_then(|five| five.renews).filter(|time| *time > now())
+}
+
+fn clock(at: i64) -> String {
+    use chrono::TimeZone;
+    chrono::Local.timestamp_opt(at, 0).earliest().map(crate::words::clock).unwrap_or_default()
+}
+
+fn show_line(saved: &Saved, message: Option<i64>, title: Option<&str>) {
+    let queue = lock(&DESK).queue.clone();
+    if queue.wishes.is_empty() {
+        if let Some(message) = message {
+            saved.rewrite(message, l("Nothing is waiting.", "Sırada iş yok."), None);
+        }
+        return;
+    }
+    let count = queue.wishes.len();
+    let head = title.map_or_else(
+        || {
+            let how = match queue.hold.filter(|_| queue.holding(now())) {
+                _ if queue.paused => l("The line is stopped.", "Sıra durduruldu.").to_string(),
+                Some(hold) => l(format!("Your Claude limit is used up. I go on at {}.", clock(hold)), format!("Claude limitin dolu. Devam edeceğim saat: {}", clock(hold))),
+                None => l("I do them one after another.", "Birbiri ardına yapıyorum.").into(),
+            };
+            format!("{}\n{how}", l(format!("Waiting in line: {count}"), format!("Sırada {count} iş var")))
+        },
+        String::from,
+    );
+    let text = format!("{head}\n\n{}", numbered(&queue.wishes));
+    let marks: Vec<Value> = queue.wishes.iter().take(8).enumerate().map(|(at, wish)| button(l(format!("Remove {}", at + 1), format!("Çıkar: {}", at + 1)), format!("qdel:{}", wish.id))).collect();
+    let mut rows: Vec<Value> = marks.chunks(4).map(|row| json!(row)).collect();
+    rows.push(json!([if queue.paused { button(l("Go on", "Devam et"), "qgo".into()) } else { button(l("Stop the line", "Sırayı durdur"), "qwait".into()) }, button(l("Remove all", "Hepsini çıkar"), "qnone".into())]));
+    let keys = Some(json!({ "inline_keyboard": rows }));
+    match message {
+        Some(message) => saved.rewrite(message, &text, keys),
+        None => saved.write(&text, keys),
+    }
+}
+
+/// A job has ended. What comes next depends on how.
+fn settle(saved: &Saved, id: u32, renews: Option<i64>) {
+    let mut desk = lock(&DESK);
+    let Some(job) = desk.jobs.get_mut(&id) else { return };
+    let (state, wish) = (job.state, job.wish.take());
+    let job = job.clone();
+    let queued = wish.is_some();
+    if queued {
+        desk.queue.now = None;
+    }
+    if state == State::Waiting {
+        let mut wish = wish.unwrap_or(Wish { id, name: job.name.clone(), path: job.path, prompt: job.goal, ..Wish::default() });
+        (wish.session, wish.copy) = (job.session, job.copy);
+        desk.queue.wait(wish, renews.or_else(renewal), now(), margin());
+        let (paused, hold) = (desk.queue.paused, desk.queue.hold.unwrap_or(0));
+        drop(desk);
+        keep_line();
+        let text = if paused {
+            l(format!("The Claude limit keeps stopping {}. Press Go on under Jobs when you want me to try again.", job.name), format!("{} sürekli limite takılıyor. Yeniden denememi istersen İşler'den Devam et'e bas.", job.name))
+        } else {
+            l(format!("Your Claude limit is used up. I go on with {} at {}, from where it stopped.", job.name, clock(hold)), format!("Claude limitin doldu. {} işine kaldığım yerden devam edeceğim, saat: {}", job.name, clock(hold)))
+        };
+        return saved.write(&text, Some(json!({ "inline_keyboard": [[button(l("Do not go on", "Devam etme"), format!("qdel:{id}"))]] })));
+    }
+    let trouble = queued && state != State::Finished && !desk.queue.wishes.is_empty();
+    desk.queue.paused |= trouble;
+    drop(desk);
+    keep_line();
+    if trouble {
+        show_line(saved, None, Some(l("That job did not finish, so I stopped the line. Shall I go on with the rest?", "Bu iş bitmediği için sırayı durdurdum. Kalanlarla devam edeyim mi?")));
+    } else {
+        pump();
+    }
+}
+
+// ---- the settings window
+
+/// The window is a program of its own. It leaves its wish in a file, and finds in another one how things stand.
+pub fn desk() {
+    let wish = folder().join("desk-wish.json");
+    let asked: Value = std::fs::read(&wish).ok().and_then(|data| serde_json::from_slice(&data).ok()).unwrap_or(Value::Null);
+    let _ = std::fs::remove_file(&wish);
+    crate::words::to_phone();
+    let saved = crate::phone::paired().filter(|saved| saved.full);
+    let facts = lock(&KAVRA.facts).clone();
+    let mut seen = std::collections::HashSet::new();
+    let places: Vec<PathBuf> = facts.snapshot.sessions.iter().filter(|work| !work.cwd.is_empty() && seen.insert(work.cwd.to_lowercase())).map(|work| PathBuf::from(&work.cwd)).filter(|path| path.is_dir()).take(12).collect();
+    let renews = renewal();
+    if let (Some(saved), Some(text)) = (&saved, asked["text"].as_str().map(str::trim).filter(|text| !text.is_empty())) {
+        // Only a project that Claude Code already knows.
+        if let Some(path) = places.iter().find(|path| Some(path.to_string_lossy().as_ref()) == asked["path"].as_str()) {
+            if let Some(renews) = renews.filter(|_| asked["later"] == true) {
+                let queue = &mut lock(&DESK).queue;
+                queue.hold = queue.hold.max(Some(renews + margin()));
+            }
+            enqueue(saved, split(text), path, None);
+        }
+    }
+    if let Some(id) = asked["remove"].as_u64() {
+        lock(&DESK).queue.wishes.retain(|wish| u64::from(wish.id) != id);
+        keep_line();
+    }
+    if let Some(on) = asked["go"].as_bool() {
+        lock(&DESK).queue.paused = !on;
+        keep_line();
+        pump();
+    }
+    let desk = lock(&DESK);
+    let running: Vec<_> = desk.jobs.values().filter(|job| job.state == State::Running).map(|job| json!({ "name": job.name, "doing": job.doing })).collect();
+    let waiting: Vec<_> = desk.queue.wishes.iter().map(|wish| json!({ "id": wish.id, "name": wish.name, "text": clip(wish.goal(), 200) })).collect();
+    let told = json!({ "ready": saved.is_some(), "claude": crate::shell::on_path("claude").is_some(), "places": places.iter().map(|path| json!({ "name": name(path), "path": path })).collect::<Vec<_>>(), "running": running, "waiting": waiting, "hold": desk.queue.hold.filter(|time| *time > now()), "paused": desk.queue.paused, "renews": renews, "battery": crate::tray::battery().is_some(), "at": chrono::Local::now().timestamp_millis() });
+    drop(desk);
+    let new = folder().join("desk.new");
+    if std::fs::write(&new, told.to_string()).is_ok() {
+        let _ = std::fs::rename(new, folder().join("desk.json"));
+    }
+    crate::lid::tend();
 }
 
 fn change(id: u32, act: impl FnOnce(&mut Job)) {
@@ -294,10 +611,10 @@ fn change(id: u32, act: impl FnOnce(&mut Job)) {
     }
 }
 
-fn run(saved: &Saved, id: u32, goal: &str) -> Result<(), String> {
+fn run(saved: &Saved, id: u32, goal: &str) -> Result<(), End> {
     let wrong = |trouble: std::io::Error| {
         note(&format!("job: {trouble}"));
-        l("Claude Code could not be started. Is it installed and signed in?", "Claude Code başlatılamadı. Kurulu ve oturumu açık mı?").to_string()
+        End::Trouble(l("Claude Code could not be started. Is it installed and signed in?", "Claude Code başlatılamadı. Kurulu ve oturumu açık mı?").to_string())
     };
     std::fs::create_dir_all(asks()).map_err(wrong)?;
     let program = std::env::current_exe().map_err(wrong)?.to_string_lossy().into_owned();
@@ -309,7 +626,7 @@ fn run(saved: &Saved, id: u32, goal: &str) -> Result<(), String> {
     let how = "The user reads your answer on a phone. End with a short plain-text summary in the language of the user. Never delete files or throw changes away. Name what should be deleted instead.";
     // Settings and servers that a project brings along could run commands without a question, and so could what the person has allowed
     // at the computer once. So none are read, and the rules above bring along what is needed.
-    let claude = crate::shell::on_path("claude").ok_or_else(|| l("Claude Code could not be started. Is it installed and signed in?", "Claude Code başlatılamadı. Kurulu ve oturumu açık mı?").to_string())?;
+    let claude = crate::shell::on_path("claude").ok_or_else(|| End::Trouble(l("Claude Code could not be started. Is it installed and signed in?", "Claude Code başlatılamadı. Kurulu ve oturumu açık mı?").to_string()))?;
     let line = format!("/D /S /C \"\"{}\" -p --setting-sources \"\" --strict-mcp-config --output-format stream-json --verbose --permission-mode acceptEdits --append-system-prompt \"{how}\" --settings \"{}\"{resume}\"", claude.display(), settings.display());
     let mut child = Command::new("cmd").raw_arg(line).current_dir(&job.path).env("KAVRA_JOB", "1").stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::null()).creation_flags(NO_WINDOW).spawn().map_err(wrong)?;
     change(id, |job| job.process = child.id());
@@ -325,7 +642,7 @@ fn run(saved: &Saved, id: u32, goal: &str) -> Result<(), String> {
     let mut limit = None;
     let mut told = Instant::now();
     let mut shown = String::new();
-    for line in BufReader::new(child.stdout.take().ok_or("")?).lines().map_while(Result::ok) {
+    for line in BufReader::new(child.stdout.take().ok_or(End::Trouble(String::new()))?).lines().map_while(Result::ok) {
         for event in events(&line) {
             match event {
                 Event::Session(session) => change(id, |job| job.session = Some(session)),
@@ -348,22 +665,14 @@ fn run(saved: &Saved, id: u32, goal: &str) -> Result<(), String> {
         }
     }
     let _ = child.wait();
-    let full = |renews: Option<i64>| {
-        use chrono::TimeZone;
-        let time = renews.and_then(|at| chrono::Local.timestamp_opt(at, 0).earliest()).map(crate::words::clock);
-        match time {
-            Some(time) => l(format!("Your Claude limit is used up. It renews at {time}. Press Go on after that."), format!("Claude limitin doldu. Yenilenme saati {time}. Sonra Devam et'e bas.")),
-            None => l("Your Claude limit is used up. Press Go on when it has renewed.", "Claude limitin doldu. Yenilenince Devam et'e bas.").to_string(),
-        }
-    };
     match (said, limit) {
         (Some((text, false)), _) => {
             change(id, |job| job.answer = clip(&text, 3200));
             Ok(())
         }
-        (_, Some(renews)) => Err(full(renews)),
-        (Some((text, true)), None) if !text.is_empty() => Err(clip(&text, 3200)),
-        _ => Err(l("Is Claude Code installed and signed in on the computer?", "Bilgisayarda Claude Code kurulu ve oturumu açık mı?").into()),
+        (_, Some(renews)) => Err(End::Limit(renews)),
+        (Some((text, true)), None) if !text.is_empty() => Err(End::Trouble(clip(&text, 3200))),
+        _ => Err(End::Trouble(l("Is Claude Code installed and signed in on the computer?", "Bilgisayarda Claude Code kurulu ve oturumu açık mı?").into())),
     }
 }
 
@@ -382,6 +691,12 @@ fn stop(id: u32) {
         }
     });
     kill(process);
+}
+
+/// Kavra closes. The line stays in its file, with the job that was running.
+pub fn end() {
+    lock(&DESK).ending = true;
+    stop_all();
 }
 
 /// When Kavra ends or the phone goes, its jobs end too.

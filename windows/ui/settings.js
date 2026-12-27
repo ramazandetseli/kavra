@@ -1,14 +1,15 @@
 let settings = {}, version = "", tab = "features", found = null
 let pending = null
 let draft = { bug: false, text: "", contact: "", log: false, sent: "" }
-let claude = false, phone = null, code = null, trouble = ""
+let claude = false, phone = null, code = null, trouble = "", desk = null
+const job = { text: "", path: "" }
 function save(change) {
   Object.assign(settings, change)
   if (pending) return Object.assign(pending, change)
   pending = { ...change }
   setTimeout(() => { invoke("save", { change: pending }); pending = null }, 30)
 }
-const tabs = { features: L("Features", "Özellikler"), look: L("Appearance", "Görünüm"), act: L("Behaviour", "Davranış"), apps: L("Apps", "Uygulamalar"), search: L("Search", "Arama"), phone: L("Phone", "Telefon"), word: L("Write to us", "Bize yaz"), kavra: "Kavra" }
+const tabs = { features: L("Features", "Özellikler"), look: L("Appearance", "Görünüm"), act: L("Behaviour", "Davranış"), apps: L("Apps", "Uygulamalar"), search: L("Search", "Arama"), jobs: L("Jobs", "İşler"), phone: L("Phone", "Telefon"), word: L("Write to us", "Bize yaz"), kavra: "Kavra" }
 
 const row = (title, control, note) => make("div", { class: "row" }, make("strong", {}, title), control, note && make("small", {}, note))
 function slide(title, name, low, high, step, show, note) {
@@ -108,6 +109,26 @@ const pages = {
     pick(L("Search the web with", "İnternette ara"), "engine", { google: "Google", duck: "DuckDuckGo", yandex: "Yandex", bing: "Bing" }),
     flip(L("Find my projects", "Projelerimi bul"), "find_projects", L("The folders you last used with an AI tool.", "Yapay zeka araçlarıyla en son çalıştığın klasörler.")),
     flip(L("Find my files", "Dosyalarımı bul"), "find_files", L("By name, in Desktop, Documents and Downloads. The names stay in Kavra's memory and go nowhere.", "Masaüstü, Belgeler ve İndirilenler'de ada göre. İsimler Kavra'nın belleğinde kalır, hiçbir yere gitmez."))],
+  jobs() {
+    const button = (text, act, strong) => make("button", { class: strong ? "strong" : "soft", onclick: act }, text), time = at => new Date(at * 1000).toLocaleTimeString(L("en-US", "tr-TR"), { hour: "numeric", minute: "2-digit" })
+    const head = [make("h1", {}, tabs.jobs), make("p", {}, L("Give Claude Code work that waits in line. When the limit is used up it waits, and goes on by itself when the limit renews.", "Claude Code'a sırada bekleyen işler ver. Limit dolunca bekler, yenilenince kendiliğinden devam eder."))]
+    const lid = settings.lid !== undefined && desk?.battery ? [pick(L("With the lid closed", "Kapak kapalıyken"), "lid", { never: L("Sleep", "Uyusun"), jobs: L("Awake for jobs", "İş varsa uyanık"), always: L("Always reachable", "Hep ulaşılabilir") }, L("A sleeping laptop cannot be reached. To keep it awake, Kavra sets what Windows does when the lid closes to nothing, and puts your own choice back afterwards. It locks the screen when the lid closes. Always costs the most battery. Below 30% it sleeps anyway, unless it is plugged in. Some new laptops still sleep on the battery. Do not put it into a bag like this, it can get hot.", "Uyuyan laptopa ulaşılamaz. Uyanık kalsın diye Kavra, Windows'un kapak ayarını geçici olarak \"hiçbir şey yapma\" yapar, sonra senin seçimini geri koyar. Kapak kapanınca ekranı kilitler. Pili en çok \"Hep ulaşılabilir\" harcar. Prizde değilse %30'un altında yine uyur. Bazı yeni laptoplar pildeyken yine de uyuyabilir. Bu haldeyken çantaya koyma, ısınabilir."))] : []
+    if (!desk) return head
+    if (!desk.ready) return [...head, make("p", {}, L("Every command asks on your phone first, so connect it under Phone and switch on Jobs and the screen.", "Her komut önce telefonunda sorulur. O yüzden Telefon bölümünden telefonunu bağla, İş verme ve ekran'ı aç.")), make("div", { class: "row" }, button(tabs.phone, () => { tab = "phone"; render() }, true)), ...lid]
+    if (!desk.claude) return [...head, make("p", {}, L("Install Claude Code on this computer first and sign in.", "Önce bu bilgisayara Claude Code'u kur ve giriş yap.")), ...lid]
+    if (!desk.places.length) return [...head, make("p", {}, L("Use Claude Code once in a project, then it shows up here.", "Claude Code'u bir projede bir kez kullan, sonra burada görünür.")), ...lid]
+    if (!desk.places.some(place => place.path === job.path)) job.path = desk.places[0].path
+    const where = make("select", { class: "write", "aria-label": L("Project", "Proje") }, ...desk.places.map(place => make("option", { value: place.path }, place.name))); where.value = job.path; where.onchange = () => job.path = where.value
+    const text = make("textarea", { class: "write", rows: 4, maxlength: 4000, placeholder: L("What should be done? For several jobs, start each line with a dash.", "Ne yapılsın? Birden çok iş için her satırı tireyle başlat."), "aria-label": L("The job", "İş") }); text.value = job.text
+    const give = async later => { const wish = { path: job.path, text: job.text, later }; job.text = ""; await ask(wish) }
+    const start = button(L("Put it in line", "Sıraya koy"), () => give(false), true), wait = desk.renews && button(L(`Start at ${time(desk.renews)}, when the limit renews`, `Limit yenilenince başlat, ${time(desk.renews)}`), () => give(true))
+    const fit = () => { for (const one of [start, wait]) if (one) one.disabled = !job.text.trim() }; text.oninput = () => { job.text = text.value; fit() }; fit()
+    const list = [...desk.running.map(one => row(one.name, null, one.doing || L("Working", "Çalışıyor"))), ...desk.waiting.map(one => row(one.name, button(L("Remove", "Çıkar"), () => ask({ remove: one.id })), one.text))]
+    return [...head, where, text, make("div", { class: "row" }, start, wait || null),
+      make("p", {}, L("Every command asks on your phone first. If you do not answer, the job waits and then gives up on that command.", "Her komut önce telefonunda sorulur. Cevap vermezsen iş bir süre bekler, sonra o komuttan vazgeçer.")),
+      desk.waiting.length ? row(desk.paused ? L("The line is stopped", "Sıra durduruldu") : desk.hold ? L(`Goes on at ${time(desk.hold)}`, `Devam saati ${time(desk.hold)}`) : L("One after another", "Sırayla yapılıyor"), button(desk.paused ? L("Go on", "Devam et") : L("Stop the line", "Sırayı durdur"), () => ask({ go: desk.paused }))) : null,
+      ...list, ...lid]
+  },
   phone() {
     const button = (text, act, strong) => make("button", { class: strong ? "strong" : "soft", onclick: act }, text)
     if (phone?.connected) {
@@ -159,7 +180,7 @@ const pages = {
 }
 
 function render() {
-  $("tabs").replaceChildren(...Object.entries(tabs).map(([key, name]) => make("button", { role: "tab", "aria-selected": key === tab, onclick: () => { tab = key; render(); $("page").scrollTop = 0 } }, name)))
+  $("tabs").replaceChildren(...Object.entries(tabs).map(([key, name]) => make("button", { role: "tab", "aria-selected": key === tab, onclick: () => { tab = key; render(); $("page").scrollTop = 0; if (key === "jobs") ask() } }, name)))
   $("page").replaceChildren(...pages[tab]().filter(Boolean))
 }
 async function look() {
@@ -167,6 +188,14 @@ async function look() {
   phone = now; if (phone?.connected || !phone) { if (code && (phone?.connected || changed)) code = null }
   if (changed && (tab === "phone" || tab === "features")) render()
 }
+async function ask(wish = null) {
+  const now = await invoke("jobs", { wish }); if (!now) return
+  const bare = ({ at, ...rest }) => JSON.stringify(rest), changed = !desk || bare(now) !== bare(desk) || wish
+  desk = now
+  // Somebody who is writing keeps the cursor.
+  if (changed && tab === "jobs") { const write = document.activeElement?.matches("textarea"), at = document.activeElement?.selectionStart; render(); if (write && !wish) { const text = $("page").querySelector("textarea"); text?.focus(); text?.setSelectionRange(at, at) } }
+}
+setInterval(() => { if (tab === "jobs" && document.visibilityState === "visible") ask() }, 2000)
 setInterval(() => { if (tab === "phone" && document.visibilityState === "visible") look() }, 1500)
 listen("settings", event => { const other = JSON.stringify(event.payload) !== JSON.stringify(settings); if (other && !document.activeElement?.matches("input[type=range], input[type=color]")) { settings = event.payload; render() } })
-invoke("begin").then(first => { settings = first.settings; version = first.version; claude = first.claude; if (!first.phone) { delete tabs.phone; delete tabs.word } { const wanted = asked.get("tab") ?? first.tab; if (tabs[wanted]) tab = wanted } look(); render() })
+invoke("begin").then(first => { settings = first.settings; version = first.version; claude = first.claude; if (!first.phone) { delete tabs.phone; delete tabs.word; delete tabs.jobs } { const wanted = asked.get("tab") ?? first.tab; if (tabs[wanted]) tab = wanted } look(); render(); if (tab === "jobs") ask() })

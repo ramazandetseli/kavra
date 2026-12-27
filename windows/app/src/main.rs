@@ -13,6 +13,7 @@ mod files;
 mod film;
 mod jobs;
 mod launch;
+mod lid;
 mod live;
 mod media;
 mod page;
@@ -53,6 +54,8 @@ pub const SETTINGS: u32 = WM_APP + 2;
 pub const LOOK: u32 = WM_APP + 3;
 /// It has changed something about the phone.
 pub const PHONE: u32 = WM_APP + 4;
+/// The settings window looks at the jobs, or adds one.
+pub const JOBS: u32 = WM_APP + 6;
 /// The Windows key was pressed alone.
 pub const LAUNCH: u32 = WM_APP + 5;
 
@@ -236,6 +239,8 @@ fn main() {
         // Connects a phone to the shared bot and prints the link.
         println!("{}", phone::invite().unwrap_or("no answer".into()));
     }
+    lid::give_back();
+    jobs::load_line();
     phone::start();
     door::start();
     files::load();
@@ -243,7 +248,8 @@ fn main() {
     if let Err(trouble) = bar::run() {
         note(&format!("the bar: {trouble}"));
     }
-    jobs::stop_all();
+    jobs::end();
+    lid::give_back();
     live::close("");
     taskbar::reserve(HWND(KAVRA.bar.load(Relaxed) as *mut _), None);
     taskbar::restore();

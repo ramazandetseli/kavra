@@ -56,8 +56,8 @@ pub struct Center {
 }
 
 static CENTER: LazyLock<Mutex<Center>> = LazyLock::new(Mutex::default);
-/// The radios that were on before the plane.
-static BEFORE: Mutex<Vec<RadioKind>> = Mutex::new(vec![]);
+/// The radios that were on before the plane. While this is there, airplane mode is on, also when Bluetooth is switched on again in between.
+static BEFORE: Mutex<Option<Vec<RadioKind>>> = Mutex::new(None);
 
 static ASK: AtomicBool = AtomicBool::new(false);
 
@@ -149,9 +149,10 @@ fn radio(kind: RadioKind) -> Option<bool> {
     (!all.is_empty()).then(|| all.iter().any(on))
 }
 
+/// Not the same as "everything is off": without Wi-Fi in the computer Bluetooth is the only one, and it can be off without a plane.
 fn flying() -> Option<bool> {
     let all = radios().ok()?;
-    (!all.is_empty()).then(|| !all.iter().any(on))
+    (!all.is_empty()).then(|| lock(&BEFORE).is_some())
 }
 
 fn switch(on: bool, which: impl Fn(RadioKind) -> bool) -> Result<()> {
@@ -167,11 +168,13 @@ fn switch(on: bool, which: impl Fn(RadioKind) -> bool) -> Result<()> {
 /// Everything that sends goes quiet. Afterwards only what was on before comes back.
 fn fly(up: bool) -> Result<()> {
     if up {
-        *lock(&BEFORE) = radios()?.iter().filter(|radio| on(radio)).filter_map(|radio| radio.Kind().ok()).collect();
-        return switch(false, |_| true);
+        let before = radios()?.iter().filter(|radio| on(radio)).filter_map(|radio| radio.Kind().ok()).collect();
+        switch(false, |_| true)?;
+        *lock(&BEFORE) = Some(before);
+        return Ok(());
     }
-    let before = std::mem::take(&mut *lock(&BEFORE));
-    switch(true, |kind| before.is_empty() || before.contains(&kind))
+    let before = lock(&BEFORE).take().unwrap_or_default();
+    switch(true, |kind| before.contains(&kind))
 }
 
 /// "Do not disturb" has no official door. This is the service that the settings of Windows use themselves; if it is ever gone, the tile opens the settings.

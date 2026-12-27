@@ -26,13 +26,25 @@ writeFileSync(join(home, ".claude/projects/magaza/a.jsonl"), [6, 5, 3, 2, 1].map
 // Kilo with a free model of Ollama, and tools that write no count.
 { const task = join(home, "AppData/Roaming/Code/User/globalStorage/kilocode.kilo-code/tasks/k1"), at = Date.now(); mkdirSync(task, { recursive: true }); mkdirSync(join(home, ".ollama"), { recursive: true }); mkdirSync(join(home, ".kiro"), { recursive: true })
   writeFileSync(join(task, "ui_messages.json"), JSON.stringify([{ type: "say", say: "text", ts: at, text: "Explain this error" }, { type: "say", say: "api_req_started", ts: at, text: JSON.stringify({ tokensIn: 21_000, tokensOut: 400, cacheReads: 1000 }) }, { type: "ask", ask: "completion_result", ts: at }])) }
-writeFileSync(join(home, "bin/claude.cmd"), "@echo Current session: 12%% used, resets 11pm (UTC)\r\n@echo Current week (all models): 31%% used, resets 11pm (UTC)\r\n")
+writeFileSync(join(home, "bin/claude.cmd"), "@node \"%~dp0claude.mjs\" %*\r\n")
+// It says its limits, and it does jobs: while the file "limit" is there, the limit stops it once.
+writeFileSync(join(home, "bin/claude.mjs"), `import { appendFileSync, existsSync, readFileSync, unlinkSync, writeFileSync } from "node:fs"
+import { join } from "node:path"
+const words = process.argv.slice(2), here = import.meta.dirname, tell = what => console.log(JSON.stringify(what))
+if (!words.includes("stream-json")) { console.log("Current session: 12% used, resets 11pm (UTC)\\nCurrent week (all models): 31% used, resets 11pm (UTC)"); process.exit() }
+const prompt = readFileSync(0, "utf8"), full = join(here, "limit")
+appendFileSync(join(here, "jobs.log"), JSON.stringify({ prompt, resume: words[words.indexOf("--resume") + 1 || words.length] }) + "\\n")
+tell({ type: "system", subtype: "init", session_id: "abc-1" }); tell({ type: "assistant", message: { content: [{ type: "text", text: "Looking at the tests" }] } })
+await new Promise(done => setTimeout(done, 2500))
+if (existsSync(full)) { unlinkSync(full); tell({ type: "rate_limit_event", rate_limit_info: { status: "rejected", resetsAt: Math.floor(Date.now() / 1000) + 6 } }); tell({ type: "result", is_error: true, result: "limit" }) }
+else { writeFileSync("done.txt", "done"); tell({ type: "result", subtype: "success", is_error: false, result: "All tests pass" }) }
+`)
 
 const claude = join(home, ".claude/settings.json"); writeFileSync(claude, '{"model":"opus"}')
-const env = { ...process.env, KAVRA_HOME: home, USERPROFILE: home, PATH: join(home, "bin") + ";" + process.env.PATH, KAVRA_CHECK_PORT: "9333", KAVRA_BATTERY: "80+", KAVRA_AIR: "Ev|Okul|Komsu|Kafe|eduroam", KAVRA_RELEASES: "http://127.0.0.1:9444/latest", KAVRA_RELAY: "http://127.0.0.1:9445" }
+const env = { ...process.env, KAVRA_HOME: home, USERPROFILE: home, PATH: join(home, "bin") + ";" + process.env.PATH, KAVRA_CHECK_PORT: "9333", KAVRA_BATTERY: "80+", KAVRA_MARGIN: "4", KAVRA_AIR: "Ev|Okul|Komsu|Kafe|eduroam", KAVRA_RELEASES: "http://127.0.0.1:9444/latest", KAVRA_RELAY: "http://127.0.0.1:9445" }
 // a server for the phone that only gives links
-const heard = []
-createServer(async (ask, answer) => { const parts = []; for await (const part of ask) parts.push(part); if (["/alive", "/word"].includes(ask.url)) heard.push([ask.url, JSON.parse(Buffer.concat(parts)), ask.headers.authorization]); answer.end(JSON.stringify({ ok: true, result: { link: "https://t.me/KavraTestBot?start=" + "k".repeat(48), bot: "KavraTestBot", id: 1 } })) }).listen(9445, "127.0.0.1")
+const heard = [], written = []
+createServer(async (ask, answer) => { const parts = []; for await (const part of ask) parts.push(part); if (ask.url.startsWith("/call/")) written.push(Buffer.concat(parts).toString()); if (["/alive", "/word"].includes(ask.url)) heard.push([ask.url, JSON.parse(Buffer.concat(parts)), ask.headers.authorization]); answer.end(JSON.stringify({ ok: true, result: { link: "https://t.me/KavraTestBot?start=" + "k".repeat(48), bot: "KavraTestBot", id: 1 } })) }).listen(9445, "127.0.0.1")
 // a small GitHub with a newer version, whose file is first a wrong one
 const installer = readFileSync(join(here, "../Kavra-windows.exe")), digest = createHash("sha256").update(installer).digest("hex")
 let newer = false, right = false
@@ -212,6 +224,20 @@ await page.evaluate(key => invoke("pin", { key, on: false }), extra.key); await 
 await page.getByRole("tab", { name: "Phone" }).click(); await nap(600); photo("9-phone.png")
 await page.getByRole("button", { name: "Connect" }).click(); await until(() => page.locator("svg.code path").count(), "a code for the phone comes"); await nap(500); photo("9-phone-code.png")
 say(existsSync(join(folder, "phone.json")), "it is kept"); await page.getByRole("button", { name: "Cancel" }).click(); await until(() => !existsSync(join(folder, "phone.json")), "and forgotten")
+
+// jobs that wait for the limit, and a laptop with its lid closed
+{ const ran = () => existsSync(join(home, "bin/jobs.log")) ? readFileSync(join(home, "bin/jobs.log"), "utf8").trim().split("\n").map(line => JSON.parse(line)) : [], lid = () => execFileSync("powercfg", ["/qh", "SCHEME_CURRENT", "SUB_BUTTONS", "LIDACTION"], { encoding: "utf8" }).match(/0x[0-9a-f]{8}(?=\s*$)/gm)?.slice(-2).map(Number).join()
+  await page.getByRole("tab", { name: "Jobs" }).click(); await until(() => page.getByText("connect it under Phone").count(), "jobs need the phone first"); await nap(400); photo("9-jobs-none.png")
+  writeFileSync(join(folder, "phone.json"), JSON.stringify({ relay: env.KAVRA_RELAY, secret: "s".repeat(43), bot: "KavraTestBot", bot_id: 1, chat: 5, person: "Ann", full: true, language: "en" })); await page.evaluate(() => invoke("phone_allow", { on: true }))
+  await until(() => page.getByLabel("The job").count(), "with it there is a place to write one", 15000); writeFileSync(join(home, "bin/limit"), ""); await page.getByLabel("The job").fill("Run the tests"); await nap(300); photo("9-jobs.png")
+  await page.getByRole("button", { name: "Put it in line" }).click(); await until(() => page.getByText("Looking at the tests").count(), "it works on it", 15000); await until(() => page.getByText("Goes on at").count(), "the limit stops it, and it says when it goes on", 15000); await nap(300); photo("9-jobs-wait.png")
+  say(existsSync(join(folder, "queue.json")), "it is written down"); await until(() => ran().length === 2 && existsSync(join(project, "done.txt")), "and it goes on by itself", 40000); say(ran()[1]?.resume === "abc-1" && ran()[1].prompt.startsWith("You stopped halfway") && ran()[1].prompt.endsWith("Run the tests"), "from where it stopped: " + JSON.stringify(ran()))
+  await until(() => !existsSync(join(folder, "queue.json")), "then nothing waits any more", 15000); say(written.some(text => text.includes("I go on with magaza at")) && written.some(text => text.includes("All tests pass")), "the phone hears both: " + written.map(text => JSON.parse(text).text?.slice(0, 70)).join(" | "))
+  await page.getByLabel("The job").fill("- one\n- two"); await page.getByRole("button", { name: /when the limit renews/ }).click(); await until(async () => await page.getByRole("button", { name: "Remove" }).count() === 2, "two jobs wait for the renewal", 15000); await nap(300); photo("9-jobs-later.png"); say(ran().length === 2, "and none has started")
+  await page.getByRole("button", { name: "Remove" }).first().click(); await until(async () => await page.getByRole("button", { name: "Remove" }).count() === 1, "one is removed"); await nap(2500); await page.getByRole("button", { name: "Remove" }).first().click(); await until(async () => await page.getByRole("button", { name: "Remove" }).count() === 0, "and the other")
+  const before = lid(); await page.getByRole("button", { name: "Always reachable" }).click(); await until(() => lid() === "0,0", `the lid does nothing now (before ${before})`, 20000); say(existsSync(join(folder, "lid.json")), "the old choice is written down"); await nap(300); photo("9-jobs-lid.png")
+  await page.getByRole("button", { name: "Sleep", exact: true }).click(); await until(() => lid() === before && !existsSync(join(folder, "lid.json")), `and it is put back: ${before}`, 20000)
+  await page.evaluate(() => invoke("phone_forget")); await until(() => !existsSync(join(folder, "phone.json")), "the phone is forgotten again") }
 
 // the count and a word to whoever builds Kavra
 { const counts = heard.filter(([door]) => door === "/alive"); say(counts.length === 1 && Object.keys(counts[0][1]).sort().join() === "first,month,os,version,week" && counts[0][1].os === "windows" && !counts[0][2], "it is counted once, and says nothing about the person: " + JSON.stringify(counts.map(one => one[1]))) }

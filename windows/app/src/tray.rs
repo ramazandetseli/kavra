@@ -39,7 +39,7 @@ pub fn saving() -> bool {
 }
 
 /// What the check script wants a computer without a battery to believe: "37" or "80+" when it is plugged in.
-fn battery() -> Option<(u8, bool)> {
+pub fn battery() -> Option<(u8, bool)> {
     match std::env::var("KAVRA_BATTERY") {
         Ok(text) => Some((text.trim_end_matches('+').parse().ok()?, text.ends_with('+'))),
         _ => shell::battery(),
@@ -53,6 +53,7 @@ pub fn watch() {
         let battery = battery();
         let saving = battery.is_some_and(|(_, plugged)| !plugged);
         KAVRA.saving.store(saving, Relaxed);
+        crate::lid::tend();
         let shown = lock(&KAVRA.settings).taskbar && lock(&KAVRA.settings).tray && !KAVRA.full.load(Relaxed);
         if shown {
             let next = Tray { net: net(), sound: sound(), battery };

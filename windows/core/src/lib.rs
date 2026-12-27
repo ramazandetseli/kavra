@@ -13,6 +13,7 @@ pub mod logs;
 pub mod market;
 pub mod opencode;
 pub mod places;
+pub mod queue;
 pub mod release;
 pub mod risk;
 pub mod search;

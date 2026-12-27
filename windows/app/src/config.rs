@@ -41,6 +41,8 @@ pub struct Settings {
     pub winkey: bool,
     /// The person has read why Windows asks for the location when the networks are shown.
     pub air_told: bool,
+    /// Whether a laptop can be reached with its lid closed: "never", "jobs" or "always".
+    pub lid: String,
     pub find_projects: bool,
     pub find_files: bool,
     pub engine: String,
@@ -97,6 +99,7 @@ impl Default for Settings {
             launcher: true,
             winkey: true,
             air_told: false,
+            lid: "never".into(),
             find_projects: true,
             find_files: true,
             engine: "google".into(),

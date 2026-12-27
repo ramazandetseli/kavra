@@ -1,3 +1,17 @@
+# 0.34.0
+
+## English
+
+- Windows: a bell on the Kavra bar, beside the clock. A click opens the notifications of Windows, a second click closes them.
+- Kavra does not read your notifications and needs no new permission for the bell. You can switch it off in the settings.
+- Mac: nothing new in this version. The fix for the list of copied texts came with 0.33.1.
+
+## Türkçe
+
+- Windows: Kavra barında saatin yanında bir zil var. Tıklayınca Windows'un bildirimleri açılıyor, ikinci tıklamada kapanıyor.
+- Kavra bildirimlerini okumuyor, zil için yeni bir izin de istemiyor. İstemezsen ayarlardan kapatabilirsin.
+- Mac: bu sürümde yeni bir şey yok. Pano geçmişindeki donma 0.33.1'de düzeldi.
+
 # 0.33.1
 
 ## English

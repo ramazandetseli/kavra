@@ -355,8 +355,8 @@ import SwiftUI
                 store.working = false
                 store.mode = .home
             }),
-            ("grown", { store.swollen = Doctor.Line(id: "claude:x", tool: .claude, name: "shop", title: "", context: 146_000, tokens: 0, date: Date()) }),
-            ("rest", { store.swollen = nil }),
+            ("grown", { store.posing = true; store.swollen = Doctor.Line(id: "claude:x", tool: .claude, name: "shop", title: "", context: 146_000, tokens: 0, date: Date()) }),
+            ("rest", { store.posing = false; store.swollen = nil }),
         ] + TourView.Page.allCases.map { page in
             ("tour-\(page)", {
                 store.mode = .tour

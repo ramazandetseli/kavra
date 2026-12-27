@@ -118,7 +118,7 @@ impl Bar {
             all.push(("ready", l(format!("Update: Kavra {version} is here"), format!("Güncelleme var: Kavra {version}")), vec![("ready now", l("Update", "Güncelle"), Act::Ready(true))]));
         }
         if let Some(big) = &self.facts.big {
-            let (name, size) = (&big.line.name, words::long(big.line.context));
+            let (name, size) = (&big.line.name, l(words::short(big.line.context), words::long(big.line.context)));
             let mut pills = vec![("fresh", l("New chat", "Yeni sohbet"), Act::Fresh), ("carry", l("Copy notes", "Özeti kopyala"), Act::Carry), ("hush", l("Not now", "Kalsın"), Act::Hush)];
             if !big.fresh {
                 pills.remove(0);

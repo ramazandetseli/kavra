@@ -57,7 +57,7 @@ extension Store {
         refit()
     }
 
-    func opens(_ line: Doctor.Line) -> Bool { line.tool == .claude && hasClaude }
+    func opens(_ line: Doctor.Line) -> Bool { line.tool == .claude && (hasClaude || posing) }
 
     /// Opens a new chat with a note of this one, or only copies the note.
     func carry(_ id: String, fresh: Bool) {
@@ -102,7 +102,7 @@ struct GrownView: View {
     var body: some View {
         HStack(spacing: 7) {
             Circle().fill(Color.amber).frame(width: 6, height: 6)
-            Text(L("\(line.name): the chat carries \(Report.words(line.context)) tokens", "\(line.name) sohbeti şişti: \(Report.words(line.context)) token"))
+            Text(L("\(line.name): the chat carries \(short(line.context, turkish: false)) tokens", "\(line.name) sohbeti şişti: \(Report.words(line.context)) token"))
                 .font(.system(size: 13, weight: .semibold)).foregroundStyle(Color.light).lineLimit(1)
                 .help(L("Every new message carries all of it along. See where the tokens go", "Her yeni mesaj bunların hepsini taşır. Token'lar nereye gidiyor, gör"))
                 .onTapGesture {

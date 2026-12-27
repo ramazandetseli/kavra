@@ -1786,7 +1786,7 @@ impl Bar {
         }
         let cloud = self.cloud_area();
         if let Some(area) = cloud {
-            scene = scene.with(Area::new(area.x, area.y - 20.0, area.w, area.h + 44.0).grown(14.0));
+            scene = scene.with(Area::new(area.x, area.y - 27.0, area.w, area.h + 51.0).grown(14.0));
         }
         if let Some(menu) = &self.menu {
             scene = scene.with(menu.area.grown(18.0));
@@ -2135,7 +2135,7 @@ impl Bar {
         let white = Colour(0xf1f5fb, 1.0);
         self.paint.shadow(area, 27.0, 14.0, 0.32);
         self.paint.fill(area, 27.0, white);
-        for (x, y, round) in [(0.3, 8.0, 22.0), (0.55, 5.0, 25.0), (0.78, 11.0, 17.0)] {
+        for (x, y, round) in [(0.28, 10.0, 22.0), (0.48, 5.0, 30.0), (0.7, 11.0, 21.0)] {
             self.paint.fill(Area::new(area.x + area.w * x, area.y + y, 0.0, 0.0).grown(round), round, white);
         }
         let (x, wide) = self.place(Kind::Island).unwrap_or((area.x + area.w / 2.0, 0.0));
@@ -2143,8 +2143,8 @@ impl Bar {
         for (y, round) in [(8.0, 5.0), (17.0, 2.8)] {
             self.paint.fill(Area::new(foot, area.y + area.h + y, 0.0, 0.0).grown(round), round, white);
         }
-        self.paint.text(l("Your week is ready", "Haftalık karnen hazır"), Area::new(area.x + 8.0, area.y + 7.0, area.w - 16.0, 22.0), font(13.5, 600).side(Side::Middle), Colour(0x131722, 1.0));
-        self.paint.text(l("Click to open it", "Açmak için tıkla"), Area::new(area.x + 8.0, area.y + 27.0, area.w - 16.0, 18.0), font(11.5, 400).side(Side::Middle), Colour(0x5a6373, 1.0));
+        self.paint.text(l("Your week is ready", "Haftalık karnen hazır"), Area::new(area.x + 8.0, area.y + 4.0, area.w - 16.0, 22.0), font(13.5, 600).side(Side::Middle), Colour(0x131722, 1.0));
+        self.paint.text(l("Click to open it", "Açmak için tıkla"), Area::new(area.x + 8.0, area.y + 25.0, area.w - 16.0, 18.0), font(11.5, 400).side(Side::Middle), Colour(0x5a6373, 1.0));
     }
 
     /// The name above the icon under the mouse.

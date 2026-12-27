@@ -154,19 +154,19 @@ struct CloudView: View {
         Button(action: open) {
             ZStack(alignment: .top) {
                 Group {
-                    puff(122, 9, 2.6)
-                    puff(122, 19, 4.6)
-                    Capsule().frame(width: 208, height: 54).offset(y: 30)
-                    puff(84, 78, 19)
-                    puff(128, 80, 23)
-                    puff(170, 76, 17)
+                    puff(122, 9, 2.4)
+                    puff(122, 18, 4.2)
+                    puff(76, 60, 22)
+                    puff(118, 55, 30)
+                    puff(164, 61, 21)
+                    Capsule().frame(width: 212, height: 52).offset(y: 50)
                 }
                 .foregroundStyle(Color(red: 0.945, green: 0.96, blue: 0.985))
                 VStack(spacing: 2) {
                     Text(L("Your week is ready", "Haftalık karnen hazır")).font(.system(size: 13.5, weight: .semibold)).foregroundStyle(Color(red: 0.075, green: 0.09, blue: 0.133))
                     Text(L("Click to open it", "Açmak için tıkla")).font(.system(size: 11.5)).foregroundStyle(Color(red: 0.353, green: 0.388, blue: 0.45))
                 }
-                .offset(y: 42)
+                .offset(y: 56)
             }
             .frame(width: Self.size.width, height: Self.size.height, alignment: .top)
             .compositingGroup()

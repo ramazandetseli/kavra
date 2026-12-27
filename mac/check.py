@@ -166,7 +166,9 @@ def cloud():
     except (OSError, IndexError): return ""
 say(until(lambda: cloud().startswith("20"), 60), "without Telegram a cloud waits under the notch: " + cloud()); time.sleep(14); photo("cloud.png"); say(cloud().startswith("20"), "and it does not go away by itself")
 app.kill(); app.wait(); (out / "live.txt").unlink(missing_ok=True); app = start("--live", str(out)); say(until(lambda: cloud().startswith("20"), 40), "not even when Kavra starts again"); time.sleep(2)
-subprocess.run(["osascript", "-e", 'tell application "System Events" to tell process "Kavra" to click button 1 of (first window whose size is {244, 116})'], capture_output=True, timeout=30)
+# A real click where the picture shows the cloud, in the middle of the screen.
+click = "ObjC.import('CoreGraphics'); const at = $.CGPointMake($.CGDisplayBounds($.CGMainDisplayID()).size.width / 2, 105); for (const kind of [5, 1, 2]) { $.CGEventPost(0, $.CGEventCreateMouseEvent(null, kind, at, 0)); delay(0.2) }"
+pressed = subprocess.run(["osascript", "-l", "JavaScript", "-e", click], capture_output=True, text=True, timeout=30); print("click", pressed.returncode, pressed.stderr.strip())
 say(until(lambda: cloud() == "none", 30), "a click opens it, and only then it is gone"); time.sleep(4); photo("cloud-open.png"); app.kill(); app.wait(); shutil.rmtree(logs); subprocess.run(["killall", "Preview"], capture_output=True)
 # Nothing new when it starts, and a while later there is.
 def mode():

@@ -270,7 +270,20 @@ import SwiftUI
                 store.release = Release(news)
                 store.mode = .news
             }),
+            ("clips", {
+                store.posing = true
+                for text in [L("Hi Ayşe, the meeting is moved to Tuesday at 14:00.", "Selam Ayşe, toplantı salı 14:00'e alındı."), "https://github.com/ramazandetseli/mac-island", "npm run build && npm test", "let total = price - discount"] { store.clips.add(text) }
+                store.mode = .clips
+            }),
+            ("changes", {
+                var work = sample.sessions[0]
+                work.files = ["src/cart.js", "src/cart.test.js"]
+                work.edits = [Edit(file: "src/cart.js", text: "- let total = price\n+ let total = price - discount(code)"), Edit(file: "src/cart.test.js", text: "+ test('a code lowers the price', () => {\n+   expect(total(100, 'KAVRA10')).toBe(90)\n+ })")]
+                store.changed = work
+                store.mode = .changes
+            }),
             ("crowded", {
+                store.posing = false
                 store.plan = Left(name: "Claude", five: Left.Window(left: 14), week: Left.Window(left: 88))
                 store.crowded = true
                 store.mode = .closed

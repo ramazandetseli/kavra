@@ -151,6 +151,10 @@ impl Bar {
         if let Some(offer) = self.offer.clone() {
             return 132.0 + offer.release.news.iter().map(|line| self.news_height(line)).sum::<f32>();
         }
+        if let Some(work) = &self.work {
+            let lines = changes(work).len();
+            return 128.0 + work.files.len().min(6) as f32 * 22.0 + if lines > 0 { lines.min(SEEN) as f32 * 16.0 + 26.0 } else { 0.0 } + if lines > SEEN { 18.0 } else { 0.0 };
+        }
         let snapshot = &self.facts.snapshot;
         118.0 + self.strips().len() as f32 * STRIP + self.below() + (25.0 + snapshot.sessions.len() as f32 * 45.0).max(131.0 + self.fills().len() as f32 * 19.0 + if self.fills().is_empty() { 0.0 } else { 26.0 } + self.facts.busy().len() as f32 * 23.0 + self.quiet_height()).max(170.0)
     }
@@ -197,6 +201,9 @@ impl Bar {
         if let Some(offer) = self.offer.clone() {
             return self.draw_offer(area, &offer);
         }
+        if let Some(work) = self.work.clone() {
+            return self.draw_work(area, &work);
+        }
         let snapshot = self.facts.snapshot.clone();
         let (left, right, y) = (area.x + 22.0, area.x + area.w - 22.0, area.y + 18.0);
 
@@ -238,7 +245,7 @@ impl Bar {
         for (at, work) in snapshot.sessions.iter().enumerate() {
             let place = Area::new(left - 8.0, y + 25.0 + at as f32 * 45.0, wide + 16.0, 45.0);
             let open = !work.cwd.is_empty();
-            if self.hot("work", place, open.then(|| Act::Folder(work.cwd.clone())), work.cwd.clone()) && open {
+            if self.hot("work", place, if work.files.is_empty() { open.then(|| Act::Folder(work.cwd.clone())) } else { Some(Act::Work(work.id.clone())) }, work.cwd.clone()) && (open || !work.files.is_empty()) {
                 self.paint.fill(place, 9.0, Colour(0xffffff, 0.08));
             }
             self.paint.text(work.prompt.lines().next().unwrap_or(""), Area::new(left, place.y + 4.0, wide, 20.0), font(13.0, 500), LIGHT);
@@ -347,6 +354,45 @@ impl Bar {
             text += &l(format!(", {now} in the last 5 minutes"), format!(", son 5 dakikada {now}"));
         }
         self.paint.text(&text, place, SMALL, DIM);
+    }
+
+    /// The files and the lines that the last request changed.
+    fn draw_work(&mut self, area: Area, work: &kavra_core::Session) {
+        let (left, wide) = (area.x + 26.0, area.w - 52.0);
+        let count = work.files.len();
+        let head = if count == 1 { l("1 file changed", "1 dosya değişti").to_string() } else { l(format!("{count} files changed"), format!("{count} dosya değişti")) };
+        self.paint.text(&head, Area::new(left, area.y + 18.0, wide, 24.0), font(16.0, 600), LIGHT);
+        self.paint.text(work.prompt.lines().next().unwrap_or(""), Area::new(left, area.y + 41.0, wide, 18.0), SMALL, DIM);
+        let mut y = area.y + 66.0;
+        for file in work.files.iter().rev().take(6) {
+            let place = Area::new(left - 8.0, y, wide + 16.0, 22.0);
+            let path = std::path::Path::new(&work.cwd).join(file);
+            if self.hot("file", place, Some(Act::Show(path)), String::new()) {
+                self.paint.fill(place, 7.0, Colour(0xffffff, 0.08));
+            }
+            self.paint.text(file, Area::new(left, y, wide, 22.0), font(13.0, 500), LIGHT);
+            y += 22.0;
+        }
+        let lines = changes(work);
+        if !lines.is_empty() {
+            let shown = lines.len().min(SEEN);
+            self.paint.fill(Area::new(left, y + 6.0, wide, shown as f32 * 16.0 + 14.0), 8.0, Colour(0xffffff, 0.06));
+            for (at, line) in lines.iter().take(SEEN).enumerate() {
+                let colour = match line.chars().next() { Some('+') => ICE, Some('-') => EMBER, Some('▸') => LIGHT, _ => DIM };
+                self.paint.text(line, Area::new(left + 10.0, y + 13.0 + at as f32 * 16.0, wide - 20.0, 16.0), font(12.0, 400).code(), colour);
+            }
+            y += shown as f32 * 16.0 + 26.0;
+            if lines.len() > SEEN {
+                let more = lines.len() - SEEN;
+                self.paint.text(&l(format!("{more} more lines"), format!("{more} satır daha")), Area::new(left, y - 3.0, wide, 16.0), SMALL, DIM);
+            }
+        }
+        let mut all = Vec::new();
+        if !work.cwd.is_empty() {
+            all.push(("folder", l("Open the folder", "Klasörü aç"), Act::Folder(work.cwd.clone())));
+        }
+        all.push(("return", l("Back", "Geri"), Act::Back));
+        self.pills(left, area.y + area.h - 48.0, all);
     }
 
     fn draw_terms(&mut self, area: Area) {
@@ -637,4 +683,18 @@ impl Bar {
         let first = if offer.trouble { l("It stopped. Try again", "Yarıda kaldı. Yeniden dene") } else { l("Update", "Güncelle") };
         self.pills(left, foot, vec![("update", first, Act::Update), ("later", l("Later", "Sonra"), Act::Later), ("skip", l("Skip this version", "Bu sürümü atla"), Act::Skip)]);
     }
+}
+
+/// The changed lines, each file under its name.
+fn changes(work: &kavra_core::Session) -> Vec<String> {
+    let mut all: Vec<String> = Vec::new();
+    let mut last = "";
+    for (file, text) in &work.edits {
+        if file != last {
+            all.push(format!("▸ {file}"));
+        }
+        last = file;
+        all.extend(text.lines().map(|line| line.replace('\t', "    ").chars().take(160).collect()));
+    }
+    all
 }

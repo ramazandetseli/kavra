@@ -66,7 +66,7 @@ def agents():
     write(".lmstudio/server-logs/2026-12/2026-12-27.1.log", '[2026][INFO] {\n "id": "x",\n "usage": {\n "prompt_tokens": 8,\n "completion_tokens": 2,\n "total_tokens": 10\n }\n}\n[2026] {"usage": {"prompt_tokens": 1')
     return subprocess.run([program, "--agents", str(home)], capture_output=True, text=True, timeout=60).stdout.strip()
 
-told = agents(); say(told.startswith("kilo 563, cline 1173, roo 450, qwen 80, kimi 30, goose 77, droid 10, openclaw 16, pi 32, hermes 44, ollama 6, lmstudio 10 | 90 true true 8800 90000 true | ") and "kilo:Use the free model" in told, "it finds and counts the 12 newer AI tools, as on Windows: " + told)
+told = agents(); say(told.startswith("kilo 563, cline 1173, roo 450, qwen 80, kimi 30, goose 77, droid 10, openclaw 16, pi 32, hermes 44, ollama 6, lmstudio 10 | 90 true true 8800 90000 true | 20 text 20 text 25 text 6 false 5 | ") and "kilo:Use the free model" in told, "it finds and counts the 12 newer AI tools, as on Windows: " + told)
 
 say(ended(ask()) == "", "without Kavra the question stays in the terminal")
 app = subprocess.Popen([program, "-door", "YES", "-toured", "YES", "-agreed", "1", "-AppleLanguages", "(en)"])

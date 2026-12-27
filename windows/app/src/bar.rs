@@ -145,6 +145,10 @@ pub enum Act {
     Press(&'static str),
     Play(&'static str),
     Folder(String),
+    /// What the AI changed in this piece of work.
+    Work(String),
+    /// From the changes back to the list.
+    Back,
     Peek,
     Share,
     Settings,
@@ -271,6 +275,8 @@ pub struct Bar {
     notice: Option<String>,
     pub door: Door,
     pub hole: Option<files::Hole>,
+    /// The work whose changes the panel shows.
+    pub work: Option<kavra_core::Session>,
     pub launch: Option<Launch>,
     pub quick: Option<crate::quick::Quick>,
     pub shelf: Vec<PathBuf>,
@@ -412,6 +418,7 @@ impl Bar {
             notice: None,
             door: Door::default(),
             hole: None,
+            work: None,
             launch: None,
             quick: None,
             shelf: vec![],
@@ -1288,6 +1295,7 @@ impl Bar {
             return;
         }
         self.panel_open = on;
+        self.work = None;
         self.rise.goal = f32::from(on);
         self.pointed = None;
         KAVRA.looked_at.store(on, Relaxed);
@@ -1472,6 +1480,16 @@ impl Bar {
                     let _ = media::play(what);
                     watch::rouse();
                 });
+            }
+            Act::Work(id) => {
+                self.work = self.facts.snapshot.sessions.iter().find(|work| work.id == id).cloned();
+                self.pointed = None;
+                self.wake();
+            }
+            Act::Back => {
+                self.work = None;
+                self.pointed = None;
+                self.wake();
             }
             Act::Folder(path) => {
                 aside(move || {

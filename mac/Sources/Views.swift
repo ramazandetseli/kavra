@@ -94,6 +94,8 @@ struct RootView: View {
         case .door: DoorView(store: store).transition(.opacity)
         case .tour: TourView(store: store).transition(.opacity)
         case .news: NewsView(store: store).transition(.opacity)
+        case .clips: ClipsView(store: store, clips: store.clips).transition(.opacity)
+        case .changes: if let session = store.changed { ChangeView(store: store, session: session).transition(.opacity) }
         }
     }
 }
@@ -231,6 +233,8 @@ struct PeekView: View {
             .truncationMode(.middle)
             .padding(.horizontal, 20)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .contentShape(Rectangle())
+            .onTapGesture { if case .finished(_, let count) = store.peek, count > 0, let session = store.changed { store.showChange(session) } }
     }
 
     private var message: String {
@@ -340,7 +344,7 @@ struct WorkRow: View {
         .frame(height: 36)
         .contentShape(Rectangle())
         .onHover { over = $0 }
-        .onTapGesture { store.openFolder(session) }
+        .onTapGesture { store.showChange(session) }
         .help(session.prompt)
     }
 
@@ -534,6 +538,11 @@ struct TokenView: View {
                     .disabled(snapshot.spent.isEmpty)
                     .opacity(snapshot.spent.isEmpty ? 0.35 : 1)
                     .help(L("Make a picture of my week", "Haftamın karnesini hazırla"))
+                if store.clipsOn {
+                    Button(action: store.showClips) { Image(systemName: "doc.on.clipboard").font(.system(size: 12, weight: .semibold)).foregroundStyle(Color.light).frame(width: 26, height: 20).contentShape(Rectangle()) }
+                        .buttonStyle(.plain)
+                        .help(L("What I copied (⌃⌘V)", "Pano geçmişi (⌃⌘V)"))
+                }
                 Button(action: settings) { Image(systemName: "gearshape").font(.system(size: 12, weight: .semibold)).foregroundStyle(Color.light).frame(width: 26, height: 20).contentShape(Rectangle()) }
                     .buttonStyle(.plain)
                     .help(L("Settings", "Ayarlar"))

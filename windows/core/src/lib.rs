@@ -131,23 +131,34 @@ pub struct Session {
     pub cwd: String,
     pub prompt: String,
     pub file: String,
+    /// What was changed since the last request: the files, and the lines of the first few edits.
+    pub files: Vec<String>,
+    pub edits: Vec<(String, String)>,
     pub at: i64,
     pub done: bool,
 }
 
 impl Session {
     pub fn new(tool: Tool, id: &str) -> Session {
-        Session { tool, id: id.into(), cwd: String::new(), prompt: String::new(), file: String::new(), at: 0, done: false }
+        Session { tool, id: id.into(), cwd: String::new(), prompt: String::new(), file: String::new(), files: Vec::new(), edits: Vec::new(), at: 0, done: false }
     }
 
     pub fn begin(&mut self, text: &str, at: i64) {
         self.prompt = text.trim().chars().take(400).collect();
         self.file.clear();
+        self.files.clear();
+        self.edits.clear();
         self.done = false;
         self.at = self.at.max(at);
     }
 
-    pub fn touch(&mut self, file: &str, at: i64) {
+    pub fn touch(&mut self, file: &str, text: &str, at: i64) {
+        let inside = file.strip_prefix(self.cwd.as_str()).filter(|_| !self.cwd.is_empty()).map(|rest| rest.trim_start_matches(['/', '\\'])).filter(|rest| !rest.is_empty()).unwrap_or(file).to_string();
+        self.files.retain(|known| *known != inside);
+        if self.edits.len() < 12 && !text.is_empty() && !private(&inside) {
+            self.edits.push((inside.clone(), text.chars().take(1500).collect()));
+        }
+        self.files.push(inside);
         self.file = file.rsplit(['/', '\\']).next().unwrap_or(file).into();
         self.at = self.at.max(at);
     }
@@ -172,6 +183,18 @@ pub struct Snapshot {
     pub now: u64,
     /// AI tools that are on this computer and write no tokens anywhere.
     pub others: Vec<String>,
+}
+
+/// Files whose lines are nobody's business, not even on the own screen.
+pub fn private(path: &str) -> bool {
+    let name = path.rsplit(['/', '\\']).next().unwrap_or(path).to_lowercase();
+    name.starts_with(".env") || name.contains("secret") || name.contains("credential") || [".pem", ".key", ".p8", ".p12", ".pfx", ".keystore", ".jks"].iter().any(|end| name.ends_with(end))
+}
+
+/// What a tool replaced with what, line by line.
+pub fn change(input: &serde_json::Value) -> String {
+    let lines = |name: &str, sign: &str| input[name].as_str().unwrap_or("").lines().map(|line| format!("{sign} {line}\n")).collect::<String>();
+    lines("old_string", "-") + &lines("new_string", "+")
 }
 
 /// A name that Windows takes and that cannot lead out of the folder.

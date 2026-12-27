@@ -319,8 +319,14 @@ impl Reader {
         } else if kind == "assistant" {
             for block in message["content"].as_array().into_iter().flatten() {
                 if matches!(block["name"].as_str(), Some("Edit" | "MultiEdit" | "Write")) {
-                    if let Some(file) = block["input"]["file_path"].as_str() {
-                        session.touch(file, at);
+                    let input = &block["input"];
+                    if let Some(file) = input["file_path"].as_str() {
+                        let text = match input["edits"].as_array() {
+                            Some(all) => all.iter().map(crate::change).collect(),
+                            None if input["content"].is_string() => input["content"].as_str().unwrap_or("").lines().map(|line| format!("+ {line}\n")).collect(),
+                            None => crate::change(input),
+                        };
+                        session.touch(file, &text, at);
                     }
                 }
             }
@@ -379,10 +385,19 @@ impl Reader {
                 self.record(format!("codex:{}:{}", path.display(), mark.count), Tool::Codex, at, tokens);
             }
             ("response_item", _) if body["name"].as_str() == Some("apply_patch") => {
+                let mut open: Option<(&str, String)> = None;
                 for line in body["input"].as_str().unwrap_or("").lines() {
                     if let Some(file) = line.strip_prefix("*** Update File: ").or_else(|| line.strip_prefix("*** Add File: ")) {
-                        session.touch(file, at);
+                        if let Some((file, text)) = open.replace((file, String::new())) {
+                            session.touch(file, &text, at);
+                        }
+                    } else if let Some((_, text)) = open.as_mut().filter(|_| !line.starts_with("***")) {
+                        text.push_str(line);
+                        text.push('\n');
                     }
+                }
+                if let Some((file, text)) = open {
+                    session.touch(file, &text, at);
                 }
             }
             _ => {}
@@ -424,7 +439,8 @@ impl Reader {
             }
             "tool.execution_start" if matches!(body["toolName"].as_str(), Some("edit" | "create")) => {
                 if let Some(file) = body["arguments"]["path"].as_str() {
-                    session.touch(file, at);
+                    let text: String = body["arguments"]["new_str"].as_str().or(body["arguments"]["file_text"].as_str()).unwrap_or("").lines().map(|line| format!("+ {line}\n")).collect();
+                    session.touch(file, &text, at);
                 }
             }
             "assistant.turn_end" | "session.shutdown" => session.done = true,
@@ -464,7 +480,7 @@ impl Reader {
                 let calls = message["toolCalls"].as_array().map_or(&[][..], Vec::as_slice);
                 for call in calls.iter().filter(|call| matches!(call["name"].as_str(), Some("replace" | "write_file"))) {
                     if let Some(file) = call["args"]["file_path"].as_str() {
-                        session.touch(file, at);
+                        session.touch(file, &crate::change(&call["args"]), at);
                     }
                 }
                 session.done = calls.is_empty() && !words(&message["content"]).is_empty();

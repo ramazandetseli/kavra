@@ -1,3 +1,17 @@
+# 0.33.0
+
+## English
+
+- See what the AI changed: press a piece of work in the opened Kavra. It lists the files and the lines that the last request changed.
+- Mac: what you copied. Press ⌃⌘V anywhere and choose one of your last 20 copied texts. Switch it on in the settings, under Notch.
+- Copied texts stay in memory only and are gone when Kavra quits. What a password manager marks as secret is not read.
+
+## Türkçe
+
+- Yapay zekanın neyi değiştirdiğini gör: açılan Kavra'da bir işe bas. Son isteğinde değişen dosyaları ve satırları gösterir.
+- Mac: pano geçmişi. Her yerde ⌃⌘V'ye bas, kopyaladığın son 20 yazıdan birini seç. Ayarlarda Çentik bölümünden açılır.
+- Kopyalar sadece bellekte durur, Kavra kapanınca silinir. Şifre yöneticisinin gizli işaretlediği şeyi okumaz.
+
 # 0.32.0
 
 ## English

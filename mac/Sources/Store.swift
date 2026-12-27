@@ -2,7 +2,7 @@ import AppKit
 import SwiftUI
 
 enum Mode {
-    case closed, peek, home, hole, train, listen, pilot, phone, knock, door, tour, news
+    case closed, peek, home, hole, train, listen, pilot, phone, knock, door, tour, news, clips, changes
 }
 
 enum Peek: Equatable {
@@ -214,6 +214,62 @@ final class Store: ObservableObject {
     @Published var progress = 0.0
 
 
+    let clips = Clips()
+    @Published var clipsOn = UserDefaults.standard.bool(forKey: "clipsOn") {
+        didSet { UserDefaults.standard.set(clipsOn, forKey: "clipsOn") }
+    }
+    /// The work whose changes are shown.
+    @Published var changed: Session?
+
+    func toggleClips() {
+        if clipsOn {
+            clips.stop()
+            clipsOn = false
+            return
+        }
+        Consent.first(.board) {
+            self.clipsOn = true
+            self.clips.start()
+        }
+    }
+
+    func showClips() {
+        guard clipsOn else { return }
+        if mode == .clips { return change(.closed) }
+        guard [.closed, .peek, .home].contains(mode) else { return }
+        // Called with the keys, the mouse is somewhere else and needs time to come.
+        hold = Date().addingTimeInterval(mouseInside() ? 0 : 12)
+        change(.clips)
+        stay(.clips)
+    }
+
+    func paste(_ clip: Clips.Clip) {
+        change(.closed)
+        clips.use(clip)
+    }
+
+    func showChange(_ session: Session) {
+        guard !session.files.isEmpty else { return openFolder(session) }
+        changed = session
+        hold = Date().addingTimeInterval(mouseInside() ? 0 : 12)
+        change(.changes)
+        stay(.changes)
+    }
+
+    func show(_ file: String, of session: Session) {
+        let url = file.hasPrefix("/") ? URL(fileURLWithPath: file) : URL(fileURLWithPath: session.cwd).appendingPathComponent(file)
+        guard FileManager.default.fileExists(atPath: url.path) else { return }
+        NSWorkspace.shared.activateFileViewerSelecting([url])
+    }
+
+    /// Stays open while the mouse is there.
+    private func stay(_ kind: Mode) {
+        later(0.4) {
+            guard self.mode == kind else { return }
+            if self.mouseInside() || Date() < self.hold { self.stay(kind) } else { self.change(.closed) }
+        }
+    }
+
     let lips = LipReader()
     let pilot: Pilot
     var resize: (CGSize) -> Void = { _ in }
@@ -314,6 +370,8 @@ let rowsOfWork = max(CGFloat(snapshot.recent(Self.jobs).count) * 40 + 24, CGFloa
         case .phone: return CGSize(width: 460, height: notch.height + 236)
         case .knock: return CGSize(width: 500, height: notch.height + 284)
         case .door: return CGSize(width: 540, height: notch.height + (asks.first.map { DoorView.height($0, doorPage) } ?? 120))
+        case .clips: return CGSize(width: 480, height: notch.height + (clips.all.isEmpty ? 110 : 62 + CGFloat(min(8, clips.all.count)) * 32))
+        case .changes: return CGSize(width: 560, height: notch.height + (changed.map(ChangeView.height) ?? 120))
         case .news: return CGSize(width: 520, height: notch.height + NewsView.height(release))
         case .tour: return CGSize(width: TourView.size(tour).width, height: notch.height + TourView.size(tour).height)
         case .pilot: return CGSize(width: 560, height: notch.height + 262)
@@ -340,6 +398,8 @@ let rowsOfWork = max(CGFloat(snapshot.recent(Self.jobs).count) * 40 + 24, CGFloa
         if cursorOn { connectCursor(true) }
         if commandsOn { waitForPermission() }
         openDoor()
+        clips.called = { [weak self] in self?.showClips() }
+        if clipsOn { clips.start() }
         later(4) { self.keepLooking() }
         if !agreed { later(1.2) { self.askTerms() } }
         else if !UserDefaults.standard.bool(forKey: "toured") { later(1.2) { if self.mode == .closed { self.startTour() } } }
@@ -392,6 +452,7 @@ let rowsOfWork = max(CGFloat(snapshot.recent(Self.jobs).count) * 40 + 24, CGFloa
         let gone = Desk.idle > 60
         if gone { remote.finished(session) }
         if mode == .closed {
+            changed = session
             show(.finished(session.project, session.files.count))
         }
     }

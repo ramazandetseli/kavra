@@ -212,6 +212,9 @@ private struct NotchPage: View {
                 Flip(title: L("Answer Claude Code from the notch", "Claude Code'a çentikten cevap ver"), on: store.doorOn, act: store.toggleDoor)
             }
         }
+        Setting(title: L("What I copied", "Pano geçmişi"), note: L("The last 20 texts you copied. Press ⌃⌘V anywhere and choose one. They stay in memory only and are gone when Kavra quits.", "Kopyaladığın son 20 yazı. Her yerde ⌃⌘V'ye bas, birini seç. Sadece bellekte durur, Kavra kapanınca silinir.")) {
+            Flip(title: L("What I copied", "Pano geçmişi"), on: store.clipsOn, act: store.toggleClips)
+        }
         Setting(title: L("Music", "Müzik"), note: L("The song and its buttons, when you open the notch.", "Çentiği açınca çalan şarkı ve düğmeleri görünür.")) {
             Flip(title: L("Music", "Müzik"), on: store.musicOn, act: store.toggleMusic)
         }

@@ -654,7 +654,10 @@ final class SettingsWindow: NSObject, NSWindowDelegate {
             new.isMovableByWindowBackground = true
             new.isReleasedWhenClosed = false
             new.appearance = NSAppearance(named: .darkAqua)
-            new.contentView = NSHostingView(rootView: SettingsView(store: store))
+            let host = NSHostingView(rootView: SettingsView(store: store))
+            // The bar at the top is part of the page, so it needs no room of its own.
+            host.safeAreaRegions = []
+            new.contentView = host
             new.delegate = self
             new.center()
             window = new

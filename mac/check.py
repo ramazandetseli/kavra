@@ -142,7 +142,7 @@ for asks in [False, True]:
     if asks: subprocess.run(["defaults", "write", "com.ramazan.kavra", "EnablePasteboardPrivacyDeveloperPreview", "-bool", "yes"])
     # The program of macOS that finds icons may be slow, above all on a Mac that has just started. Held still, it shows whether Kavra waits for it.
     subprocess.run(["pkill", "-STOP", "-x", "iconservicesagent"]); copy("copied before"); app = start("--live", str(out), "--try-clips"); time.sleep(9); photo("clips-ask.png"); moving("the question before the copies"); key(36); time.sleep(4)
-    if asks: moving("a question of macOS whose icon does not come"); subprocess.run(["pkill", "-CONT", "-x", "iconservicesagent"]); time.sleep(5); photo("clips-macos.png"); moving("a question of macOS"); key(36); time.sleep(3)
+    if asks: moving("a question of macOS whose icon does not come"); subprocess.run(["pkill", "-CONT", "-x", "iconservicesagent"]); time.sleep(12); photo("clips-macos.png"); moving("a question of macOS"); key(36); time.sleep(3)
     say("copied before" in read("clips.txt"), "the copy that was there is in the list: " + read("clips.txt"))
     copy("copied in another app"); time.sleep(4); photo(f"clips-{'held' if asks else 'free'}.png"); moving("a new copy")
     if asks: say(read("clips.txt").startswith("asks"), "macOS is not made to ask at every copy: " + read("clips.txt"))

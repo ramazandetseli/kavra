@@ -19,6 +19,7 @@ final class Question: NSObject {
         super.init()
         let view = QuestionView(title: title, text: text, yes: yes, no: no, hint: hint, written: first) { [weak self] answer in self?.close(answer) }
         let host = NSHostingView(rootView: view)
+        host.safeAreaRegions = []
         window.contentView = host
         window.setContentSize(host.fittingSize)
         window.title = title
@@ -27,6 +28,7 @@ final class Question: NSObject {
         window.isMovableByWindowBackground = true
         window.isReleasedWhenClosed = false
         window.appearance = NSAppearance(named: .darkAqua)
+        window.backgroundColor = NSColor(red: 0.05, green: 0.06, blue: 0.085, alpha: 1)
         window.level = .floating
         // It comes to the desktop where the person is.
         window.collectionBehavior = [.moveToActiveSpace, .fullScreenAuxiliary]

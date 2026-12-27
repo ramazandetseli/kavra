@@ -406,6 +406,7 @@ fn usage() -> Option<String> {
     let mut child = Command::new("cmd")
         .raw_arg(format!("/D /S /C \"\"{}\" -p --no-session-persistence --output-format text /usage\"", claude.display()))
         .current_dir(std::env::temp_dir())
+        .env(shell::STRICT.0, shell::STRICT.1)
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
         .stderr(Stdio::null())

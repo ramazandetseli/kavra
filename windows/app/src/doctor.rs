@@ -43,6 +43,9 @@ fn level(context: u64) -> u64 {
 
 impl Watch {
     pub fn look(&mut self, reader: &Reader, now: chrono::DateTime<chrono::Local>) -> Option<Big> {
+        if self.since.is_none() {
+            tidy(&folder().join("notes"));
+        }
         let since = *self.since.get_or_insert(now.timestamp());
         if ASKED.swap(false, Relaxed) {
             self.answer(reader, now);
@@ -139,7 +142,7 @@ fn open(text: &str, cwd: &str) -> std::io::Result<()> {
     let words = l("Read the notes of my last chat first:", "Önce son sohbetimin notlarını oku:");
     let then = l("Then say in two sentences where we stopped, and wait for me. Change nothing yet.", "Sonra nerede kaldığımızı iki cümleyle söyle ve beni bekle. Henüz bir şey değiştirme.");
     // Rust quotes every word by itself, for a .cmd file too. The words stand before --add-dir, which takes all that follows.
-    Command::new(claude).arg(format!("{words} {} {then}", file.display())).arg("--add-dir").arg(&place).current_dir(cwd).env_remove("KAVRA_JOB").creation_flags(NEW_WINDOW).spawn().map(drop)
+    Command::new(claude).arg(format!("{words} {} {then}", file.display())).arg("--add-dir").arg(&place).current_dir(cwd).env_remove("KAVRA_JOB").env(shell::STRICT.0, shell::STRICT.1).creation_flags(NEW_WINDOW).spawn().map(drop)
 }
 
 /// Notes are thrown away after a day.

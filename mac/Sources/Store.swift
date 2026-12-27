@@ -402,6 +402,7 @@ let rowsOfWork = max(CGFloat(snapshot.recent(Self.jobs).count) * 40 + 24, CGFloa
 
     func start() {
         refresh()
+        Carry.tidy(folder.appendingPathComponent("notes"))
         jukebox.start()
         remote.start()
         motion.rested = { [weak self] steady in

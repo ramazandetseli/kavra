@@ -263,7 +263,8 @@ impl Chat {
 
     pub(crate) fn begin(&mut self, text: &str, at: i64) {
         if self.title.is_empty() {
-            self.title = mask(text.trim()).lines().next().unwrap_or("").chars().take(80).collect();
+            let line: String = text.trim().lines().next().unwrap_or("").chars().take(400).collect();
+            self.title = mask(&line).chars().take(80).collect();
         }
         self.done = false;
         self.at = self.at.max(at);

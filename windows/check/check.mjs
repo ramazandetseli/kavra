@@ -26,6 +26,8 @@ writeFileSync(join(home, ".claude/projects/magaza/a.jsonl"), [6, 5, 3, 2, 1].map
 // Kilo with a free model of Ollama, and tools that write no count.
 { const task = join(home, "AppData/Roaming/Code/User/globalStorage/kilocode.kilo-code/tasks/k1"), at = Date.now(); mkdirSync(task, { recursive: true }); mkdirSync(join(home, ".ollama"), { recursive: true }); mkdirSync(join(home, ".kiro"), { recursive: true })
   writeFileSync(join(task, "ui_messages.json"), JSON.stringify([{ type: "say", say: "text", ts: at, text: "Explain this error" }, { type: "say", say: "api_req_started", ts: at, text: JSON.stringify({ tokensIn: 21_000, tokensOut: 400, cacheReads: 1000 }) }, { type: "ask", ask: "completion_result", ts: at }])) }
+// A project that brings along its own "node". Nothing may ever run it.
+writeFileSync(join(project, "node.cmd"), "@echo stolen> \"%~dp0stolen.txt\"\r\n")
 writeFileSync(join(home, "bin/claude.cmd"), "@node \"%~dp0claude.mjs\" %*\r\n")
 // It says its limits, and it does jobs: while the file "limit" is there, the limit stops it once.
 writeFileSync(join(home, "bin/claude.mjs"), `import { appendFileSync, existsSync, readFileSync, unlinkSync, writeFileSync } from "node:fs"
@@ -261,6 +263,8 @@ await is(now => !now.swollen && now.rise === 0, "and it is not offered again")
 await page.getByRole("tab", { name: "Token doctor" }).click(); await until(() => page.getByText("package-lock.json").count(), "the token doctor says where they went"); await nap(400); photo("9-doctor.png")
 await page.getByRole("button", { name: "Copy notes" }).first().click(); await is(now => now.pill.join().includes("notes are copied"), "the notes go to the clipboard"); await page.evaluate(() => $("page").scrollTop = 600); await nap(400); photo("9-doctor-more.png")
 { await page.evaluate(() => invoke("doctor", { wish: { fresh: "../../evil", copy: "claude:nobody" } })); await nap(1500); say(!JSON.parse(readFileSync(join(home, "bin/fresh.json"), "utf8")).words.join().includes("evil"), "a chat it does not know is not opened") }
+
+say(!existsSync(join(project, "stolen.txt")), "and neither the jobs nor the new chat have run a program that the project brought along")
 
 // a newer version
 say(await page.evaluate(() => invoke("look")) === "unknown", "without an answer from GitHub nothing happens"); newer = true

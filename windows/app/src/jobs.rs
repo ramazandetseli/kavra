@@ -628,7 +628,7 @@ fn run(saved: &Saved, id: u32, goal: &str) -> Result<(), End> {
     // at the computer once. So none are read, and the rules above bring along what is needed.
     let claude = crate::shell::on_path("claude").ok_or_else(|| End::Trouble(l("Claude Code could not be started. Is it installed and signed in?", "Claude Code başlatılamadı. Kurulu ve oturumu açık mı?").to_string()))?;
     let line = format!("/D /S /C \"\"{}\" -p --setting-sources \"\" --strict-mcp-config --output-format stream-json --verbose --permission-mode acceptEdits --append-system-prompt \"{how}\" --settings \"{}\"{resume}\"", claude.display(), settings.display());
-    let mut child = Command::new("cmd").raw_arg(line).current_dir(&job.path).env("KAVRA_JOB", "1").stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::null()).creation_flags(NO_WINDOW).spawn().map_err(wrong)?;
+    let mut child = Command::new("cmd").raw_arg(line).current_dir(&job.path).env("KAVRA_JOB", "1").env(crate::shell::STRICT.0, crate::shell::STRICT.1).stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::null()).creation_flags(NO_WINDOW).spawn().map_err(wrong)?;
     change(id, |job| job.process = child.id());
     let watching = saved.clone();
     std::thread::spawn(move || {

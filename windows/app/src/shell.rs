@@ -632,6 +632,9 @@ pub fn on_path(name: &str) -> Option<std::path::PathBuf> {
     std::env::split_paths(&places).chain(usual.into_iter().flatten()).filter(|place| place.is_absolute()).find_map(|place| ends.iter().map(|end| place.join(format!("{name}.{end}"))).find(|file| file.is_file()))
 }
 
+/// With this, a project cannot bring along a "node" of its own that Windows would find before the real one.
+pub const STRICT: (&str, &str) = ("NoDefaultCurrentDirectoryInExePath", "1");
+
 /// Nobody can see or use the desktop behind the lock screen.
 pub fn locked() -> bool {
     use windows::Win32::System::StationsAndDesktops::{CloseDesktop, OpenInputDesktop, SwitchDesktop, DESKTOP_CONTROL_FLAGS, DESKTOP_SWITCHDESKTOP};

@@ -68,7 +68,8 @@ struct Doctor {
 
         mutating func begin(_ text: String, _ time: Date) {
             if title.isEmpty {
-                title = String((Doctor.mask(text.trimmingCharacters(in: .whitespacesAndNewlines)).split(whereSeparator: \.isNewline).first ?? "").prefix(80))
+                let line = text.trimmingCharacters(in: .whitespacesAndNewlines).split(whereSeparator: \.isNewline).first ?? ""
+                title = String(Doctor.mask(String(line.prefix(400))).prefix(80))
             }
             done = false
             date = max(date, time)

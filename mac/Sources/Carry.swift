@@ -22,7 +22,7 @@ enum Carry {
     }
 
     /// Notes are thrown away after a day.
-    private static func tidy(_ notes: URL) {
+    static func tidy(_ notes: URL) {
         for old in (try? FileManager.default.contentsOfDirectory(at: notes, includingPropertiesForKeys: [.contentModificationDateKey])) ?? [] {
             let date = (try? old.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate ?? .distantPast
             if Date().timeIntervalSince(date) > 86_400 { try? FileManager.default.removeItem(at: old) }

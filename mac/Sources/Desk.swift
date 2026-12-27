@@ -144,7 +144,7 @@ extension Store: RemoteHost {
 
     func shareReport() {
         look(at: Week.monday(Date())) { shot in
-            guard let data = self.card(shot), let url = self.save(card: data) else { return self.tell(L("I could not save the picture.", "Resmi kaydedemedim.")) }
+            guard let data = self.card(shot), let url = self.keep(card: data) else { return self.tell(L("I could not save the picture.", "Resmi kaydedemedim.")) }
             NSPasteboard.general.clearContents()
             NSPasteboard.general.setData(data, forType: .png)
             self.shelf = [url] + self.shelf.prefix(19)

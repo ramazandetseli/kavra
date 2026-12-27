@@ -96,7 +96,7 @@ extension Store {
     }
 
     /// Writes the picture into Kavra's own folder. The one from before goes, so nobody looks at old numbers.
-    func save(card data: Data) -> URL? {
+    func keep(card data: Data) -> URL? {
         let drops = folder.appendingPathComponent("drops"), files = FileManager.default
         let own = { (url: URL) in url.pathExtension == "png" && ["karne-", "my-week-"].contains { url.lastPathComponent.hasPrefix($0) } && url.deletingLastPathComponent().path == drops.path }
         for old in (try? files.contentsOfDirectory(at: drops, includingPropertiesForKeys: nil)) ?? [] where own(old) { try? files.removeItem(at: old) }
@@ -113,7 +113,7 @@ extension Store {
     func openCloud() {
         guard let week = cloud else { return }
         look(at: week) { shot in
-            guard let url = self.card(shot).flatMap(self.save), NSWorkspace.shared.open(url) else { return self.tell(L("I could not save the picture.", "Resmi kaydedemedim.")) }
+            guard let url = self.card(shot).flatMap({ self.keep(card: $0) }), NSWorkspace.shared.open(url) else { return self.tell(L("I could not save the picture.", "Resmi kaydedemedim.")) }
             self.drift(nil)
         }
     }

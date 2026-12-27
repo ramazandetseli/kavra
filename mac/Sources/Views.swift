@@ -526,7 +526,7 @@ struct TokenView: View {
             }
             Spacer(minLength: 0)
             HStack(spacing: 0) {
-                let full = store.full[.claude].map { Pace.text("Claude", $0) }
+                let full = store.full[.claude].map { Forecast.text("Claude", $0) }
                 Text(claude == nil ? "" : full ?? L("Claude's limit, chats included", "Claude limiti, sohbetler dahil")).font(.system(size: 12)).foregroundStyle(full == nil ? Color.dim : Color.amber).lineLimit(1).minimumScaleFactor(0.85)
                 Spacer(minLength: 6)
                 Button(action: share) { Image(systemName: "square.and.arrow.up").font(.system(size: 12, weight: .semibold)).foregroundStyle(Color.light).frame(width: 26, height: 20).contentShape(Rectangle()) }

@@ -111,7 +111,7 @@ struct Share: Codable, Equatable {
 }
 
 /// When a five hour limit will be full if it goes on like in the last hour. The same as in windows/core/src/limits.rs.
-struct Pace {
+struct Forecast {
     private var seen: [(date: Date, used: Int)] = []
     private var reset = Date.distantPast
 
@@ -139,7 +139,7 @@ struct Pace {
     static var trial: String {
         let start = Date(timeIntervalSince1970: 1_800_000_000)
         func window(_ used: Int, _ hours: Double = 5) -> Left.Window { Left.Window(left: 100 - used, reset: start.addingTimeInterval(hours * 3600)) }
-        var fast = Pace(), slow = Pace()
+        var fast = Forecast(), slow = Forecast()
         for minute in 0...20 { fast.read(window(10 + minute), at: start.addingTimeInterval(Double(minute) * 60)) }
         let first = fast.full.map { Int($0.timeIntervalSince(start) / 60) } ?? -1
         slow.read(window(10), at: start)

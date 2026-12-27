@@ -173,7 +173,7 @@ final class Store: ObservableObject {
         }.prefix(3))
     }
 
-    private var paces: [Tool: Pace] = [:]
+    private var paces: [Tool: Forecast] = [:]
     private var warned: [Tool: Date] = [:]
     @Published private(set) var full: [Tool: Date] = [:]
 
@@ -181,13 +181,13 @@ final class Store: ObservableObject {
         var next: [Tool: Date] = [:]
         for tool in Tool.allCases {
             guard let five = lefts(of: tool).first?.five else { continue }
-            paces[tool, default: Pace()].read(five)
+            paces[tool, default: Forecast()].read(five)
             guard let date = paces[tool]?.full else { continue }
             next[tool] = date
             // Said once for each five hours, while there is still time to do something about it.
             if limitsOn, date.timeIntervalSinceNow < 1800, warned[tool] != five.reset {
                 warned[tool] = five.reset
-                tell(Pace.text(lefts(of: tool).first?.name ?? tool.title, date))
+                tell(Forecast.text(lefts(of: tool).first?.name ?? tool.title, date))
             }
         }
         if next != full { full = next }

@@ -36,7 +36,7 @@ enum Agents {
         let shot = reader.read()
         let numbers = Tool.allCases.compactMap { tool in shot.today[tool].map { "\(tool.rawValue) \($0.fresh)" } }
         let work = shot.sessions.map { "\($0.tool.rawValue):\($0.prompt)" }.sorted()
-        return numbers.joined(separator: ", ") + " | " + Pace.trial + " | " + work.joined(separator: ", ")
+        return numbers.joined(separator: ", ") + " | " + Forecast.trial + " | " + work.joined(separator: ", ")
     }
 }
 

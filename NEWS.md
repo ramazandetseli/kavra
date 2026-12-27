@@ -2,34 +2,20 @@
 
 ## English
 
-- See what the AI changed: press a piece of work in the opened Kavra. It lists the files and the lines that the last request changed.
-- Mac: what you copied. Press ⌃⌘V anywhere and choose one of your last 20 copied texts. Switch it on in the settings, under Notch.
-- Copied texts stay in memory only and are gone when Kavra quits. What a password manager marks as secret is not read.
-
-## Türkçe
-
-- Yapay zekanın neyi değiştirdiğini gör: açılan Kavra'da bir işe bas. Son isteğinde değişen dosyaları ve satırları gösterir.
-- Mac: pano geçmişi. Her yerde ⌃⌘V'ye bas, kopyaladığın son 20 yazıdan birini seç. Ayarlarda Çentik bölümünden açılır.
-- Kopyalar sadece bellekte durur, Kavra kapanınca silinir. Şifre yöneticisinin gizli işaretlediği şeyi okumaz.
-
-# 0.32.0
-
-## English
-
 - Kavra finds the AI tools on your computer by itself. New ones it counts: Kilo, Cline, Roo Code, Qwen, Kimi, Goose, Droid, OpenClaw, Pi, Hermes, Ollama and LM Studio.
-- Every number now stands beside the sign of its own tool. Before, one sum of all tools stood there and looked like it belonged to the tool next to it.
-- Claude gives no count for chats and work in the cloud. Kavra guesses it from how full your limit is and puts ≈ in front, so the number moves while you chat.
-- When your 5 hour limit would be full before it renews, Kavra says when: "At this pace Claude's limit is full at 14:35".
-- AI tools that write no count, such as ChatGPT, Zed or Warp, are listed by name.
+- Every number stands beside the sign of its own tool. For Claude's chats, which give no count, Kavra guesses from your limit and puts ≈ in front.
+- When your 5 hour limit would be full before it renews, Kavra says when.
+- See what the AI changed: press a piece of work in the opened Kavra. It lists the files and the lines of the last request.
+- Mac: press ⌃⌘V anywhere and choose one of your last 20 copied texts. Switch it on in the settings, under Notch. They stay in memory only.
 - Lighter on the Mac: Kavra no longer looks through the logs every 3 seconds. macOS tells it when there is something new.
 
 ## Türkçe
 
 - Kavra bilgisayarındaki yapay zeka araçlarını kendisi buluyor. Yeni saydıkları: Kilo, Cline, Roo Code, Qwen, Kimi, Goose, Droid, OpenClaw, Pi, Hermes, Ollama ve LM Studio.
-- Her sayı artık kendi aracının simgesinin yanında. Önceden orada bütün araçların toplamı duruyordu ve yanındaki araca aitmiş gibi görünüyordu.
-- Claude sohbetler ve buluttaki işler için sayı vermiyor. Kavra bunu limitin dolmasından tahmin edip önüne ≈ koyuyor, yani sohbet ederken sayı artıyor.
-- 5 saatlik limitin yenilenmeden önce dolacaksa Kavra saatini söylüyor: "Bu hızla Claude limiti 14:35 gibi dolar".
-- ChatGPT, Zed ve Warp gibi sayısını yazmayan araçlar da adıyla görünüyor.
+- Her sayı kendi aracının simgesinin yanında. Sayı vermeyen Claude sohbetlerini Kavra limitinden tahmin edip önüne ≈ koyuyor.
+- 5 saatlik limitin yenilenmeden önce dolacaksa Kavra saatini söylüyor.
+- Yapay zekanın neyi değiştirdiğini gör: açılan Kavra'da bir işe bas. Son isteğinde değişen dosyalar ve satırlar çıkar.
+- Mac: her yerde ⌃⌘V'ye bas, kopyaladığın son 20 yazıdan birini seç. Ayarlarda Çentik bölümünden açılır, kopyalar sadece bellekte durur.
 - Mac'te daha hafif: Kavra kayıtlara artık 3 saniyede bir bakmıyor, yeni bir şey olunca macOS haber veriyor.
 
 # 0.31.0

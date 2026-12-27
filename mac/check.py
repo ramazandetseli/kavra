@@ -40,6 +40,34 @@ def photo(name): subprocess.run(["screencapture", "-x", str(out / name)])
 subprocess.run([program, "--demo", str(out), "-AppleLanguages", "(en)"], check=True)
 bad += report.read_text().count("FAIL")
 same = subprocess.run([program, "--risks", str(pathlib.Path(__file__).resolve().parent.parent / "shared/risks.json")], capture_output=True, text=True).stdout.strip(); say(same.startswith("ALL OK"), "it sees what is risky in a command, as on Windows: " + same); say(same.endswith("111 none 000 100 010 111"), "and counts each day, week and month once")
+
+def agents():
+    """A home folder with a little of every AI tool in it, the same as in windows/core/src/agents.rs."""
+    import datetime, json, sqlite3, tempfile
+    home = pathlib.Path(tempfile.mkdtemp()); at = int(time.time()); day = datetime.datetime.now(datetime.timezone.utc).isoformat().replace("+00:00", "Z"); shelf = "Library/Application Support/"
+    def write(name, text): path = home / name; path.parent.mkdir(parents=True, exist_ok=True); path.write_text(text); return path
+    def lines(*rows): return "".join(json.dumps(row) + "\n" for row in rows)
+    def base(name, orders): path = write(name, ""); link = sqlite3.connect(path); link.executescript(orders); link.commit(); link.close()
+    task = json.dumps([{"type": "say", "say": "text", "ts": at * 1000, "text": "Fix it"}, {"type": "say", "say": "api_req_started", "ts": at * 1000, "text": json.dumps({"tokensIn": 1000, "tokensOut": 50, "cacheReads": 600, "cacheWrites": 100})}, {"type": "ask", "ask": "completion_result", "ts": at * 1000}])
+    for editor, extension in (("Code", "kilocode.kilo-code"), ("Code", "saoudrizwan.claude-dev"), ("Cursor", "rooveterinaryinc.roo-cline")): write(f"{shelf}{editor}/User/globalStorage/{extension}/tasks/a/ui_messages.json", task)
+    write(".cline/data/sessions/b/b.messages.json", json.dumps({"messages": [{"role": "user", "ts": at * 1000, "content": [{"type": "text", "text": "Hello"}]}, {"role": "assistant", "ts": at * 1000, "metrics": {"inputTokens": 30, "outputTokens": 3, "cacheReadTokens": 10}}]}))
+    write(".qwen/projects/x/chats/q.jsonl", lines({"type": "user", "timestamp": day, "cwd": "/x", "message": {"role": "user", "parts": [{"text": "Write a test"}]}}, {"type": "assistant", "timestamp": day, "usageMetadata": {"promptTokenCount": 100, "cachedContentTokenCount": 40, "candidatesTokenCount": 20, "thoughtsTokenCount": 5, "totalTokenCount": 120}}))
+    write(".kimi/sessions/g/s/wire.jsonl", lines(*[{"timestamp": float(at), "message": {"type": "StatusUpdate", "payload": {"message_id": "m1", "token_usage": {"input_other": 7, "output": out, "input_cache_read": 9, "input_cache_creation": 1}}}} for out in (1, 2)]))
+    write(".kimi-code/sessions/w/s/agents/a/wire.jsonl", lines({"type": "usage.record", "usageScope": "turn", "time": at * 1000, "usage": {"inputOther": 10, "output": 10}}, {"type": "usage.record", "usageScope": "session", "time": at * 1000, "usage": {"inputOther": 999, "output": 999}}))
+    pi = lambda name: {"type": "message", "id": name, "timestamp": day, "message": {"role": "assistant", "usage": {"input": 11, "output": 4, "cacheRead": 5, "cacheWrite": 1}}}
+    write(".pi/agent/sessions/x/p.jsonl", lines({"type": "session", "id": "p", "cwd": "/y"}, pi("1"), pi("2"))); write(".openclaw/agents/main/sessions/c.jsonl", lines(pi("1")))
+    write(".factory/sessions/d.settings.json", json.dumps({"tokenUsage": {"inputTokens": 5, "outputTokens": 5, "cacheReadTokens": 1}}))
+    base(".local/share/kilo/kilo.db", "CREATE TABLE session (id TEXT, parent_id TEXT, directory TEXT); CREATE TABLE message (id TEXT, session_id TEXT, time_created INTEGER, data TEXT); CREATE TABLE part (id TEXT, message_id TEXT, data TEXT); INSERT INTO session VALUES ('s', NULL, '/z');"
+         f"INSERT INTO message VALUES ('u', 's', {at * 1000}, '{{\"role\":\"user\"}}'), ('m', 's', {at * 1000}, '{{\"role\":\"assistant\",\"finish\":\"stop\",\"tokens\":{{\"input\":100,\"output\":10,\"reasoning\":1,\"cache\":{{\"read\":3,\"write\":2}}}}}}');" "INSERT INTO part VALUES ('p', 'u', '{\"type\":\"text\",\"text\":\"Use the free model\"}');")
+    base(shelf + "Block/goose/data/sessions/sessions.db", f"CREATE TABLE usage_ledger (id INTEGER, session_id TEXT, created_timestamp INTEGER, input_tokens INTEGER, output_tokens INTEGER, cost_source TEXT); INSERT INTO usage_ledger VALUES (1, 's', {at}, 70, 7, NULL), (2, 's', {at}, 900, 9, 'carried_forward');")
+    base(".hermes/state.db", f"CREATE TABLE sessions (id TEXT, started_at REAL, input_tokens INTEGER, output_tokens INTEGER, cache_read_tokens INTEGER, cache_write_tokens INTEGER); INSERT INTO sessions VALUES ('h', {at}.5, 40, 4, 0, 0);")
+    stamp = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%d %H:%M:%S.123456789+00:00")
+    base(shelf + "Ollama/db.sqlite", f"CREATE TABLE messages (id INTEGER, role TEXT, content TEXT, thinking TEXT, created_at TIMESTAMP); INSERT INTO messages VALUES (1, 'user', 'abcdefgh', '', '{stamp}'), (2, 'assistant', 'abcdefghijkl', 'abcd', '{stamp}');")
+    write(".lmstudio/server-logs/2026-12/2026-12-27.1.log", '[2026][INFO] {\n "id": "x",\n "usage": {\n "prompt_tokens": 8,\n "completion_tokens": 2,\n "total_tokens": 10\n }\n}\n[2026] {"usage": {"prompt_tokens": 1')
+    return subprocess.run([program, "--agents", str(home)], capture_output=True, text=True, timeout=60).stdout.strip()
+
+told = agents(); say(told.startswith("kilo 563, cline 1173, roo 450, qwen 80, kimi 30, goose 77, droid 10, openclaw 16, pi 32, hermes 44, ollama 6, lmstudio 10 | 90 true true 8800 90000 true | ") and "kilo:Use the free model" in told, "it finds and counts the 12 newer AI tools, as on Windows: " + told)
+
 say(ended(ask()) == "", "without Kavra the question stays in the terminal")
 app = subprocess.Popen([program, "-door", "YES", "-toured", "YES", "-agreed", "1", "-AppleLanguages", "(en)"])
 say(until((door / "here").exists, 20), "Kavra waits for questions")

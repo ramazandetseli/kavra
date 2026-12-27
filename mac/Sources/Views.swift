@@ -68,7 +68,7 @@ struct RootView: View {
 
     /// Without room for the numbers, the light alone says that a limit runs out.
     private var warning: Color? {
-        guard store.crowded, let least = store.badges.map(\.left).min(), least <= 25 else { return nil }
+        guard store.crowded, let least = store.badges.compactMap(\.left).min(), least <= 25 else { return nil }
         return Badge.tint(least)
     }
 
@@ -126,7 +126,7 @@ struct Wings: View {
         HStack(spacing: 0) {
             HStack(spacing: 0) {
                 if home ? store.working || badges.isEmpty : !closed || store.lively || badges.isEmpty { sign.frame(width: closed ? store.notch.height + 1 : nil).padding(.trailing, home && !badges.isEmpty ? 6 : 0) }
-                if let first = badges.first { Badge(tool: first.tool, left: first.left) }
+                if let first = badges.first { first }
             }
             .frame(width: closed ? store.side : nil)
             .frame(maxWidth: closed ? nil : .infinity, alignment: .leading)
@@ -141,7 +141,7 @@ struct Wings: View {
                         .minimumScaleFactor(0.7)
                         .frame(width: closed ? store.notch.height + 1 : nil)
                 }
-                ForEach(badges.dropFirst(), id: \.tool) { Badge(tool: $0.tool, left: $0.left) }
+                ForEach(badges.dropFirst(), id: \.tool) { $0 }
             }
             .frame(width: closed ? store.side : nil)
             .frame(maxWidth: closed ? nil : .infinity, alignment: .trailing)
@@ -257,7 +257,7 @@ struct HomeView: View {
             if let release = store.fresher { ReadyView(store: store, version: release.version) }
             HStack(alignment: .top, spacing: 28) {
                 resume.frame(maxWidth: .infinity, alignment: .leading)
-                TokenView(snapshot: store.snapshot, lefts: store.lefts, claude: store.plan, share: store.shareReport, settings: store.showSettings, spent: store.spent).frame(width: 244)
+                TokenView(store: store, snapshot: store.snapshot, lefts: store.lefts, claude: store.plan, share: store.shareReport, settings: store.showSettings, spent: store.spent).frame(width: 244)
             }
             .frame(maxHeight: .infinity, alignment: .top)
             if store.marketOn { MarketView(store: store) }
@@ -444,23 +444,23 @@ struct MarketView: View {
 }
 
 struct Badge: View {
-    static let width: CGFloat = 53
+    static let width: CGFloat = 57
     var tool: Tool
-    var left: Int
+    var left: Int?
+    var tokens: String?
 
     var body: some View {
-        HStack(spacing: 3) {
+        HStack(spacing: 4) {
             if let icon = Self.icon(tool) {
                 Image(nsImage: icon).resizable().frame(width: 15, height: 15)
             } else {
                 Text(String(tool.title.prefix(2))).font(.system(size: 10, weight: .bold)).foregroundStyle(Color.dim)
             }
-            Text(percent(left))
-                .font(.system(size: 11, weight: .semibold))
-                .monospacedDigit()
-                .foregroundStyle(Self.tint(left))
-                .lineLimit(1)
-                .fixedSize()
+            VStack(alignment: .leading, spacing: -1) {
+                if let tokens { Text(tokens).font(.system(size: left == nil ? 11 : 10.5, weight: .semibold)).foregroundStyle(Color.light) }
+                if let left { Text(percent(left)).font(.system(size: tokens == nil ? 11 : 9, weight: .semibold)).foregroundStyle(tokens != nil && left > 25 ? Color.dim : Self.tint(left)) }
+            }
+            .monospacedDigit().lineLimit(1).minimumScaleFactor(0.8)
         }
         .frame(width: Self.width)
     }
@@ -481,6 +481,7 @@ struct Badge: View {
 }
 
 struct TokenView: View {
+    @ObservedObject var store: Store
     var snapshot: Snapshot
     var lefts: (Tool) -> [Left]
     /// The limit of the whole Claude account. Chats and work in the cloud move it too, and leave no tokens on this Mac.
@@ -500,23 +501,33 @@ struct TokenView: View {
             .font(.system(size: 12))
             .foregroundStyle(Color.dim)
             .frame(height: 16)
-            ForEach(snapshot.found, id: \.self) { tool in
+            let busy = store.busy
+            ForEach(busy, id: \.self) { tool in
                 let tokens = snapshot.today[tool] ?? Tokens()
+                let amount = store.amount(tool)
                 HStack(spacing: 0) {
-                    Text(tool.counted).foregroundStyle(snapshot.spent[tool] == nil ? Color.dim : Color.light).lineLimit(1).frame(maxWidth: .infinity, alignment: .leading)
-                    Text(count(tokens.fresh)).foregroundStyle(tokens.fresh == 0 ? Color.dim : Color.light).frame(width: 50, alignment: .trailing)
+                    Text(amount.guess ? tool.title : tool.counted).foregroundStyle(snapshot.spent[tool] == nil && !amount.guess ? Color.dim : Color.light).lineLimit(1).frame(maxWidth: .infinity, alignment: .leading)
+                    Text((amount.guess ? "≈" : "") + count(amount.tokens)).foregroundStyle(amount.tokens == 0 ? Color.dim : Color.light).frame(width: 50, alignment: .trailing)
                     Text(count(snapshot.spent[tool] ?? 0)).foregroundStyle(Color.dim).frame(width: 52, alignment: .trailing)
                     Text(least(tool).map(percent) ?? "–").foregroundStyle(least(tool).map(Badge.tint) ?? Color.dim).frame(width: 46, alignment: .trailing)
                 }
                 .font(.system(size: 13, weight: .medium)).monospacedDigit()
                 .help(detail(tool, tokens))
             }
-            if snapshot.found.isEmpty {
+            if busy.isEmpty {
                 Text(L("None yet", "Henüz yok")).font(.system(size: 13, weight: .medium)).foregroundStyle(Color.light)
+            }
+            let quiet = store.quiet
+            if !quiet.rest.isEmpty || !quiet.silent.isEmpty {
+                let names = (quiet.rest + quiet.silent).joined(separator: ", ")
+                Text(L("Also here: ", "Ayrıca var: ") + names).font(.system(size: 12)).foregroundStyle(Color.dim).lineLimit(1).frame(height: 16)
+                    .help([quiet.rest.isEmpty ? nil : L("No tokens this week: ", "Bu hafta token yok: ") + quiet.rest.joined(separator: ", "),
+                           quiet.silent.isEmpty ? nil : L("Write no count on this Mac: ", "Sayısını bu Mac'e yazmıyor: ") + quiet.silent.joined(separator: ", ")].compactMap { $0 }.joined(separator: "\n"))
             }
             Spacer(minLength: 0)
             HStack(spacing: 0) {
-                Text(claude == nil ? "" : L("Claude's limit, chats included", "Claude limiti, sohbetler dahil")).font(.system(size: 12)).foregroundStyle(Color.dim).lineLimit(1)
+                let full = store.full[.claude].map { Pace.text("Claude", $0) }
+                Text(claude == nil ? "" : full ?? L("Claude's limit, chats included", "Claude limiti, sohbetler dahil")).font(.system(size: 12)).foregroundStyle(full == nil ? Color.dim : Color.amber).lineLimit(1).minimumScaleFactor(0.85)
                 Spacer(minLength: 6)
                 Button(action: share) { Image(systemName: "square.and.arrow.up").font(.system(size: 12, weight: .semibold)).foregroundStyle(Color.light).frame(width: 26, height: 20).contentShape(Rectangle()) }
                     .buttonStyle(.plain)
@@ -575,6 +586,12 @@ struct TokenView: View {
         } else {
             lines.append(L("Today: input \(tokens.input), output \(tokens.output), read from cache \(tokens.cached)",
                            "Bugün: girdi \(tokens.input), çıktı \(tokens.output), önbellekten okunan \(tokens.cached)"))
+        }
+        if store.amount(tool).guess {
+            lines.append(L("≈ is Kavra's guess from how full the limit is, chats included. Claude gives no count for them, so the real number can be different.", "≈ Kavra'nın limitin dolmasından yaptığı tahmin, sohbetler dahil. Claude onlar için sayı vermiyor, gerçek sayı farklı olabilir."))
+        }
+        if tool == .ollama {
+            lines.append(L("Counted from the length of the chats, four letters for one token.", "Sohbetlerin uzunluğundan sayılır, dört harf bir token."))
         }
         if tool == .claude {
             lines.append(L("Tokens of the work on this Mac. Chats and work in the cloud leave no count here; the bars below show them.",

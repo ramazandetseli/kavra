@@ -2,6 +2,7 @@ import Foundation
 
 enum Tool: String, CaseIterable, Codable {
     case claude, codex, antigravity, cursor, opencode, copilot, gemini
+    case kilo, cline, roo, qwen, kimi, goose, droid, openclaw, pi, hermes, ollama, lmstudio
 
     var title: String {
         switch self {
@@ -12,6 +13,18 @@ enum Tool: String, CaseIterable, Codable {
         case .cursor: return "Cursor"
         case .opencode: return "OpenCode"
         case .copilot: return "Copilot"
+        case .kilo: return "Kilo"
+        case .cline: return "Cline"
+        case .roo: return "Roo Code"
+        case .qwen: return "Qwen"
+        case .kimi: return "Kimi"
+        case .goose: return "Goose"
+        case .droid: return "Droid"
+        case .openclaw: return "OpenClaw"
+        case .pi: return "Pi"
+        case .hermes: return "Hermes"
+        case .ollama: return "Ollama"
+        case .lmstudio: return "LM Studio"
         }
     }
 
@@ -27,6 +40,18 @@ enum Tool: String, CaseIterable, Codable {
         case .cursor: return [".cursor"]
         case .opencode: return [OpenCode.log]
         case .copilot: return [".copilot/session-state"]
+        case .kilo: return [".local/share/kilo"]
+        case .cline: return [".cline/data"]
+        case .roo: return []
+        case .qwen: return [".qwen"]
+        case .kimi: return [".kimi", ".kimi-code"]
+        case .goose: return [".local/share/goose"]
+        case .droid: return [".factory"]
+        case .openclaw: return [".openclaw"]
+        case .pi: return [".pi/agent"]
+        case .hermes: return [".hermes/state.db"]
+        case .ollama: return [".ollama"]
+        case .lmstudio: return [".lmstudio"]
         }
     }
 }
@@ -74,7 +99,9 @@ struct Session: Equatable {
         case .gemini: return "cd \(folder) && gemini --resume"
         case .opencode: return "cd \(folder) && opencode --session \(id)"
         case .copilot: return "cd \(folder) && copilot --resume=\(id)"
-        case .antigravity, .cursor: return "cd \(folder)"
+        case .kilo: return "cd \(folder) && kilo --session \(id)"
+        case .qwen: return "cd \(folder) && qwen --resume \(id)"
+        default: return "cd \(folder)"
         }
     }
 
@@ -112,6 +139,8 @@ struct Snapshot: Equatable {
     var codex: Left?
     /// The tokens of the last five minutes.
     var now = 0
+    /// AI tools that are on this Mac and write no tokens anywhere.
+    var others: [String] = []
 
     func recent(_ limit: Int) -> [Session] {
         var seen: Set<Tool> = []
@@ -149,7 +178,7 @@ final class LogReader {
         var time: Date
     }
 
-    private struct Cursor {
+    struct Cursor {
         var offset: UInt64 = 0
         var rest = Data()
         var modified = Date.distantPast
@@ -157,15 +186,21 @@ final class LogReader {
         var count = 0
     }
 
-    private let home: URL
+    let home: URL
     private let ignored: String
-    private var cursors: [String: Cursor] = [:]
+    var cursors: [String: Cursor] = [:]
     private var usage: [String: Usage] = [:]
-    private var sessions: [String: Session] = [:]
+    var sessions: [String: Session] = [:]
     private var codexLeft: Left?
     private var limitsSeen = Date.distantPast
     private var seenGemini: Set<String> = []
-    private var opened: [String: Date] = [:]
+    var opened: [String: Date] = [:]
+    /// The last sums of tools that keep no single answers.
+    var sums: [String: Tokens] = [:]
+    /// Where editors keep the tasks of their AI extensions, looked up now and then.
+    var shelves: (found: [(Tool, URL)], date: Date) = ([], .distantPast)
+    /// The tools of this Mac by the names of their programs, looked up once an hour.
+    private var apps: (tools: [Tool], others: [String], date: Date) = ([], [], .distantPast)
     static let antigravity = ["antigravity", "antigravity-ide", "antigravity-cli", "antigravity-acp"]
     static let claudeApp = "Library/Application Support/Claude/local-agent-mode-sessions"
     static let cursorLog = "Library/Application Support/Kavra/cursor.jsonl"
@@ -222,6 +257,7 @@ final class LogReader {
             for spend in book.spends { record(spend.key, .opencode, spend.date, spend.tokens) }
             for session in book.sessions { sessions["opencode:" + session.id] = session }
         }
+        agents(since: oldest, now: now)
         for (key, session) in sessions where session.tool == .antigravity { sessions[key]?.done = now.timeIntervalSince(session.date) > 45 }
         usage = usage.filter { $0.value.day >= oldest }
 
@@ -239,7 +275,14 @@ final class LogReader {
                 result.last[item.tool] = max(result.last[item.tool] ?? .distantPast, item.time)
             }
         }
-        result.found = Tool.allCases.filter { tool in result.spent[tool] != nil || tool.homes.contains { FileManager.default.fileExists(atPath: home.appendingPathComponent($0).path) } }
+        if now.timeIntervalSince(apps.date) > 3600 {
+            let silent = Agents.silent.filter { name, folder in
+                Agents.installed(name, home: home) || (!folder.isEmpty && FileManager.default.fileExists(atPath: home.appendingPathComponent(folder).path))
+            }
+            apps = (Tool.allCases.filter { Agents.installed($0.title, home: home) }, silent.map(\.0), now)
+        }
+        result.others = apps.others
+        result.found = Tool.allCases.filter { tool in result.spent[tool] != nil || apps.tools.contains(tool) || shelves.found.contains { $0.0 == tool } || tool.homes.contains { FileManager.default.fileExists(atPath: home.appendingPathComponent($0).path) } }
         result.sessions = sessions.values
             .filter { !$0.prompt.isEmpty && $0.cwd != ignored }
             .sorted { $0.date > $1.date }
@@ -292,7 +335,7 @@ final class LogReader {
         return found
     }
 
-    private func logs(in root: URL, since: Date) -> [(url: URL, modified: Date)] {
+    func logs(in root: URL, since: Date) -> [(url: URL, modified: Date)] {
         let keys: [URLResourceKey] = [.contentModificationDateKey]
         guard let walker = FileManager.default.enumerator(at: root, includingPropertiesForKeys: keys) else { return [] }
         var found: [(url: URL, modified: Date)] = []
@@ -303,7 +346,7 @@ final class LogReader {
         return found.sorted { $0.modified < $1.modified }
     }
 
-    private func scan(_ url: URL, tool: Tool, modified: Date) {
+    func scan(_ url: URL, tool: Tool, modified: Date) {
         let path = url.path
         var cursor = cursors[path] ?? Cursor()
         guard modified != cursor.modified else { return }
@@ -354,6 +397,7 @@ final class LogReader {
             gemini(set ?? [row], url: url)
         case .copilot: copilot(row, url: url)
         case .antigravity, .cursor, .opencode: break
+        default: self.line(row, url: url, tool: tool, cursor: &cursor)
         }
     }
 
@@ -529,7 +573,7 @@ final class LogReader {
         sessions[url.path] = session
     }
 
-    private func record(_ key: String, _ tool: Tool, _ time: Date, _ tokens: Tokens) {
+    func record(_ key: String, _ tool: Tool, _ time: Date, _ tokens: Tokens) {
         let day = usage[key]?.day ?? calendar.startOfDay(for: time)
         usage[key] = Usage(tool: tool, day: day, tokens: tokens, time: time)
     }
@@ -552,7 +596,7 @@ final class LogReader {
         return result
     }
 
-    private func plainText(_ content: Any?) -> String {
+    func plainText(_ content: Any?) -> String {
         let parts: [String]
         if let text = content as? String {
             parts = [text]
@@ -562,12 +606,12 @@ final class LogReader {
         return parts.filter { !$0.hasPrefix("<") }.joined(separator: "\n")
     }
 
-    private func date(_ value: Any?) -> Date {
+    func date(_ value: Any?) -> Date {
         guard let text = value as? String else { return .distantPast }
         return precise.date(from: text) ?? plain.date(from: text) ?? .distantPast
     }
 
-    private func int(_ value: Any?) -> Int {
+    func int(_ value: Any?) -> Int {
         (value as? NSNumber)?.intValue ?? 0
     }
 }

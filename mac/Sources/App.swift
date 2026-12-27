@@ -16,6 +16,10 @@ enum Main {
             print(Danger.check(file))
             return
         }
+        if CommandLine.arguments.contains("--agents"), let home = CommandLine.arguments.last {
+            print(Agents.trial(home))
+            return
+        }
         if CommandLine.arguments.contains(Guard.flag) {
             return FileHandle.standardOutput.write(Guard.answer(to: FileHandle.standardInput.readDataToEndOfFile()))
         }

@@ -190,9 +190,9 @@ private struct NotchPage: View {
             RoundedRectangle(cornerRadius: 12).fill(LinearGradient(colors: [Color(red: 0.16, green: 0.2, blue: 0.31), Color(red: 0.29, green: 0.25, blue: 0.33)], startPoint: .topLeading, endPoint: .bottomTrailing))
             let badges = store.badges
             HStack(spacing: 0) {
-                HStack { if let first = badges.first { Badge(tool: first.tool, left: first.left) } }.frame(width: CGFloat(max(1, badges.count - 1)) * Badge.width, alignment: .trailing)
+                HStack { if let first = badges.first { first } }.frame(width: CGFloat(max(1, badges.count - 1)) * Badge.width, alignment: .trailing)
                 Color.clear.frame(width: 150)
-                HStack(spacing: 0) { ForEach(badges.dropFirst(), id: \.tool) { Badge(tool: $0.tool, left: $0.left) } }.frame(width: CGFloat(max(1, badges.count - 1)) * Badge.width, alignment: .leading)
+                HStack(spacing: 0) { ForEach(badges.dropFirst(), id: \.tool) { $0 } }.frame(width: CGFloat(max(1, badges.count - 1)) * Badge.width, alignment: .leading)
             }
             .padding(.horizontal, 8)
             .frame(height: 32)
@@ -201,7 +201,7 @@ private struct NotchPage: View {
         .frame(height: 74)
         .padding(.bottom, 8)
         .accessibilityHidden(true)
-        Setting(title: L("Today's tokens", "Bugünkü token"), note: L("Beside the notch. It grows while your AI tools work.", "Çentiğin yanında yazar, yapay zeka araçların çalıştıkça artar.")) {
+        Setting(title: L("Today's tokens", "Bugünkü token"), note: L("Beside the sign of each tool. It grows while the tool works.", "Her aracın kendi simgesinin yanında yazar, araç çalıştıkça artar.")) {
             Flip(title: L("Today's tokens", "Bugünkü token"), on: store.tokensOn) { store.tokensOn.toggle() }
         }
         Setting(title: L("What is left of my limits", "Kalan limitlerim"), note: L("Kavra never asks you to sign in. The percentage shows up if Claude Code or Codex is already signed in on this Mac.", "Kavra senden giriş yapmanı istemez. Claude Code ya da Codex bu Mac'te zaten açıksa yüzde görünür.")) {
@@ -274,7 +274,7 @@ private struct ToolsPage: View {
                     Text(tool.counted)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
-                cell(short(shot.today[tool]?.fresh ?? 0, turkish: turkish), strong: true)
+                cell((store.amount(tool).guess ? "≈" : "") + short(store.amount(tool).tokens, turkish: turkish), strong: true)
                 cell(short(shot.spent[tool] ?? 0, turkish: turkish))
                 cell(shot.last[tool].map { since($0) } ?? "–")
                 cell(store.lefts(of: tool).first?.least().map(percent) ?? "–")
@@ -282,9 +282,10 @@ private struct ToolsPage: View {
             .font(.system(size: 13, weight: .medium)).foregroundStyle(Color.light).frame(height: 32)
             .overlay(alignment: .bottom) { Rectangle().fill(Color.light.opacity(0.07)).frame(height: 1) }
         }
+        if !shot.others.isEmpty { words(L("Also on this Mac, but they write no count anywhere: ", "Bu Mac'te bunlar da var ama sayılarını hiçbir yere yazmıyorlar: ") + shot.others.joined(separator: ", ") + ".").padding(.top, 12) }
         if let text = store.spent.text { words(L("Claude's limit: ", "Claude limitin: ") + text + ".").padding(.top, 12) }
-        words(L("Tokens are read from the logs that coding tools keep on this Mac, every 3 seconds. The chat apps of Claude, ChatGPT and Gemini keep no count, and neither does work in the cloud, so what you write there does not add tokens here. It does lower the limit, and that is why Kavra shows how full the limit is too.",
-                "Token'lar, kod araçlarının bu Mac'te tuttuğu kayıtlardan 3 saniyede bir okunur. Claude, ChatGPT ve Gemini'ın sohbet uygulamaları sayı tutmaz, bulutta yapılan iş de buraya yazılmaz. O yüzden orada yazdıkların token'ı artırmaz ama limiti düşürür. Kavra bu yüzden limitin ne kadar dolduğunu da gösterir."))
+        words(L("Tokens are read from the logs that coding tools keep on this Mac, when one of them writes something. The chat apps of Claude, ChatGPT and Gemini keep no count, and neither does work in the cloud, so what you write there does not add tokens here. It does lower the limit, so for Claude Kavra guesses the tokens from that and puts ≈ in front.",
+                "Token'lar, kod araçlarının bu Mac'te tuttuğu kayıtlardan, araç bir şey yazdığı anda okunur. Claude, ChatGPT ve Gemini'ın sohbet uygulamaları sayı tutmaz, bulutta yapılan iş de buraya yazılmaz. O yüzden orada yazdıkların token'ı artırmaz ama limiti düşürür. Kavra Claude için token'ı bundan tahmin eder ve önüne ≈ koyar."))
             .padding(.top, 4)
         Setting(title: L("Read the limits now", "Limitleri şimdi oku"), note: store.planSeen == .distantPast ? nil : L("Last read ", "Son okuma: ") + since(store.planSeen)) {
             Button(L("Read", "Oku")) { store.refreshPlan(now: true) }.buttonStyle(Pill(strong: false))

@@ -38,11 +38,51 @@ struct Share: Codable, Equatable {
     private var reset = Date.distantPast
     /// The five hour limit moves soonest, so it shows that a chat was counted.
     private var five: Left.Window?
+    /// How much of the five hour limits went on each day.
+    private var fives: [Date: Int]?
+    /// How many tokens one percent of the five hour limit is, once this Mac has seen it.
+    private var rate: Int?
+    /// The day, the percent and the tokens where measuring that began.
+    private var since: Since?
+
+    private struct Since: Codable, Equatable {
+        var day: Date, percent: Int, tokens: Int
+    }
+
+    /// Nobody outside Anthropic knows the real number. For Pro, people have measured about 44,000 tokens in five hours.
+    private static let usual = 440
 
     static func load() -> Share { UserDefaults.standard.data(forKey: "share").flatMap { try? JSONDecoder().decode(Share.self, from: $0) } ?? Share() }
     func save() { UserDefaults.standard.set(try? JSONEncoder().encode(self), forKey: "share") }
 
-    mutating func read(_ left: Left, at date: Date = Date()) {
+    /// `counted` are the tokens of Claude Code on this Mac today. Where they alone moved the limit, they show what a percent is worth.
+    private mutating func hours(_ left: Left, _ counted: Int, _ date: Date) {
+        guard let window = left.five else { return }
+        let today = Calendar.current.startOfDay(for: date), used = 100 - window.now(date), next = window.reset ?? .distantPast
+        let more: Int
+        if let five, let reset = five.reset {
+            more = abs(next.timeIntervalSince(reset)) < 1800 ? max(0, used - (100 - five.left)) : used
+        } else {
+            // Seen for the first time: it is of today if these five hours began today.
+            more = Calendar.current.isDate(next.addingTimeInterval(-5 * 3600), inSameDayAs: date) ? used : 0
+        }
+        let sum = (fives?[today] ?? 0) + more
+        fives = [today: sum]
+        guard let since, since.day == today, counted >= since.tokens else { return self.since = Since(day: today, percent: sum, tokens: counted) }
+        guard sum >= since.percent + 5 else { return }
+        // Chats in between only make it look smaller, so the largest is nearest to the truth.
+        rate = max(rate ?? Self.usual, min(50_000, (counted - since.tokens) / (sum - since.percent)))
+        self.since = Since(day: today, percent: sum, tokens: counted)
+    }
+
+    /// Claude's tokens of today with everything that leaves no count here, or nothing when the counted ones are more.
+    func guess(_ counted: Int, _ date: Date = Date()) -> Int? {
+        let tokens = (fives?[Calendar.current.startOfDay(for: date)] ?? 0) * (rate ?? Self.usual)
+        return tokens > counted + counted / 10 ? tokens : nil
+    }
+
+    mutating func read(_ left: Left, counted: Int, at date: Date = Date()) {
+        hours(left, counted, date)
         five = left.five
         guard let week = left.week else { return }
         let now = 100 - week.now(date), next = week.reset ?? .distantPast
@@ -68,6 +108,51 @@ struct Share: Codable, Equatable {
 
     /// "5 hour limit 58% used, weekly 31%, chats included"
     var text: String? { used.map { L("5 hour limit \(percent(now())) used, weekly \(percent($0)), chats included", "5 saatlik limit \(percent(now())), haftalık \(percent($0)) dolu, sohbetler dahil") } }
+}
+
+/// When a five hour limit will be full if it goes on like in the last hour. The same as in windows/core/src/limits.rs.
+struct Pace {
+    private var seen: [(date: Date, used: Int)] = []
+    private var reset = Date.distantPast
+
+    mutating func read(_ five: Left.Window, at now: Date = Date()) {
+        let used = 100 - five.now(now), next = five.reset ?? .distantPast
+        if abs(next.timeIntervalSince(reset)) > 1800 || (seen.last?.used ?? 0) > used { seen = [] }
+        reset = next
+        seen.append((now, used))
+        if seen.count > 2, seen[seen.count - 2].date.timeIntervalSince(seen[seen.count - 3].date) < 60 { seen.remove(at: seen.count - 2) }
+        seen.removeAll { now.timeIntervalSince($0.date) > 3600 }
+    }
+
+    /// Only when it would be full before it renews.
+    var full: Date? {
+        guard let first = seen.first, let last = seen.last, last.used < 100, last.used >= first.used + 2, last.date.timeIntervalSince(first.date) >= 600 else { return nil }
+        let date = last.date.addingTimeInterval(Double(100 - last.used) * last.date.timeIntervalSince(first.date) / Double(last.used - first.used))
+        return date < reset ? date : nil
+    }
+
+    static func text(_ name: String, _ date: Date) -> String {
+        L("At this pace \(name)'s limit is full at \(Left.clock(date))", "Bu hızla \(name) limiti \(Left.clock(date)) gibi dolar")
+    }
+
+    /// For the check: a percent each minute, then too slow, then new hours.
+    static var trial: String {
+        let start = Date(timeIntervalSince1970: 1_800_000_000)
+        func window(_ used: Int, _ hours: Double = 5) -> Left.Window { Left.Window(left: 100 - used, reset: start.addingTimeInterval(hours * 3600)) }
+        var fast = Pace(), slow = Pace()
+        for minute in 0...20 { fast.read(window(10 + minute), at: start.addingTimeInterval(Double(minute) * 60)) }
+        let first = fast.full.map { Int($0.timeIntervalSince(start) / 60) } ?? -1
+        slow.read(window(10), at: start)
+        slow.read(window(12), at: start.addingTimeInterval(3600))
+        fast.read(window(2, 10), at: start.addingTimeInterval(1300))
+        var share = Share()
+        let noon = Calendar.current.startOfDay(for: Date()).addingTimeInterval(43_200)
+        func left(_ used: Int, _ hours: Double) -> Left { Left(name: "Claude", five: Left.Window(left: 100 - used, reset: noon.addingTimeInterval(hours * 3600))) }
+        share.read(left(20, 2), counted: 0, at: noon)
+        let guess = share.guess(0, noon) ?? 0
+        share.read(left(30, 2), counted: 30_000, at: noon.addingTimeInterval(3600))
+        return "\(first) \(slow.full == nil) \(fast.full == nil) \(guess) \(share.guess(9000, noon) ?? 0) \(share.guess(100_000, noon) == nil)"
+    }
 }
 
 func percent(_ value: Int) -> String { L("\(value)%", "%\(value)") }

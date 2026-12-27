@@ -143,11 +143,54 @@ final class Store: ObservableObject {
         }
     }
 
-    var badges: [(tool: Tool, left: Int)] {
-        guard limitsOn else { return [] }
-        return [Tool.claude, .codex, .antigravity].compactMap { tool in
-            lefts(of: tool).first?.least().map { (tool, $0) }
+    /// The tokens of a tool today, and whether they are only a guess.
+    func amount(_ tool: Tool) -> (tokens: Int, guess: Bool) {
+        let counted = snapshot.today[tool]?.fresh ?? 0
+        if tool == .claude, plan != nil, let guess = spent.guess(counted) { return (guess, true) }
+        return (counted, false)
+    }
+
+    /// The tools with tokens this week or a known limit, the busiest first.
+    var busy: [Tool] {
+        Array(Tool.allCases.filter { snapshot.spent[$0] != nil || amount($0).tokens > 0 || !lefts(of: $0).isEmpty }
+            .sorted { (amount($0).tokens, snapshot.spent[$0] ?? 0) > (amount($1).tokens, snapshot.spent[$1] ?? 0) }.prefix(8))
+    }
+
+    /// The other AI tools on this Mac: those that rest, and those that never write a count.
+    var quiet: (rest: [String], silent: [String]) {
+        let busy = busy
+        return (snapshot.found.filter { !busy.contains($0) }.map(\.title), snapshot.others)
+    }
+
+    /// Every number stands beside the sign of its own tool.
+    var badges: [Badge] {
+        Array(busy.compactMap { tool -> Badge? in
+            let (tokens, guess) = amount(tool)
+            let some = tokensOn && tokens > 0 && (limitsOn || !guess)
+            let left = limitsOn ? lefts(of: tool).first?.least() : nil
+            guard some || left != nil else { return nil }
+            return Badge(tool: tool, left: left, tokens: some ? (guess ? "≈" : "") + short(tokens, turkish: turkish) : nil)
+        }.prefix(3))
+    }
+
+    private var paces: [Tool: Pace] = [:]
+    private var warned: [Tool: Date] = [:]
+    @Published private(set) var full: [Tool: Date] = [:]
+
+    private func pace() {
+        var next: [Tool: Date] = [:]
+        for tool in Tool.allCases {
+            guard let five = lefts(of: tool).first?.five else { continue }
+            paces[tool, default: Pace()].read(five)
+            guard let date = paces[tool]?.full else { continue }
+            next[tool] = date
+            // Said once for each five hours, while there is still time to do something about it.
+            if limitsOn, date.timeIntervalSinceNow < 1800, warned[tool] != five.reset {
+                warned[tool] = five.reset
+                tell(Pace.text(lefts(of: tool).first?.name ?? tool.title, date))
+            }
         }
+        if next != full { full = next }
     }
     private var awake: NSObjectProtocol?
     @Published var shelf: [URL] = (UserDefaults.standard.stringArray(forKey: "shelf") ?? []).map { URL(fileURLWithPath: $0) } {
@@ -242,7 +285,7 @@ final class Store: ObservableObject {
     /// The tokens of today need nobody to sign in anywhere, so they stand beside the notch even when no limit is known.
     var tallied: Bool { tokensOn && snapshot.total > 0 }
     var resting: Bool { mode == .closed && !lively && badges.isEmpty && !tallied }
-    var counts: Bool { tallied || (badges.isEmpty && lively) }
+    var counts: Bool { badges.isEmpty && (tallied || lively) }
     /// The first limit stands left of the notch and the others right of it.
     private func reach(lively: Bool, counts: Bool) -> CGFloat {
         let sign = notch.height + 1
@@ -261,7 +304,7 @@ final class Store: ObservableObject {
         case .closed: return CGSize(width: notch.width + side * 2, height: notch.height + 3)
         case .peek: return CGSize(width: notch.width + wing * 2 + 40, height: notch.height + 40)
         case .home:
-let rowsOfWork = max(CGFloat(snapshot.recent(Self.jobs).count) * 40 + 24, CGFloat(snapshot.found.count) * 23 + (plan == nil ? 120 : 154), 120)
+let rowsOfWork = max(CGFloat(snapshot.recent(Self.jobs).count) * 40 + 24, CGFloat(max(1, busy.count)) * 23 + (quiet.rest.isEmpty && quiet.silent.isEmpty ? 0 : 23) + (plan == nil ? 120 : 154), 120)
             let rows = CGFloat(max(1, (quotes.count + 3) / 4))
             let prices: CGFloat = marketOn ? rows * 40 + 30 : 0
             let rest: CGFloat = (showsSong == nil ? 0 : 50) + (shelf.isEmpty ? 0 : 68)
@@ -302,14 +345,33 @@ let rowsOfWork = max(CGFloat(snapshot.recent(Self.jobs).count) * 40 + 24, CGFloa
         else if !UserDefaults.standard.bool(forKey: "toured") { later(1.2) { if self.mode == .closed { self.startTour() } } }
     }
 
+    /// The logs are read when macOS says that one was written, and now and then because time passes too.
     private func refresh() {
         queue.async { [weak self] in
             guard let self else { return }
-            let next = self.reader.read()
-            DispatchQueue.main.async { self.receive(next) }
-            self.queue.asyncAfter(deadline: .now() + (next.now > 0 ? 1.5 : 3)) { self.refresh() }
+            self.watcher = Watcher(Agents.places(FileManager.default.homeDirectoryForCurrentUser), on: self.queue) { [weak self] in self?.look(in: 0.4) }
+            self.look(in: 0)
         }
     }
+
+    /// Only the soonest look that was asked for happens. Runs on the queue of the logs.
+    private func look(in seconds: Double) {
+        let date = max(Date().addingTimeInterval(seconds), looked.addingTimeInterval(1.5))
+        guard date < coming else { return }
+        coming = date
+        queue.asyncAfter(deadline: .now() + max(0, date.timeIntervalSinceNow)) { [weak self] in
+            guard let self, self.coming == date else { return }
+            self.looked = Date()
+            self.coming = .distantFuture
+            let next = self.reader.read()
+            DispatchQueue.main.async { self.receive(next) }
+            self.look(in: next.now > 0 ? 5 : 30)
+        }
+    }
+
+    private var watcher: Watcher?
+    private var looked = Date.distantPast
+    private var coming = Date.distantFuture
 
     private func receive(_ next: Snapshot) {
         let before = side
@@ -741,6 +803,7 @@ let rowsOfWork = max(CGFloat(snapshot.recent(Self.jobs).count) * 40 + 24, CGFloa
         if next != quotas { quotas = next }
         resize(size)
         warn()
+        pace()
         later(60) { self.keepLimits() }
     }
 
@@ -790,7 +853,7 @@ let rowsOfWork = max(CGFloat(snapshot.recent(Self.jobs).count) * 40 + 24, CGFloa
             DispatchQueue.main.async {
                 guard let found else { return }
                 self.plan = found
-                self.spent.read(found)
+                self.spent.read(found, counted: self.snapshot.today[.claude]?.fresh ?? 0)
                 self.spent.save()
                 self.planSeen = Date()
                 self.resize(self.size)

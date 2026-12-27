@@ -85,11 +85,50 @@ enum OpenCode {
     static let log = ".local/share/opencode/opencode.db"
 
     static func read(_ url: URL, since: Date) -> (spends: [Spend], sessions: [Session])? {
-        guard let base = Base(url) else { return nil }
+        Base(url).flatMap { pages($0, since: since, tool: .opencode) }
+    }
+
+    /// The tokens and the work in the book of OpenCode, or of Kilo, which is built on it.
+    static func pages(_ base: Base, since: Date, tool: Tool) -> (spends: [Spend], sessions: [Session])? {
+        let found = newer(base, since: since, tool: tool)
+        if let found, !found.spends.isEmpty || !found.sessions.isEmpty { return found }
+        return older(base, since: since, tool: tool) ?? found
+    }
+
+    private static func tokens(_ raw: JSON) -> Tokens {
+        func count(_ value: Any?) -> Int { (value as? NSNumber)?.intValue ?? 0 }
+        let cache = raw["cache"] as? JSON
+        return Tokens(input: count(raw["input"]) + count(cache?["write"]), output: count(raw["output"]) + count(raw["reasoning"]), cached: count(cache?["read"]))
+    }
+
+    /// The tables of earlier versions, where the role stands in the message and the words in its parts.
+    private static func older(_ base: Base, since: Date, tool: Tool) -> (spends: [Spend], sessions: [Session])? {
+        let start = Int64(since.timeIntervalSince1970 * 1000)
+        var said: [String: String] = [:], spends: [Spend] = [], sessions: [String: Session] = [:]
+        _ = base.ask("SELECT p.message_id, p.data FROM part p JOIN message m ON m.id = p.message_id WHERE m.time_created >= ? AND json_extract(m.data, '$.role') = 'user' ORDER BY p.id", start) { row in
+            let part = row.json(1)
+            if said[row.text(0)] == nil, part["type"] as? String == "text", let text = part["text"] as? String { said[row.text(0)] = text }
+        }
+        let good = base.ask("SELECT m.id, m.session_id, m.time_created, m.data, COALESCE(s.directory, ''), s.parent_id IS NULL FROM message m LEFT JOIN session s ON s.id = m.session_id WHERE m.time_created >= ? ORDER BY m.time_created", start) { row in
+            let data = row.json(3), id = row.text(0), talk = row.text(1), time = Date(timeIntervalSince1970: Double(row.number(2)) / 1000)
+            if let raw = data["tokens"] as? JSON { spends.append(Spend(key: "\(tool.rawValue):\(id)", date: time, tokens: tokens(raw))) }
+            guard row.number(5) == 1 else { return }
+            var session = sessions[talk] ?? Session(tool: tool, id: talk, cwd: row.text(4))
+            session.date = max(session.date, time)
+            if data["role"] as? String == "user" {
+                if let text = said[id] { session.begin(text, at: time) }
+            } else {
+                session.done = data["finish"] as? String == "stop" || (data["finish"] == nil && (data["time"] as? JSON)?["completed"] != nil)
+            }
+            sessions[talk] = session
+        }
+        return good ? (spends, Array(sessions.values)) : nil
+    }
+
+    private static func newer(_ base: Base, since: Date, tool: Tool) -> (spends: [Spend], sessions: [Session])? {
         let start = Int64(since.timeIntervalSince1970 * 1000)
         var spends: [Spend] = []
         var events: [(time: Int64, session: String, folder: String, change: (inout Session, Date) -> Void)] = []
-        func count(_ value: Any?) -> Int { (value as? NSNumber)?.intValue ?? 0 }
         let first = base.ask("""
             SELECT m.id, m.session_id, m.type, m.time_created, m.data, s.directory FROM session_message m JOIN session_v2 s ON s.id = m.session_id
             WHERE m.time_created >= ? AND s.parent_id IS NULL AND m.type IN ('user', 'assistant', 'idle')
@@ -105,9 +144,7 @@ enum OpenCode {
         guard first else { return nil }
         _ = base.ask("SELECT id, time_created, data FROM session_message WHERE time_created >= ? AND type IN ('assistant', 'compaction')", start) { row in
             guard let raw = row.json(2)["tokens"] as? JSON else { return }
-            let cache = raw["cache"] as? JSON
-            let tokens = Tokens(input: count(raw["input"]) + count(cache?["write"]), output: count(raw["output"]) + count(raw["reasoning"]), cached: count(cache?["read"]))
-            spends.append(Spend(key: "opencode:" + row.text(0), date: Date(timeIntervalSince1970: Double(row.number(1)) / 1000), tokens: tokens))
+            spends.append(Spend(key: tool.rawValue + ":" + row.text(0), date: Date(timeIntervalSince1970: Double(row.number(1)) / 1000), tokens: tokens(raw)))
         }
         _ = base.ask("SELECT p.session_id, p.time_created, p.data, s.directory FROM session_part p JOIN session_v2 s ON s.id = p.session_id WHERE p.time_created >= ? AND s.parent_id IS NULL AND p.type = 'tool'", start) { row in
             let data = row.json(2)
@@ -119,7 +156,7 @@ enum OpenCode {
         }
         var sessions: [String: Session] = [:]
         for event in events.sorted(by: { $0.time < $1.time }) {
-            var session = sessions[event.session] ?? Session(tool: .opencode, id: event.session, cwd: event.folder)
+            var session = sessions[event.session] ?? Session(tool: tool, id: event.session, cwd: event.folder)
             event.change(&session, Date(timeIntervalSince1970: Double(event.time) / 1000))
             sessions[event.session] = session
         }

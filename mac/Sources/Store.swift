@@ -229,12 +229,13 @@ final class Store: ObservableObject {
         }
         Consent.first(.board) {
             self.clipsOn = true
-            self.clips.start()
+            self.clips.start(fresh: true)
         }
     }
 
     func showClips() {
         guard clipsOn else { return }
+        clips.check()
         if mode == .clips { return change(.closed) }
         guard [.closed, .peek, .home].contains(mode) else { return }
         // Called with the keys, the mouse is somewhere else and needs time to come.
@@ -370,7 +371,9 @@ let rowsOfWork = max(CGFloat(snapshot.recent(Self.jobs).count) * 40 + 24, CGFloa
         case .phone: return CGSize(width: 460, height: notch.height + 236)
         case .knock: return CGSize(width: 500, height: notch.height + 284)
         case .door: return CGSize(width: 540, height: notch.height + (asks.first.map { DoorView.height($0, doorPage) } ?? 120))
-        case .clips: return CGSize(width: 480, height: notch.height + (clips.all.isEmpty ? 110 : 62 + CGFloat(min(8, clips.all.count)) * 32))
+        case .clips:
+            let hold: CGFloat = clips.hold == nil ? 0 : 96
+            return CGSize(width: 480, height: notch.height + hold + (clips.all.isEmpty ? (hold > 0 ? 54 : 110) : 62 + CGFloat(min(hold > 0 ? 5 : 8, clips.all.count)) * 32))
         case .changes: return CGSize(width: 560, height: notch.height + (changed.map(ChangeView.height) ?? 120))
         case .news: return CGSize(width: 520, height: notch.height + NewsView.height(release))
         case .tour: return CGSize(width: TourView.size(tour).width, height: notch.height + TourView.size(tour).height)
@@ -633,7 +636,7 @@ let rowsOfWork = max(CGFloat(snapshot.recent(Self.jobs).count) * 40 + 24, CGFloa
         alert.informativeText = L("It looks like 123456789:AAH… You can also paste the whole message with ⌘V.", "123456789:AAH… gibi görünür. Mesajın tamamını ⌘V ile de yapıştırabilirsin.")
         let field = NSTextField(frame: NSRect(x: 0, y: 0, width: 400, height: 24))
         field.placeholderString = "123456789:AAH…"
-        field.stringValue = Telegram.token(in: NSPasteboard.general.string(forType: .string) ?? "") ?? ""
+        field.stringValue = Telegram.token(in: Clips.now { $0.string(forType: .string) } ?? "") ?? ""
         alert.accessoryView = field
         alert.addButton(withTitle: L("Connect", "Bağla"))
         alert.addButton(withTitle: L("Cancel", "Vazgeç"))

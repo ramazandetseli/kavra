@@ -45,7 +45,7 @@ import SwiftUI
                         lock.lock()
                         waiting = false
                         lock.unlock()
-                        try? "clips \(store.clips.all.count) \(store.clips.all.first?.text ?? "-")".write(to: folder.appendingPathComponent("clips.txt"), atomically: true, encoding: .utf8)
+                        try? "\(store.clips.hold.map { "\($0)" } ?? "free") clips \(store.clips.all.count) \(store.clips.all.first?.text ?? "-")".write(to: folder.appendingPathComponent("clips.txt"), atomically: true, encoding: .utf8)
                     }
                 }
                 try? String(format: "%.1f", now).write(to: file, atomically: true, encoding: .utf8)

@@ -24,25 +24,60 @@ final class Clips: ObservableObject {
 
     var on: Bool { timer != nil }
 
-    /// macOS can keep other apps' copies from Kavra. Then there is nothing to show, and the person should know why.
-    static var refused: Bool {
+    /// Why nothing new arrives: macOS asks at every single copy, or it never hands them over.
+    enum Hold { case asks, never }
+    @Published private(set) var hold: Hold?
+    /// A read is on its way. While macOS asks the person, it waits for the answer.
+    private var reading = false
+    private var turn = 0
+
+    /// What macOS says about reading copies of other apps: 0 not decided, 1 ask, 2 always, 3 never. Older versions have no such rule.
+    private static var rule: Int? {
         let board = NSPasteboard.general
-        guard board.responds(to: Selector(("accessBehavior"))) else { return false }
-        return (board.value(forKey: "accessBehavior") as? NSNumber)?.intValue == 3
+        guard board.responds(to: Selector(("accessBehavior"))) else { return nil }
+        return (board.value(forKey: "accessBehavior") as? NSNumber)?.intValue
     }
 
-    func start() {
+    /// macOS has asked once already. Kavra does not make it ask again at every copy.
+    private static var asked: Bool {
+        get { UserDefaults.standard.bool(forKey: "clipsAsked") }
+        set { UserDefaults.standard.set(newValue, forKey: "clipsAsked") }
+    }
+
+    private static var state: Hold? {
+        guard let rule, rule != 2 else { return nil }
+        return rule == 3 ? .never : asked ? .asks : nil
+    }
+
+    /// `fresh` when the person has just switched it on. Then the copy that is there now is read, and if macOS wants to ask, it asks now.
+    func start(fresh: Bool = false) {
         guard !on else { return }
-        seen = NSPasteboard.general.changeCount
+        if fresh { Self.asked = false }
+        seen = fresh ? -1 : NSPasteboard.general.changeCount
+        hold = Self.state
         // Asking for the number of the last copy costs next to nothing. The copy itself is read only when that number has changed.
         let timer = Timer(timeInterval: 1, repeats: true) { [weak self] _ in self?.look() }
         timer.tolerance = 0.5
         RunLoop.main.add(timer, forMode: .common)
         self.timer = timer
         listen()
+        if fresh { look() }
+    }
+
+    /// The person may have changed the rule in System Settings.
+    func check() {
+        guard on, !reading, hold != nil else { return }
+        hold = Self.state
+        if hold == nil { seen = -1 }
+    }
+
+    static func openSettings() {
+        URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Pasteboard").map { _ = NSWorkspace.shared.open($0) }
     }
 
     func stop() {
+        turn += 1
+        hold = nil
         timer?.invalidate()
         timer = nil
         all = []
@@ -52,12 +87,56 @@ final class Clips: ObservableObject {
     }
 
     private func look() {
-        let board = NSPasteboard.general
-        guard board.changeCount != seen else { return }
-        seen = board.changeCount
-        let types = board.types ?? []
-        guard Self.open(types), let text = board.string(forType: .string) else { return }
-        add(text)
+        guard !reading else { return }
+        let count = NSPasteboard.general.changeCount
+        guard count != seen else { return }
+        seen = count
+        let state = Self.state
+        if hold != state { hold = state }
+        guard state == nil else { return }
+        reading = true
+        let turn = turn
+        // Never on the main thread: macOS may ask the person first, and until there is an answer the read does not come back.
+        Self.read(count) { text, slow in
+            self.reading = false
+            if slow, let rule = Self.rule, rule != 2 { Self.asked = true }
+            guard self.on, turn == self.turn else { return }
+            self.hold = Self.state
+            if let text { self.add(text) }
+        }
+    }
+
+    private static func read(_ count: Int, then: @escaping (String?, Bool) -> Void) {
+        Thread.detachNewThread {
+            autoreleasepool {
+                let board = NSPasteboard.general
+                let start = Date()
+                var text = open(board.types ?? []) ? board.string(forType: .string) : nil
+                // Something else was copied meanwhile, maybe a password. That one is looked at from the start.
+                if board.changeCount != count { text = nil }
+                let slow = Date().timeIntervalSince(start) > 0.7
+                DispatchQueue.main.async { then(text, slow) }
+            }
+        }
+    }
+
+    /// The copy that is there now, for something the person has just pressed. If macOS asks first, Kavra goes on without it.
+    static func now<Value>(_ get: @escaping (NSPasteboard) -> Value?) -> Value? {
+        guard state == nil else { return nil }
+        final class Box { var value: Value? }
+        let box = Box(), done = DispatchSemaphore(value: 0)
+        Thread.detachNewThread {
+            autoreleasepool {
+                let value = get(NSPasteboard.general)
+                box.value = value
+                done.signal()
+            }
+        }
+        guard done.wait(timeout: .now() + 0.4) == .success else {
+            if let rule, rule != 2 { asked = true }
+            return nil
+        }
+        return box.value
     }
 
     /// Password managers mark what they copy. That is never read.
@@ -126,6 +205,15 @@ final class Clips: ObservableObject {
     }
 }
 
+extension Clips.Hold {
+    var reason: String {
+        switch self {
+        case .asks: return L("macOS wants to ask you at every copy, so Kavra has stopped reading them. Set Kavra to Allow there and the list fills by itself.", "macOS her kopyada sana sormak istiyor, bu yüzden Kavra okumayı durdurdu. Orada Kavra için İzin Ver'i seç, liste kendiliğinden dolar.")
+        case .never: return L("macOS keeps the copies of other apps from Kavra. Set Kavra to Allow there and the list fills by itself.", "macOS başka uygulamalardan kopyaladıklarını Kavra'ya vermiyor. Orada Kavra için İzin Ver'i seç, liste kendiliğinden dolar.")
+        }
+    }
+}
+
 struct ClipsView: View {
     @ObservedObject var store: Store
     @ObservedObject var clips: Clips
@@ -137,9 +225,12 @@ struct ClipsView: View {
                 Spacer(minLength: 0)
                 if !clips.all.isEmpty { Button(L("Forget all", "Hepsini unut"), action: clips.clear).buttonStyle(Pill(strong: false)) }
             }
+            if let hold = clips.hold {
+                Text(hold.reason).font(.system(size: 13)).foregroundStyle(Color.dim).fixedSize(horizontal: false, vertical: true)
+                Button(L("Open System Settings", "Sistem Ayarları'nı aç"), action: Clips.openSettings).buttonStyle(Pill(strong: true))
+            }
             if clips.all.isEmpty {
-                Text(Clips.refused ? L("macOS keeps the copies of other apps from Kavra. Allow it in System Settings, Privacy & Security, Paste from Other Apps.", "macOS başka uygulamalardan kopyaladıklarını Kavra'ya vermiyor. Sistem Ayarları, Gizlilik ve Güvenlik, Diğer Uygulamalardan Yapıştır bölümünden izin ver.")
-                    : L("Nothing yet. What you copy from now on shows up here, until Kavra quits.", "Henüz bir şey yok. Bundan sonra kopyaladıkların burada görünür, Kavra kapanınca silinir."))
+                Text(clips.hold != nil ? "" : L("Nothing yet. What you copy from now on shows up here, until Kavra quits.", "Henüz bir şey yok. Bundan sonra kopyaladıkların burada görünür, Kavra kapanınca silinir."))
                     .font(.system(size: 13)).foregroundStyle(Color.dim).fixedSize(horizontal: false, vertical: true)
                 Spacer(minLength: 0)
             } else if store.posing {

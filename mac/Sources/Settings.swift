@@ -135,6 +135,23 @@ private struct Setting<Control: View>: View {
     }
 }
 
+/// Under the switch, only while macOS keeps the copies back.
+private struct ClipsHeld: View {
+    @ObservedObject var clips: Clips
+
+    var body: some View {
+        if let hold = clips.hold {
+            HStack(spacing: 14) {
+                Text(hold.reason).font(.system(size: 12)).foregroundStyle(Color.light).fixedSize(horizontal: false, vertical: true)
+                Spacer(minLength: 0)
+                Button(L("Open System Settings", "Sistem Ayarları'nı aç"), action: Clips.openSettings).buttonStyle(Pill(strong: true))
+            }
+            .padding(.vertical, 12)
+            .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in clips.check() }
+        }
+    }
+}
+
 private struct Flip: View {
     var title: String
     var on: Bool
@@ -215,6 +232,7 @@ private struct NotchPage: View {
         Setting(title: L("What I copied", "Pano geçmişi"), note: L("The last 20 texts you copied. Press ⌃⌘V anywhere and choose one. They stay in memory only and are gone when Kavra quits.", "Kopyaladığın son 20 yazı. Her yerde ⌃⌘V'ye bas, birini seç. Sadece bellekte durur, Kavra kapanınca silinir.")) {
             Flip(title: L("What I copied", "Pano geçmişi"), on: store.clipsOn, act: store.toggleClips)
         }
+        ClipsHeld(clips: store.clips)
         Setting(title: L("Music", "Müzik"), note: L("The song and its buttons, when you open the notch.", "Çentiği açınca çalan şarkı ve düğmeleri görünür.")) {
             Flip(title: L("Music", "Müzik"), on: store.musicOn, act: store.toggleMusic)
         }

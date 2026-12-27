@@ -78,10 +78,13 @@ final class Touch {
     private func put(_ text: String) {
         guard text.count > 24 || text.contains(where: \.isNewline) else { return Hands.write(text) }
         let board = NSPasteboard.general
-        let old = (board.pasteboardItems ?? []).map { item in
-            let copy = NSPasteboardItem()
-            for type in item.types { if let data = item.data(forType: type) { copy.setData(data, forType: type) } }
-            return copy
+        // Where macOS would have to ask first, the old copy is not kept.
+        let old = Clips.now { board in
+            (board.pasteboardItems ?? []).map { item in
+                let copy = NSPasteboardItem()
+                for type in item.types { if let data = item.data(forType: type) { copy.setData(data, forType: type) } }
+                return copy
+            }
         }
         board.clearContents()
         board.setString(text, forType: .string)
@@ -89,7 +92,7 @@ final class Touch {
         let mine = board.changeCount
         Hands.press((code: 9, command: true, control: false, option: false, shift: false))
         DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) {
-            guard board.changeCount == mine else { return }
+            guard let old, board.changeCount == mine else { return }
             board.clearContents()
             board.writeObjects(old)
         }

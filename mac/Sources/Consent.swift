@@ -8,21 +8,54 @@ enum Consent {
     /// `Kavra --why` only shows both, for the check script.
     static let flag = "--why"
     private static var said: [Consent] = []
+    private static var open: [Consent: Question] = [:]
 
     /// Once each time Kavra runs. After that macOS is asked straight away.
     static func first(_ what: Consent, then ask: @escaping () -> Void) {
+        if let question = open[what] { return question.show() }
         guard !said.contains(what) else { return ask() }
         said.append(what)
+        let question = Question(what) { yes in
+            open[what] = nil
+            if yes { ask() }
+        }
+        open[what] = question
         // Not in the middle of something else: everything goes on while the question waits for somebody.
-        RunLoop.main.perform(inModes: [.default]) {
-            let alert = NSAlert()
+        RunLoop.main.perform(inModes: [.default]) { question.show() }
+    }
+
+    /// A question that does not hold up the rest of Kavra: the notch and the settings go on working behind it.
+    private final class Question: NSObject {
+        private let alert = NSAlert()
+        private let done: (Bool) -> Void
+
+        init(_ what: Consent, done: @escaping (Bool) -> Void) {
+            self.done = done
+            super.init()
             alert.messageText = what.title
             alert.informativeText = what.reason
-            alert.addButton(withTitle: L("Continue", "Devam"))
-            alert.addButton(withTitle: L("Not now", "Şimdi değil"))
+            for (tag, title) in [L("Continue", "Devam"), L("Not now", "Şimdi değil")].enumerated() {
+                let button = alert.addButton(withTitle: title)
+                button.tag = tag
+                button.target = self
+                button.action = #selector(press)
+            }
+            alert.layout()
             alert.window.level = .floating
+            // It comes to the desktop where the person is.
+            alert.window.collectionBehavior = [.moveToActiveSpace, .fullScreenAuxiliary]
+            alert.window.center()
+        }
+
+        func show() {
             NSApp.activate(ignoringOtherApps: true)
-            if alert.runModal() == .alertFirstButtonReturn { ask() }
+            alert.window.makeKeyAndOrderFront(nil)
+            alert.window.orderFrontRegardless()
+        }
+
+        @objc private func press(_ button: NSButton) {
+            alert.window.orderOut(nil)
+            done(button.tag == 0)
         }
     }
 

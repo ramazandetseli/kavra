@@ -29,8 +29,10 @@ pub struct Settings {
     pub island: bool,
     /// The network, the sound and the battery beside the clock.
     pub tray: bool,
-    /// A bell that opens the notifications of Windows. Kavra reads none of them.
+    /// A bell that opens the notifications and the switches of Windows.
     pub bell: bool,
+    /// The person has read what for and wants the notifications in the panel of the bell.
+    pub notices: bool,
     /// A line at the right end that shows the desktop.
     pub desk: bool,
     /// The start button opens Kavra's own search.
@@ -90,6 +92,7 @@ impl Default for Settings {
             island: true,
             tray: true,
             bell: true,
+            notices: false,
             desk: true,
             launcher: true,
             winkey: true,

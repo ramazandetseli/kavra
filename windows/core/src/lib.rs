@@ -2,6 +2,7 @@ pub mod agents;
 pub mod air;
 pub mod alive;
 pub mod antigravity;
+pub mod calendar;
 pub mod choices;
 pub mod dock;
 pub mod door;

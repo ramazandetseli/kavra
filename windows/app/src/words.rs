@@ -1,5 +1,5 @@
 //! Everything Kavra says, in English and Turkish.
-use chrono::{DateTime, Datelike, Days, Local, TimeZone, Timelike};
+use chrono::{DateTime, Datelike, Days, Local, NaiveDate, TimeZone, Timelike};
 use kavra_core::{limits::Left, Snapshot};
 use std::cell::Cell;
 use std::sync::atomic::{AtomicU8, Ordering::Relaxed};
@@ -112,13 +112,43 @@ pub fn day_name(date: DateTime<Local>) -> &'static str {
     l(["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"], ["Paz", "Pzt", "Sal", "Çar", "Per", "Cum", "Cmt"])[weekday(date)]
 }
 
+/// 0 is Monday.
+pub fn weekday_name(at: u32) -> &'static str {
+    l(["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"], ["Pzt", "Sal", "Çar", "Per", "Cum", "Cmt", "Paz"])[at as usize % 7]
+}
+
+/// "Sunday, December 27, 2026"
+pub fn whole_date(date: NaiveDate) -> String {
+    let day = l(
+        ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"],
+        ["Pazartesi", "Salı", "Çarşamba", "Perşembe", "Cuma", "Cumartesi", "Pazar"],
+    )[date.weekday().num_days_from_monday() as usize];
+    let month = month_name(date.month0());
+    l(format!("{day}, {month} {}, {}", date.day(), date.year()), format!("{} {month} {}, {day}", date.day(), date.year()))
+}
+
+/// How far a day is from today.
+pub fn distance(days: i64) -> String {
+    match days {
+        0 => l("Today", "Bugün").into(),
+        1 => l("Tomorrow", "Yarın").into(),
+        -1 => l("Yesterday", "Dün").into(),
+        1.. => l(format!("In {days} days"), format!("{days} gün sonra")),
+        _ => l(format!("{} days ago", -days), format!("{} gün önce", -days)),
+    }
+}
+
+pub fn month_name(at: u32) -> &'static str {
+    l(
+        ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"],
+        ["Ocak", "Şubat", "Mart", "Nisan", "Mayıs", "Haziran", "Temmuz", "Ağustos", "Eylül", "Ekim", "Kasım", "Aralık"],
+    )[at as usize % 12]
+}
+
 fn month(date: DateTime<Local>, whole: bool) -> &'static str {
     let at = date.month0() as usize;
     if whole {
-        l(
-            ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"],
-            ["Ocak", "Şubat", "Mart", "Nisan", "Mayıs", "Haziran", "Temmuz", "Ağustos", "Eylül", "Ekim", "Kasım", "Aralık"],
-        )[at]
+        month_name(date.month0())
     } else {
         l(["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"], ["Oca", "Şub", "Mar", "Nis", "May", "Haz", "Tem", "Ağu", "Eyl", "Eki", "Kas", "Ara"])[at]
     }

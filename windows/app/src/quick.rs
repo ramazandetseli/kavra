@@ -1,6 +1,6 @@
 //! What a click on the network or the speaker opens: the volume of everything, or the networks around.
 use crate::air::{self, View};
-use crate::bar::{aside, Act, Bar, Spot};
+use crate::bar::{aside, Act, Bar, Spot, Under};
 use crate::paint::{font, Area, Colour, Side, AMBER, DIM, EMBER, ICE, LIGHT};
 use crate::panel::sign;
 use crate::sound::{self, Sound};
@@ -22,6 +22,10 @@ pub enum Part {
     Net,
     Sound,
     Battery,
+    /// The calendar behind the clock.
+    Time,
+    /// The notifications and the switches of Windows.
+    Bell,
 }
 
 /// What the panel and the thread behind it share.
@@ -55,6 +59,11 @@ pub struct Quick {
     /// The window that had the keyboard before.
     before: Option<HWND>,
     since: Instant,
+    /// The page of the calendar, in months from now, and the day that was pressed.
+    pub month: i32,
+    pub day: Option<chrono::NaiveDate>,
+    /// How far the list of notifications is moved.
+    pub skip: usize,
 }
 
 impl Drop for Quick {
@@ -63,6 +72,27 @@ impl Drop for Quick {
         key.iter_mut().for_each(|letter| *letter = 0);
         std::hint::black_box(&key);
     }
+}
+
+/// The calendar only needs the seconds.
+fn beat(turn: u32) {
+    while TURN.load(Relaxed) == turn {
+        news();
+        park_timeout(Duration::from_millis(1005 - u64::from(chrono::Local::now().timestamp_subsec_millis().min(999))));
+    }
+}
+
+fn gather(turn: u32) {
+    while TURN.load(Relaxed) == turn {
+        crate::center::look(|| TURN.load(Relaxed) == turn);
+        news();
+        park_timeout(Duration::from_secs(3));
+    }
+}
+
+/// Looks again at once.
+pub fn hurry() {
+    stir();
 }
 
 fn watch(part: Part, turn: u32) {
@@ -116,15 +146,34 @@ impl Bar {
         }
     }
 
+    /// Which panel the thing at this place opens.
+    pub fn part_at(&self, under: &Under, x: f32) -> Option<Part> {
+        match under {
+            Under::Tray => Some(self.tray_part(x)),
+            Under::Clock => Some(Part::Time),
+            Under::Bell => Some(Part::Bell),
+            _ => None,
+        }
+    }
+
     pub fn show_quick(&mut self, part: Part) {
         self.close_quick(false);
         self.close_all();
         let turn = TURN.fetch_add(1, Relaxed) + 1;
         *lock(&SHARED) = Shared::default();
-        self.quick = Some(Quick { part, spots: vec![], slide: None, level: None, key: String::new(), seen: false, before: None, since: Instant::now() });
+        self.quick = Some(Quick { part, spots: vec![], slide: None, level: None, key: String::new(), seen: false, before: None, since: Instant::now(), month: 0, day: None, skip: 0 });
         let thread = std::thread::spawn(move || {
-            shell::com();
-            watch(part, turn);
+            match part {
+                Part::Time => beat(turn),
+                Part::Bell => {
+                    shell::free();
+                    gather(turn)
+                }
+                _ => {
+                    shell::com();
+                    watch(part, turn)
+                }
+            }
         });
         lock(&SHARED).thread = Some(thread.thread().clone());
         self.show_now();
@@ -135,6 +184,7 @@ impl Bar {
     pub fn close_quick(&mut self, back: bool) {
         let Some(quick) = self.quick.take() else { return };
         TURN.fetch_add(1, Relaxed);
+        crate::center::forget();
         stir();
         self.pointed = None;
         if let Some(before) = quick.before.filter(|before| back && !before.is_invalid() && !shell::ours(*before)) {
@@ -177,6 +227,9 @@ impl Bar {
     pub fn turn_wheel(&mut self, lines: i32) -> bool {
         let (_, x, y) = self.cursor();
         let under = self.under(x, y);
+        if matches!(under, Under::Quick(_)) && self.center_wheel(lines) {
+            return true;
+        }
         let on_sign = matches!(under, crate::bar::Under::Tray) && self.tray_part(x) == Part::Sound;
         if !on_sign && !(self.quick.as_ref().is_some_and(|quick| quick.part == Part::Sound) && matches!(under, crate::bar::Under::Quick(_))) {
             return false;
@@ -341,6 +394,11 @@ impl Bar {
     }
 
     fn quick_tall(&self, part: Part) -> f32 {
+        match part {
+            Part::Time => return 390.0,
+            Part::Bell => return self.center_tall(),
+            _ => {}
+        }
         let shared = lock(&SHARED);
         58.0 + match part {
             Part::Sound => match &shared.sound {
@@ -361,11 +419,20 @@ impl Bar {
 
     pub fn quick_area(&self) -> Area {
         let part = self.quick.as_ref().map_or(Part::Net, |quick| quick.part);
-        let (x, wide) = self.place(Kind::Tray).unwrap_or((self.wide(), 0.0));
-        let middle = x + if part == Part::Sound { 34.0 } else { 9.0_f32.min(wide) };
+        let (kind, size) = match part {
+            Part::Time => (Kind::Clock, 312.0),
+            Part::Bell => (Kind::Bell, 384.0),
+            _ => (Kind::Tray, WIDE),
+        };
+        let (x, wide) = self.place(kind).unwrap_or((self.wide(), 0.0));
+        let middle = x + match part {
+            Part::Sound => 34.0,
+            Part::Time | Part::Bell => wide / 2.0,
+            _ => 9.0_f32.min(wide),
+        };
         let tall = self.quick_tall(part);
         let floor = self.floor() - self.edge() - self.tall() - 10.0;
-        Area::new((middle - WIDE / 2.0).clamp(8.0, (self.wide() - WIDE - 8.0).max(8.0)).round(), (floor - tall).max(8.0).round(), WIDE, tall)
+        Area::new((middle - size / 2.0).clamp(8.0, (self.wide() - size - 8.0).max(8.0)).round(), (floor - tall).max(8.0).round(), size, tall)
     }
 
     pub fn draw_quick(&mut self) {
@@ -379,18 +446,30 @@ impl Bar {
         self.paint.frame(area, 18.0, 1.0, Colour(0xffffff, 0.09));
         self.paint.clip(area);
         let (left, right) = (area.x + 18.0, area.x + area.w - 18.0);
-        let title = if quick.part == Part::Sound { l("Sound", "Ses") } else { "Wi-Fi" };
+        if quick.part == Part::Time {
+            self.draw_time(&mut quick, area);
+            self.paint.unclip();
+            return self.quick = Some(quick);
+        }
+        let (title, page) = match quick.part {
+            Part::Sound => (l("Sound", "Ses"), "ms-settings:sound"),
+            Part::Bell => (l("Notifications", "Bildirimler"), "ms-settings:notifications"),
+            _ => ("Wi-Fi", "ms-settings:network-wifi"),
+        };
         self.paint.text(title, Area::new(left, area.y + 14.0, 160.0, 28.0), font(15.0, 600), LIGHT);
-        let page = if quick.part == Part::Sound { "ms-settings:sound" } else { "ms-settings:network-wifi" };
         let gear = Area::new(right - 26.0, area.y + 14.0, 30.0, 28.0);
         self.quick_spot(&mut quick, "gear", gear, Some(Act::Start(page.into())), 8.0);
         sign(&self.paint, "gear", gear, DIM);
-        if quick.part == Part::Sound { self.draw_sound(&mut quick, area) } else { self.draw_air(&mut quick, area) }
+        match quick.part {
+            Part::Sound => self.draw_sound(&mut quick, area),
+            Part::Bell => self.draw_center(&mut quick, area),
+            _ => self.draw_air(&mut quick, area),
+        }
         self.paint.unclip();
         self.quick = Some(quick);
     }
 
-    fn quick_spot(&mut self, quick: &mut Quick, name: &str, area: Area, act: Option<Act>, round: f32) -> bool {
+    pub fn quick_spot(&mut self, quick: &mut Quick, name: &str, area: Area, act: Option<Act>, round: f32) -> bool {
         let on = self.pointed == Some(quick.spots.len());
         if on && act.is_some() && !matches!(act, Some(Act::Slide(_))) {
             self.paint.fill(area, round, Colour(0xffffff, 0.09));
@@ -475,7 +554,7 @@ impl Bar {
         self.paint.fill(Area::new(if on { place.x + place.w - 11.0 } else { place.x + 11.0 }, place.y + 11.0, 0.0, 0.0).grown(8.0), 8.0, LIGHT);
     }
 
-    fn pill(&mut self, quick: &mut Quick, name: &str, text: &str, right: f32, y: f32, act: Option<Act>) -> f32 {
+    pub fn pill(&mut self, quick: &mut Quick, name: &str, text: &str, right: f32, y: f32, act: Option<Act>) -> f32 {
         let wide = self.paint.measure(text, font(12.0, 600), 300.0).0 + 26.0;
         let place = Area::new(right - wide, y, wide, 32.0);
         let quiet = act.is_none();

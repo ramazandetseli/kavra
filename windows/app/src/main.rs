@@ -5,6 +5,7 @@
 compile_error!("Kavra Bar is for Windows. The Mac app is in the mac folder.");
 
 mod bar;
+mod center;
 mod city;
 mod config;
 mod door;

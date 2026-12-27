@@ -213,6 +213,17 @@ pub enum Act {
     Part,
     /// Shows the typed password, or dots.
     Seen,
+    /// The calendar moves by so many months, or back to today.
+    Month(i32),
+    Day(chrono::NaiveDate),
+    /// Show the notifications in Kavra's panel, although Windows may ask.
+    Notices,
+    /// Clears one notification, or all.
+    Toss(Option<u32>),
+    /// Opens the app that sent a notification.
+    Follow(String),
+    /// A switch of Windows below the notifications.
+    Tile(&'static str),
     /// The newer version, from the line at the top of the panel. True installs it at once.
     Ready(bool),
     /// The form for ideas and bug reports, in the settings.
@@ -1038,7 +1049,7 @@ impl Bar {
         }
         if let Some(part) = self.quick.as_ref().map(|quick| quick.part).filter(|_| !matches!(under, Under::Quick(_))) {
             self.close_quick(false);
-            if under == Under::Tray && self.tray_part(x) == part {
+            if self.part_at(&under, x) == Some(part) {
                 // This click only closes it.
                 self.pressed = None;
                 return;
@@ -1144,13 +1155,14 @@ impl Bar {
             },
             Under::Quick(Some(at)) => {
                 if let Some(act) = self.quick.as_ref().and_then(|quick| quick.spots.get(at)).and_then(|spot| spot.act.clone()) {
-                    if matches!(act, Act::Start(_)) {
+                    if matches!(act, Act::Start(_) | Act::Press(_)) {
                         self.close_quick(false);
                     }
                     self.act(act);
                 }
             }
-            Under::Clock | Under::Bell => self.act(Act::Press("news")),
+            Under::Clock => self.show_quick(Part::Time),
+            Under::Bell => self.show_quick(Part::Bell),
             Under::Island => {
                 self.menu = None;
                 self.open_panel(!self.panel_open);
@@ -1624,6 +1636,7 @@ impl Bar {
                 self.wake();
             }
             Act::Mute(..) | Act::Out(_) | Act::Radio(_) | Act::Reveal | Act::Air(_) | Act::Join | Act::Part | Act::Seen => self.quick_act(act),
+            Act::Month(_) | Act::Day(_) | Act::Notices | Act::Toss(_) | Act::Follow(_) | Act::Tile(_) => self.center_act(act),
             Act::Quit => unsafe { PostQuitMessage(0) },
         }
     }
@@ -1882,12 +1895,12 @@ impl Bar {
         let middle = (self.floor() - self.edge() - self.tall() / 2.0).round();
         // The sign under the mouse, or the one whose panel is open.
         let under = self.mouse.map(|(x, _)| x).filter(|x| self.grow.goal > 0.0 && (from - 4.0..from + wide + 4.0).contains(x)).map(|x| self.tray_part(x));
-        if let Some(part) = self.quick.as_ref().map(|quick| quick.part).or(under) {
+        if let Some(part) = self.quick.as_ref().map(|quick| quick.part).or(under).filter(|part| !matches!(part, Part::Time | Part::Bell)) {
             let after = if self.tray.sound.is_some() { 46.5 } else { 22.5 };
             let (one, two) = match part {
                 Part::Net => (-5.0, 22.5),
                 Part::Sound => (22.5, 46.5),
-                Part::Battery => (after, wide + 5.0),
+                _ => (after, wide + 5.0),
             };
             self.paint.fill(Area::new(from + one, middle - 15.0, two - one, 30.0), 8.0, look.ink.solid(0.12));
         }
@@ -1924,17 +1937,25 @@ impl Bar {
         let Some((x, wide)) = self.place(Kind::Clock) else { return };
         let look = self.look();
         let top = self.floor() - self.edge() - self.tall() / 2.0 - 16.0;
+        if self.lit(Part::Time, x, wide) {
+            self.paint.fill(Area::new(x - 4.0, top - 3.0, wide + 8.0, 37.0), 9.0, look.ink.solid(0.12));
+        }
         let (time, date) = self.time.clone();
         self.paint.text(&time, Area::new(x - 10.0, top, wide + 7.0, 17.0), font(13.0, 600).side(Side::Right), look.ink);
         self.paint.text(&date, Area::new(x - 10.0, top + 17.0, wide + 7.0, 14.0), font(11.0, 400).side(Side::Right), look.faint);
     }
 
-    /// Only a door to the notifications: how many there are Windows would tell only a program that may read them.
+    /// Under the mouse, or its panel is open.
+    fn lit(&self, part: Part, from: f32, wide: f32) -> bool {
+        self.quick.as_ref().map_or(self.grow.goal > 0.0 && self.mouse.is_some_and(|(at, _)| (from - 4.0..from + wide + 4.0).contains(&at)), |quick| quick.part == part)
+    }
+
+    /// It never says how many are waiting: Kavra looks at them only when its panel is open.
     fn draw_bell(&mut self) {
         let Some((from, wide)) = self.place(Kind::Bell) else { return };
         let ink = self.look().ink;
         let (x, y) = (from + wide / 2.0, (self.floor() - self.edge() - self.tall() / 2.0).round());
-        if self.grow.goal > 0.0 && self.mouse.is_some_and(|(at, _)| (from - 4.0..from + wide + 4.0).contains(&at)) {
+        if self.lit(Part::Bell, from, wide) {
             self.paint.fill(Area::new(from - 5.0, y - 15.0, wide + 10.0, 30.0), 8.0, ink.solid(0.12));
         }
         let steps = [
@@ -2115,7 +2136,7 @@ impl Bar {
         let over = areas.iter().map(|area| (-area.x).max(-area.y).max(area.x + area.w - self.wide())).fold(0.0, f32::max);
         let state = serde_json::json!({
             "date": self.time.1, "over": over, "saving": crate::tray::saving(), "tray": [self.tray.net.map(i32::from), self.tray.sound.map(i32::from), self.tray.battery.map(|(left, _)| i32::from(left))],
-            "ready": lock(&KAVRA.ready).as_ref().map(|release| release.version.clone()), "quick": self.quick.as_ref().map(|quick| spots(&quick.spots)), "items": items.collect::<Vec<_>>(), "icon": self.icon, "grow": self.grow.value, "down": self.down.value, "rise": self.rise.value, "shown": self.shown, "full": KAVRA.full.load(Relaxed),
+            "ready": lock(&KAVRA.ready).as_ref().map(|release| release.version.clone()), "center": crate::center::state(), "page": self.quick.as_ref().map(|quick| (quick.month, quick.day.map(|day| day.to_string()))), "quick": self.quick.as_ref().map(|quick| spots(&quick.spots)), "items": items.collect::<Vec<_>>(), "icon": self.icon, "grow": self.grow.value, "down": self.down.value, "rise": self.rise.value, "shown": self.shown, "full": KAVRA.full.load(Relaxed),
             "name": self.named.is_some(), "menu": self.menu.as_ref().map(|menu| spots(&menu.spots)), "panel": spots(&self.spots), "pill": self.pill.iter().map(|(tool, text, _)| format!("{tool} {text}")).collect::<Vec<_>>(),
             "covered": KAVRA.covered.load(Relaxed), "tools": self.facts.busy().iter().map(|row| format!("{} {}", row.title, words::about(self.facts.today(&row.tool)))).collect::<Vec<_>>(), "quiet": self.facts.quiet(), "paces": self.facts.full,
             "said": self.said, "ask": self.door.asks.first().map(|ask| &ask.detail), "sure": self.door.sure, "winter": self.winter(), "snows": self.snowing.elapsed() < SNOWS && !crate::tray::saving(), "find": self.launch.as_ref().map(|launch| serde_json::json!({ "text": launch.text, "picked": launch.picked, "spots": spots(&launch.spots) })), "hole": self.hole.as_ref().map(|hole| serde_json::json!({ "working": hole.working, "made": hole.made, "trouble": hole.trouble })), "shelf": self.shelf, "quotes": self.quotes.iter().map(|quote| format!("{} {}", quote.name, quote.price)).collect::<Vec<_>>(), "page": self.door.page, "offer": self.offer.as_ref().map(|offer| serde_json::json!({ "version": offer.release.version, "share": offer.share, "trouble": offer.trouble })), "look": self.settings.look, "small": self.stage.small.is_some(), "welcome": self.settings.welcome, "limits": self.settings.limits, "tour": self.settings.tour, "agreed": self.settings.agreed(), "bottom": self.stage.floor, "days": self.facts.snapshot.days, "works": self.facts.snapshot.sessions.iter().map(|work| work.cwd.clone()).collect::<Vec<_>>(),

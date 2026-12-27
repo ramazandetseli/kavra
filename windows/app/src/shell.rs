@@ -326,6 +326,8 @@ pub fn press(what: &str) {
         "start" => keys(&[VK_LWIN]),
         "news" if new => keys(&[VK_LWIN, VIRTUAL_KEY(b'N'.into())]),
         "quick" | "news" => keys(&[VK_LWIN, VIRTUAL_KEY(b'A'.into())]),
+        "cast" => keys(&[VK_LWIN, VIRTUAL_KEY(b'K'.into())]),
+        "project" => keys(&[VK_LWIN, VIRTUAL_KEY(b'P'.into())]),
         "desktop" => keys(&[VK_LWIN, VIRTUAL_KEY(b'D'.into())]),
         _ => {}
     }

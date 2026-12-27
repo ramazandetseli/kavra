@@ -128,6 +128,7 @@ final class Store: ObservableObject {
             resize(size)
         }
     }
+    private var question: Question?
     /// A chat that has grown too big, and up to which size the person has heard about each.
     @Published var swollen: Doctor.Line?
     var told: [String: Int] = [:], hushed: [String: Int] = [:]
@@ -653,22 +654,21 @@ let rowsOfWork = max(CGFloat(snapshot.recent(Self.jobs).count) * 40 + 24, CGFloa
         }
     }
 
-    @MainActor func enterKey() {
-        let alert = NSAlert()
-        alert.icon = Icons.own
-        alert.messageText = L("Enter the key from BotFather", "BotFather'ın verdiği anahtarı gir")
-        alert.informativeText = L("It looks like 123456789:AAH… You can also paste the whole message with ⌘V.", "123456789:AAH… gibi görünür. Mesajın tamamını ⌘V ile de yapıştırabilirsin.")
-        let field = NSTextField(frame: NSRect(x: 0, y: 0, width: 400, height: 24))
-        field.placeholderString = "123456789:AAH…"
-        field.stringValue = Telegram.token(in: Clips.now { $0.string(forType: .string) } ?? "") ?? ""
-        alert.accessoryView = field
-        alert.addButton(withTitle: L("Connect", "Bağla"))
-        alert.addButton(withTitle: L("Cancel", "Vazgeç"))
-        alert.window.initialFirstResponder = field
-        NSApplication.shared.activate(ignoringOtherApps: true)
-        guard alert.runModal() == .alertFirstButtonReturn else { return }
+    func enterKey() {
+        let first = Telegram.token(in: Clips.now { $0.string(forType: .string) } ?? "") ?? ""
+        let question = Question(L("Enter the key from BotFather", "BotFather'ın verdiği anahtarı gir"),
+                                L("It looks like 123456789:AAH… You can also paste the whole message with ⌘V.", "123456789:AAH… gibi görünür. Mesajın tamamını ⌘V ile de yapıştırabilirsin."),
+                                yes: L("Connect", "Bağla"), no: L("Cancel", "Vazgeç"), hint: "123456789:AAH…", first: first) { [weak self] key in
+            self?.question = nil
+            if let key { self?.connect(key) }
+        }
+        self.question = question
+        question.show()
+    }
+
+    private func connect(_ key: String) {
         phoneNote = L("Asking Telegram…", "Telegram'a soruyorum…")
-        remote.connect(field.stringValue) { result in
+        remote.connect(key) { result in
             switch result {
             case .connected: self.phoneNote = nil
             case .unreadable: self.phoneNote = L("That is not a whole key. It starts with numbers, then a colon, then about 35 letters and numbers.", "Bu tam bir anahtar değil. Önce rakamlar, sonra iki nokta, sonra 35 kadar harf ve rakam olmalı.")

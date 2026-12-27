@@ -130,6 +130,8 @@ struct Session: Equatable {
 
 struct Snapshot: Equatable {
     var today: [Tool: Tokens] = [:]
+    /// The Monday this week began with, and its days, Monday first.
+    var from = Week.monday(Date())
     var week = [Int](repeating: 0, count: 7)
     var sessions: [Session] = []
     var found: [Tool] = []
@@ -194,6 +196,8 @@ final class LogReader {
     private var codexLeft: Left?
     /// Where the tokens went.
     var doctor = Doctor()
+    /// The week to count, if it is not the one of now.
+    private var week: Date?
     private var limitsSeen = Date.distantPast
     private var seenGemini: Set<String> = []
     var opened: [String: Date] = [:]
@@ -216,9 +220,16 @@ final class LogReader {
         precise.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
     }
 
+    /// One week, maybe one that is over. A reader of its own looks at everything once and is gone again.
+    static func past(_ home: URL, _ monday: Date, now: Date = Date(), ignored: String = "") -> Snapshot {
+        let reader = LogReader(home: home, ignored: ignored)
+        reader.week = monday
+        return reader.read(now: now)
+    }
+
     func read(now: Date = Date()) -> Snapshot {
-        let today = calendar.startOfDay(for: now)
-        let oldest = calendar.date(byAdding: .day, value: -6, to: today) ?? today
+        let today = calendar.startOfDay(for: now), from = week ?? Week.monday(now)
+        let oldest = min(from, calendar.date(byAdding: .day, value: -6, to: today) ?? today)
         let roots: [(Tool, String)] = [
             (.claude, ".claude/projects"),
             (.codex, ".codex/sessions"),
@@ -265,6 +276,7 @@ final class LogReader {
         doctor.forget(before: oldest)
 
         var result = Snapshot()
+        result.from = from
         result.codex = codexLeft
         result.now = usage.values.reduce(0) { $0 + (now.timeIntervalSince($1.time) < 300 ? $1.tokens.fresh : 0) }
         for item in usage.values {
@@ -272,9 +284,11 @@ final class LogReader {
             if ago == 0 {
                 result.today[item.tool] = (result.today[item.tool] ?? Tokens()) + item.tokens
             }
-            if (0...6).contains(ago) {
-                result.week[6 - ago] += item.tokens.fresh
+            if let at = calendar.dateComponents([.day], from: from, to: item.day).day, (0..<7).contains(at) {
+                result.week[at] += item.tokens.fresh
                 result.spent[item.tool, default: 0] += item.tokens.fresh
+            }
+            if (0...6).contains(ago) {
                 result.last[item.tool] = max(result.last[item.tool] ?? .distantPast, item.time)
             }
         }

@@ -496,7 +496,7 @@ struct TokenView: View {
             HStack(spacing: 0) {
                 Text(L("Tokens", "Token")).frame(maxWidth: .infinity, alignment: .leading)
                 Text(L("Today", "Bugün")).frame(width: 50, alignment: .trailing)
-                Text(L("7 days", "7 gün")).frame(width: 52, alignment: .trailing)
+                Text(L("Week", "Hafta")).frame(width: 52, alignment: .trailing)
                 Text(L("Left", "Kalan")).frame(width: 46, alignment: .trailing)
             }
             .font(.system(size: 12))
@@ -609,26 +609,19 @@ struct TokenView: View {
     private var week: some View {
         // Without any tokens the days show how much of the limit went.
         let days = snapshot.week.contains { $0 > 0 } ? snapshot.week : spent.week()
-        let top = Double(max(days.max() ?? 0, 1))
+        let top = Double(max(days.max() ?? 0, 1)), today = Week.today(in: Week.monday(Date()))
         return HStack(alignment: .bottom, spacing: 5) {
             ForEach(0..<7, id: \.self) { day in
                 VStack(spacing: 3) {
                     RoundedRectangle(cornerRadius: 2)
-                        .fill(day == 6 ? Color.ice : Color.dim.opacity(0.45))
+                        .fill(day == today ? Color.ice : Color.dim.opacity(0.45))
                         .frame(height: max(2, 34 * Double(days[day]) / top))
-                    Text(name(of: day)).font(.system(size: 10)).foregroundStyle(day == 6 ? Color.light : Color.dim)
+                    Text(Report.label(day)).font(.system(size: 10)).foregroundStyle(day == today ? Color.light : Color.dim)
                 }
                 .help(short(snapshot.week[day], turkish: turkish))
             }
         }
         .frame(height: 52, alignment: .bottom)
-    }
-
-    private func name(of day: Int) -> String {
-        let date = Calendar.current.date(byAdding: .day, value: day - 6, to: Date()) ?? Date()
-        var calendar = Calendar.current
-        calendar.locale = Locale(identifier: turkish ? "tr" : "en")
-        return calendar.shortWeekdaySymbols[calendar.component(.weekday, from: date) - 1]
     }
 }
 

@@ -20,6 +20,10 @@ enum Main {
             print(Doctor.trial(URL(fileURLWithPath: home), Calendar.current.startOfDay(for: Date()).addingTimeInterval(43_200)))
             return
         }
+        if CommandLine.arguments.contains("--week"), let home = CommandLine.arguments.last {
+            print(Week.trial(URL(fileURLWithPath: home)))
+            return
+        }
         if CommandLine.arguments.contains("--carry"), let place = CommandLine.arguments.last {
             print((try? Carry.write("It's a note", cwd: place, in: URL(fileURLWithPath: place).appendingPathComponent("notes"), turkish: false).path) ?? "failed")
             return
@@ -128,6 +132,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private var panel: Panel?
     private var status: NSStatusItem?
     private let settings = SettingsWindow()
+    private let cloud = CloudWindow()
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         if let folder = Check.folder(after: Check.flag) {
@@ -233,6 +238,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let height = size.height + glow
         let frame = NSRect(x: left, y: screen.frame.maxY - height, width: width, height: height)
         panel?.setFrame(frame, display: true)
+        cloud.place(store, x: middle, top: screen.frame.maxY - store.notch.height)
     }
 
     private func mouse(in size: CGSize, margin: CGFloat) -> Bool {

@@ -287,6 +287,7 @@ fn facts() {
         let counted = snapshot.rows.iter().find(|row| row.tool == "claude").map_or(0, |row| row.today.fresh());
         let guess = lock(&KAVRA.share).guess(counted, now);
         let big = doctor.look(&reader, now);
+        crate::weekly::tend(now);
         let next = Facts { snapshot, lefts, guess, full, big };
         let old = std::mem::replace(&mut *lock(&KAVRA.facts), next.clone());
         if old != next {

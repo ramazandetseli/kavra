@@ -1,12 +1,12 @@
 [package]
 name = "kavra"
-version = "0.37.0"
+version = "0.38.0"
 edition = "2021"
 license = "MIT"
 
 [dependencies]
 base64 = "0.22"
-chrono = { version = "0.4", default-features = false, features = ["clock", "std"] }
+chrono = { version = "0.4", default-features = false, features = ["clock", "std", "serde"] }
 kavra-core = { path = "../core" }
 png = "0.17"
 qrcodegen = "1.8"

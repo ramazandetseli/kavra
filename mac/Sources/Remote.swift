@@ -40,7 +40,7 @@ protocol RemoteHost: AnyObject {
     var shelfFiles: [URL] { get }
     var abilities: [String: String] { get }
     func describe(_ done: @escaping (String) -> Void)
-    func report() -> Data?
+    func report(_ done: @escaping (Data?) -> Void)
     func photograph(_ done: @escaping (Data?) -> Void)
     func glimpse(_ done: @escaping (Glimpse) -> Void)
     func lock()
@@ -581,10 +581,9 @@ final class Remote {
             for job in jobs.suffix(5) where job.state != .waiting { report(job) }
             if !queue.wishes.isEmpty { showQueue() }
         case .report:
-            guard let data = Tongue.toPhone({ host?.report() }), let chat = saved.chat else { return tell(P("No tokens in the last 7 days, so there is nothing to draw.", "Son 7 günde token yok, çizecek bir şey çıkmadı.")) }
-            let telegram = telegram
-            sender.async {
-                if !telegram.upload("sendPhoto", field: "photo", chat: chat, data: data, name: "kavra.png") { DispatchQueue.main.async { self.tell(P("I could not send the picture. Try again.", "Resmi gönderemedim. Yeniden dene.")) } }
+            host?.report { data in
+                guard let data else { return self.tell(P("No tokens this week yet, so there is nothing to draw.", "Bu hafta henüz token yok, çizecek bir şey çıkmadı.")) }
+                self.send(report: data, "") { good in if !good { self.tell(P("I could not send the picture. Try again.", "Resmi gönderemedim. Yeniden dene.")) } }
             }
         case .selfie: glimpse()
         case .screen:
@@ -1106,6 +1105,16 @@ final class Remote {
         case .done(let text), .stuck(let text):
             pilotCard = false
             tell(text)
+        }
+    }
+
+    /// The picture of the week, and whether it has arrived.
+    func send(report data: Data, _ text: String, _ done: @escaping (Bool) -> Void) {
+        guard active, let chat = saved.chat else { return done(false) }
+        let telegram = telegram
+        sender.async {
+            let good = telegram.upload("sendPhoto", field: "photo", chat: chat, data: data, name: "kavra.png", caption: text)
+            DispatchQueue.main.async { done(good) }
         }
     }
 

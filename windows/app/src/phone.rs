@@ -1,7 +1,7 @@
 //! The phone: Kavra's shared Telegram bot. This computer has a secret of its own at the bot's server, so it only hears and answers its own person.
-use crate::config::{folder, home, note, Settings};
+use crate::config::{folder, home, Settings};
 use crate::words::{self, l};
-use crate::{city, jobs, live, lock, media, shell, watch, wire, Facts, KAVRA};
+use crate::{jobs, live, lock, media, shell, watch, wire, Facts, KAVRA};
 use base64::{engine::general_purpose::{STANDARD, URL_SAFE_NO_PAD}, Engine};
 use kavra_core::clean;
 use serde::{Deserialize, Serialize};
@@ -78,8 +78,17 @@ impl Saved {
         self.send("/photo", name, data)
     }
 
+    /// The picture of the week, with a line below it.
+    pub fn send_report(&self, data: &[u8], caption: &str) -> bool {
+        self.send_with("/photo", json!({ "name": "kavra.png", "caption": caption }), data)
+    }
+
     fn send(&self, path: &str, name: &str, data: &[u8]) -> bool {
-        let about = STANDARD.encode(json!({ "name": name }).to_string());
+        self.send_with(path, json!({ "name": name }), data)
+    }
+
+    fn send_with(&self, path: &str, about: Value, data: &[u8]) -> bool {
+        let about = STANDARD.encode(about.to_string());
         wire::ask(&self.relay, &self.secret, "POST", path, &format!("X-About: {about}\r\n"), data).is_some_and(|answer| answer.code == 200)
     }
 }
@@ -380,12 +389,11 @@ fn update(update: &Value, feature: Option<&str>) {
         Some(0) => jobs::list(&saved),
         Some(1) => saved.write(&status(), None),
         Some(2) => {
-            let (facts, marks) = (lock(&KAVRA.facts).clone(), lock(&KAVRA.marks).clone());
-            if facts.snapshot.days.iter().all(|day| *day == 0) {
-                return saved.write(l("No tokens in the last 7 days, so there is nothing to draw.", "Son 7 günde token yok, çizecek bir şey çıkmadı."), None);
+            let snapshot = crate::weekly::now();
+            if snapshot.days.iter().all(|day| *day == 0) {
+                return saved.write(l("No tokens this week yet, so there is nothing to draw.", "Bu hafta henüz token yok, çizecek bir şey çıkmadı."), None);
             }
-            let card = city::card(&facts, &marks).map_err(|trouble| note(&format!("card: {trouble}"))).ok().and_then(|card| shell::png(&card));
-            if !card.is_some_and(|card| saved.send_picture("kavra.png", &card)) {
+            if !crate::weekly::picture(&snapshot).is_some_and(|card| saved.send_picture("kavra.png", &card)) {
                 saved.write(l("I could not send the picture. Try again.", "Resmi gönderemedim. Yeniden dene."), None);
             }
         }

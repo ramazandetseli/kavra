@@ -1,3 +1,21 @@
+# 0.38.0
+
+## English
+
+- A week now goes from Monday 00:00 to Sunday 23:59, everywhere in Kavra. Before, it was always the last seven days and moved on every day.
+- The picture of your week comes by itself on Sunday at 23:59, to Telegram if your phone is connected. If the computer is off or asleep then, it comes when you open it.
+- Without Telegram, a cloud waits under the notch on the Mac and above the island on Windows. It stays until you click it.
+- Each time you make the picture, Kavra reads the logs again, so the numbers are always the newest.
+- You can switch the Sunday picture off in the settings.
+
+## Türkçe
+
+- Hafta artık Kavra'nın her yerinde pazartesi 00.00'dan pazar 23.59'a kadar. Eskiden hep son yedi gündü, her gün kayıyordu.
+- Haftalık karnen pazar 23.59'da kendiliğinden geliyor, telefonun bağlıysa Telegram'a. Bilgisayar o an kapalı ya da uykudaysa açınca gelir.
+- Telegram bağlı değilse Mac'te çentiğin altında, Windows'ta adanın üstünde bir bulut bekler. Sen tıklayana kadar gitmez.
+- Karneyi her hazırlayışında Kavra kayıtları yeniden okur, yani sayılar hep en günceldir.
+- Pazar karnesini ayarlardan kapatabilirsin.
+
 # 0.37.0
 
 ## English

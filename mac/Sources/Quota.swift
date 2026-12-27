@@ -97,10 +97,10 @@ struct Share: Codable, Equatable {
 
     func today(_ date: Date = Date()) -> Int { days[Calendar.current.startOfDay(for: date)] ?? 0 }
 
-    /// The last seven days, today at the end.
+    /// The days of this week, Monday first.
     func week(_ date: Date = Date()) -> [Int] {
-        let today = Calendar.current.startOfDay(for: date)
-        return (0..<7).map { ago in Calendar.current.date(byAdding: .day, value: ago - 6, to: today).flatMap { days[$0] } ?? 0 }
+        let monday = Week.monday(date)
+        return (0..<7).map { days[Week.day($0, of: monday)] ?? 0 }
     }
 
     /// How much of the five hour limit is gone now.

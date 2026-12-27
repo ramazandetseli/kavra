@@ -21,6 +21,7 @@ pub mod risk;
 pub mod search;
 pub mod season;
 pub mod store;
+pub mod week;
 pub mod wire;
 
 use serde::{Deserialize, Serialize};
@@ -179,6 +180,10 @@ pub struct Row {
 #[derive(Clone, Debug, Default, PartialEq, Serialize)]
 pub struct Snapshot {
     pub rows: Vec<Row>,
+    /// The Monday this week began with.
+    #[serde(skip)]
+    pub from: chrono::NaiveDate,
+    /// Monday first.
     pub days: [u64; 7],
     pub sessions: Vec<Session>,
     pub projects: usize,

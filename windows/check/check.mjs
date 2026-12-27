@@ -1,6 +1,6 @@
 // Runs the built app on a real Windows desktop and uses it: node check.mjs <kavra.exe> <folder for the photos>
 import { execFileSync, spawn } from "node:child_process"
-import { appendFileSync, mkdirSync, readFileSync, writeFileSync, existsSync } from "node:fs"
+import { appendFileSync, mkdirSync, readdirSync, readFileSync, writeFileSync, existsSync } from "node:fs"
 import { join, resolve, dirname } from "node:path"
 import { fileURLToPath } from "node:url"
 import { tmpdir } from "node:os"
@@ -22,7 +22,7 @@ const home = join(tmpdir(), "kavra-check"), project = join(home, "magaza"), ago 
 mkdirSync(join(home, ".claude/projects/magaza"), { recursive: true }); mkdirSync(project, { recursive: true }); mkdirSync(join(home, "Pictures"), { recursive: true }); mkdirSync(join(home, "bin"), { recursive: true })
 const line = (type, time, message) => JSON.stringify({ type, timestamp: ago(time), sessionId: "a", cwd: project, requestId: String(time), message }) + "\n"
 const answer = (time, input, output) => line("assistant", time, { id: "m" + time, stop_reason: "end_turn", content: [], usage: { input_tokens: input, output_tokens: output } })
-writeFileSync(join(home, ".claude/projects/magaza/a.jsonl"), [6, 5, 3, 2, 1].map((day, at) => line("user", day * 86400, { content: "Add a discount code box to the cart" }) + answer(day * 86400 - 9, [400, 900, 200, 650, 1200][at] * 1000, 40000)).join("") + line("user", 900, { content: "Add a discount code box to the cart" }) + line("assistant", 850, { id: "e1", stop_reason: "tool_use", content: [{ type: "tool_use", name: "Edit", input: { file_path: join(project, "src", "cart.js"), old_string: "let total = price", new_string: "const off = discount(code)\nlet total = price - off" } }, { type: "tool_use", name: "Write", input: { file_path: join(project, ".env"), content: "KEY=hidden" } }] }) + Array.from({ length: 15 }, (_, at) => answer(840 - at, 100_000, 6000)).join(""))
+writeFileSync(join(home, ".claude/projects/magaza/a.jsonl"), [7, 6, 5, 3, 2, 1].map((day, at) => line("user", day * 86400, { content: "Add a discount code box to the cart" }) + answer(day * 86400 - 9, [300, 400, 900, 200, 650, 1200][at] * 1000, 40000)).join("") + line("user", 900, { content: "Add a discount code box to the cart" }) + line("assistant", 850, { id: "e1", stop_reason: "tool_use", content: [{ type: "tool_use", name: "Edit", input: { file_path: join(project, "src", "cart.js"), old_string: "let total = price", new_string: "const off = discount(code)\nlet total = price - off" } }, { type: "tool_use", name: "Write", input: { file_path: join(project, ".env"), content: "KEY=hidden" } }] }) + Array.from({ length: 15 }, (_, at) => answer(840 - at, 100_000, 6000)).join(""))
 // Kilo with a free model of Ollama, and tools that write no count.
 { const task = join(home, "AppData/Roaming/Code/User/globalStorage/kilocode.kilo-code/tasks/k1"), at = Date.now(); mkdirSync(task, { recursive: true }); mkdirSync(join(home, ".ollama"), { recursive: true }); mkdirSync(join(home, ".kiro"), { recursive: true })
   writeFileSync(join(task, "ui_messages.json"), JSON.stringify([{ type: "say", say: "text", ts: at, text: "Explain this error" }, { type: "say", say: "api_req_started", ts: at, text: JSON.stringify({ tokensIn: 21_000, tokensOut: 400, cacheReads: 1000 }) }, { type: "ask", ask: "completion_result", ts: at }])) }
@@ -46,8 +46,8 @@ else { writeFileSync("done.txt", "done"); tell({ type: "result", subtype: "succe
 const claude = join(home, ".claude/settings.json"); writeFileSync(claude, '{"model":"opus"}')
 const env = { ...process.env, KAVRA_HOME: home, USERPROFILE: home, PATH: join(home, "bin") + ";" + process.env.PATH, KAVRA_CHECK_PORT: "9333", KAVRA_BATTERY: "80+", KAVRA_MARGIN: "4", KAVRA_AIR: "Ev|Okul|Komsu|Kafe|eduroam", KAVRA_RELEASES: "http://127.0.0.1:9444/latest", KAVRA_RELAY: "http://127.0.0.1:9445" }
 // a server for the phone that only gives links
-const heard = [], written = []
-createServer(async (ask, answer) => { const parts = []; for await (const part of ask) parts.push(part); if (ask.url.startsWith("/call/")) written.push(Buffer.concat(parts).toString()); if (["/alive", "/word"].includes(ask.url)) heard.push([ask.url, JSON.parse(Buffer.concat(parts)), ask.headers.authorization]); answer.end(JSON.stringify({ ok: true, result: { link: "https://t.me/KavraTestBot?start=" + "k".repeat(48), bot: "KavraTestBot", id: 1 } })) }).listen(9445, "127.0.0.1")
+const heard = [], written = [], pictures = []
+createServer(async (ask, answer) => { const parts = []; for await (const part of ask) parts.push(part); if (ask.url.startsWith("/call/")) written.push(Buffer.concat(parts).toString()); if (ask.url === "/photo") pictures.push([JSON.parse(Buffer.from(ask.headers["x-about"], "base64").toString()), Buffer.concat(parts)]); if (["/alive", "/word"].includes(ask.url)) heard.push([ask.url, JSON.parse(Buffer.concat(parts)), ask.headers.authorization]); answer.end(JSON.stringify({ ok: true, result: { link: "https://t.me/KavraTestBot?start=" + "k".repeat(48), bot: "KavraTestBot", id: 1 } })) }).listen(9445, "127.0.0.1")
 // a small GitHub with a newer version, whose file is first a wrong one
 const installer = readFileSync(join(here, "../Kavra-windows.exe")), digest = createHash("sha256").update(installer).digest("hex")
 let newer = false, right = false
@@ -134,9 +134,9 @@ say(before !== after || after !== again, `a click brings the window up and down:
 await press(item("island").at); await is(now => now.rise === 1, "the island opens")
 await is(now => now.pill.join().includes("69"), "Claude's limit is read", 15000); await nap(800); photo("4-island.png")
 say(state().tools.includes("Kilo 20 K") && state().quiet[0].includes("Ollama") && state().quiet[1].includes("Kiro"), "Kilo is found and counted, Ollama and Kiro are found: " + JSON.stringify([state().tools, state().quiet])); say(/claude 1\.\d M/.test(state().pill.join()) && state().pill.join().includes("kilo 20 K"), "each number stands beside its own tool: " + state().pill.join(", "))
-{ const file = join(home, ".claude/projects/magaza/a.jsonl"), before = state().days[6], start = Date.now(); appendFileSync(file, answer(1, 40_000, 2_000)); await is(now => now.days[6] === before + 42_000, "new tokens are counted at once", 6000); const took = Date.now() - start; say(took < 3500 && state().pill.join().includes("1.6 M"), `after ${took} ms, and the total stands on the island: ${state().pill.join(", ")}`) }
+{ const file = join(home, ".claude/projects/magaza/a.jsonl"), today = (new Date().getDay() + 6) % 7, before = state().days[today], start = Date.now(); appendFileSync(file, answer(1, 40_000, 2_000)); await is(now => now.days[today] === before + 42_000, "new tokens are counted at once", 6000); const took = Date.now() - start; say(took < 3500 && state().pill.join().includes("1.6 M"), `after ${took} ms, and the total stands on the island: ${state().pill.join(", ")}`) }
 say(state().panel.filter(spot => spot.name === "fill").length === 2, "two bars show how full Claude's limits are, also beside tokens")
-say(state().works.some(work => work.includes("magaza")) && state().days.filter(Boolean).length === 6, "work and tokens are read: " + JSON.stringify(state().days))
+say(state().works.some(work => work.includes("magaza")) && state().days.every((sum, at) => at <= (new Date().getDay() + 6) % 7 || !sum) && state().days.some(Boolean), "work and tokens are read, and the week begins on Monday: " + JSON.stringify(state().days))
 const day = new Date(), name = `Kavra ${day.getFullYear()}-${String(day.getMonth() + 1).padStart(2, "0")}-${String(day.getDate()).padStart(2, "0")}.png`
 await press(spot("panel", "share").at)
 if (await until(() => existsSync(join(home, "Pictures", name)), "the week is saved")) { await nap(500); writeFileSync(join(out, "5-week.png"), readFileSync(join(home, "Pictures", name))) }
@@ -240,6 +240,9 @@ say(existsSync(join(folder, "phone.json")), "it is kept"); await page.getByRole(
   await page.getByRole("button", { name: "Remove" }).first().click(); await until(async () => await page.getByRole("button", { name: "Remove" }).count() === 1, "one is removed"); await nap(2500); await page.getByRole("button", { name: "Remove" }).first().click(); await until(async () => await page.getByRole("button", { name: "Remove" }).count() === 0, "and the other")
   const before = lid(); await page.getByRole("button", { name: "Always reachable" }).click(); await until(() => lid() === "0,0", `the lid does nothing now (before ${before})`, 20000); say(existsSync(join(folder, "lid.json")), "the old choice is written down"); await nap(300); photo("9-jobs-lid.png")
   await page.getByRole("button", { name: "Sleep", exact: true }).click(); await until(() => lid() === before && !existsSync(join(folder, "lid.json")), `and it is put back: ${before}`, 20000)
+  // the week by itself: to the phone, or in a cloud that waits
+  writeFileSync(join(folder, "week.json"), '{"told":"2000-01-03"}'); await until(() => pictures.length === 1, "when a week is over, its picture goes to Telegram", 70000)
+  if (pictures.length) { say(/^Your week, December \d+/.test(pictures[0][0].caption) && pictures[0][1].subarray(1, 4).toString() === "PNG", "with its days below: " + pictures[0][0].caption); writeFileSync(join(out, "9-week.png"), pictures[0][1]) } say(!state().cloud, "and there is no cloud")
   await page.evaluate(() => invoke("phone_forget")); await until(() => !existsSync(join(folder, "phone.json")), "the phone is forgotten again") }
 
 // the count and a word to whoever builds Kavra
@@ -251,6 +254,10 @@ await page.getByRole("button", { name: "Send" }).click(); await until(() => page
 const jobs = join(home, ".claude/projects/magaza/b.jsonl"), told = (type, time, message) => line(type, time, message).replace('"sessionId":"a"', '"sessionId":"b"')
 writeFileSync(jobs, told("user", 5, { content: "Run the tests" }) + told("assistant", 3, { id: "b1", stop_reason: "tool_use", content: [], usage: { input_tokens: 10, output_tokens: 10 } })); await nap(24000)
 appendFileSync(jobs, told("assistant", 0, { id: "b2", stop_reason: "end_turn", content: [], usage: { input_tokens: 10, output_tokens: 10 } })); await is(now => now.pill.join().includes("Done: magaza"), "the island says that a job is done", 26000); photo("9-done.png")
+
+// without a phone a cloud waits for the week that is over
+writeFileSync(join(folder, "week.json"), '{"told":"2000-01-03"}'); await is(now => now.cloud, "without Telegram a cloud waits above the island", 70000); await nap(9000); say(!!state().cloud && JSON.parse(readFileSync(join(folder, "week.json"), "utf8")).cloud, "it does not go away by itself, and Kavra would remember it"); photo("9-cloud.png")
+await press(patient(() => state().cloud && { at: state().cloud }).at); await is(now => !now.cloud, "a click opens it, and only then it is gone"); await until(() => readdirSync(join(home, "Pictures")).some(name => name.startsWith("Kavra week")), "the picture is in Pictures"); await nap(2500); hand("move", 300, 200); say(pictures.length === 1, "and nothing went to Telegram")
 
 // a chat grows too big: the token doctor
 const chat = join(home, ".claude/projects/magaza/c.jsonl"), third = (type, time, message) => line(type, time, message).replace('"sessionId":"a"', '"sessionId":"c"')

@@ -4,18 +4,21 @@ struct Report: Equatable {
     var days: [Int]
     var tools: [(tool: Tool, tokens: Int)]
     var projects: Int
-    var end: Date
+    var from: Date
+    /// Which of its days is today, or nothing when the week is over.
+    var today: Int?
 
     static func == (a: Report, b: Report) -> Bool {
         a.days == b.days && a.projects == b.projects && a.tools.map(\.tokens) == b.tools.map(\.tokens) && a.tools.map(\.tool) == b.tools.map(\.tool)
     }
 
-    init(_ snapshot: Snapshot, end: Date = Date()) {
-        self.end = end
+    init(_ snapshot: Snapshot, now: Date = Date()) {
+        from = snapshot.from
+        today = Week.today(in: snapshot.from, now)
         days = snapshot.week
         tools = snapshot.spent.filter { $0.value > 0 }.map { (tool: $0.key, tokens: $0.value) }.sorted { $0.tokens > $1.tokens }
-        let start = Calendar.current.date(byAdding: .day, value: -6, to: Calendar.current.startOfDay(for: end)) ?? end
-        projects = Set(snapshot.sessions.filter { $0.date >= start && !$0.cwd.isEmpty }.map(\.cwd)).count
+        // A session only knows when it was used last, so nothing is said about the projects of a week that is over.
+        projects = today == nil ? 0 : Set(snapshot.sessions.filter { $0.date >= snapshot.from && !$0.cwd.isEmpty }.map(\.cwd)).count
     }
 
     var total: Int { days.reduce(0, +) }
@@ -33,7 +36,8 @@ struct Report: Equatable {
     }
 
     var title: String {
-        L("This week I used \(Self.words(total)) tokens of AI.", "Bu hafta yapay zekaya \(Self.words(total)) token harcadım.")
+        today == nil ? L("Last week I used \(Self.words(total)) tokens of AI.", "Geçen hafta yapay zekaya \(Self.words(total)) token harcadım.")
+            : L("This week I used \(Self.words(total)) tokens of AI.", "Bu hafta yapay zekaya \(Self.words(total)) token harcadım.")
     }
 
     var story: String {
@@ -47,25 +51,21 @@ struct Report: Equatable {
         return parts.joined(separator: " ")
     }
 
-    private func date(_ day: Int) -> Date { Calendar.current.date(byAdding: .day, value: day - 6, to: end) ?? end }
-
     private func name(_ day: Int) -> String {
-        let index = Calendar.current.component(.weekday, from: date(day)) - 1
-        return turkish ? ["pazardı", "pazartesiydi", "salıydı", "çarşambaydı", "perşembeydi", "cumaydı", "cumartesiydi"][index]
-            : ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"][index]
+        turkish ? ["pazartesiydi", "salıydı", "çarşambaydı", "perşembeydi", "cumaydı", "cumartesiydi", "pazardı"][day]
+            : ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"][day]
     }
 
-    func label(_ day: Int) -> String {
-        let index = Calendar.current.component(.weekday, from: date(day)) - 1
-        return turkish ? ["Paz", "Pzt", "Sal", "Çar", "Per", "Cum", "Cmt"][index] : ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"][index]
+    static func label(_ day: Int) -> String {
+        turkish ? ["Pzt", "Sal", "Çar", "Per", "Cum", "Cmt", "Paz"][day] : ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"][day]
     }
 
     var span: String {
-        let form = DateFormatter()
+        let form = DateFormatter(), end = Week.day(6, of: from)
         form.locale = Locale(identifier: turkish ? "tr" : "en")
-        let same = Calendar.current.isDate(date(0), equalTo: end, toGranularity: .month)
+        let same = Calendar.current.isDate(from, equalTo: end, toGranularity: .month)
         form.dateFormat = turkish ? (same ? "d" : "d MMMM") : "MMMM d"
-        let first = form.string(from: date(0))
+        let first = form.string(from: from)
         form.dateFormat = turkish ? "d MMMM yyyy" : (same ? "d, yyyy" : "MMMM d, yyyy")
         return first + (same ? "–" : " – ") + form.string(from: end)
     }
@@ -171,7 +171,7 @@ struct ReportCard: View {
                     layer.fill(on, with: .color(color))
                 }
             }
-            context.draw(Text(report.label(day)).font(.system(size: 26, weight: .medium)).foregroundColor(day == 6 ? .light : .dim),
+            context.draw(Text(Report.label(day)).font(.system(size: 26, weight: .medium)).foregroundColor((report.today ?? day) == day ? .light : .dim),
                          at: CGPoint(x: left + width / 2, y: ground + 34))
         }
     }

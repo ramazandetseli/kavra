@@ -136,9 +136,10 @@ impl Share {
         self.used
     }
 
-    /// The last seven days, today at the end.
+    /// The days of this week, Monday first.
     pub fn week(&self, now: DateTime<Local>) -> [u64; 7] {
-        std::array::from_fn(|at| self.days.get(&(now.date_naive() - chrono::Days::new(6 - at as u64)).to_string()).copied().unwrap_or(0).into())
+        let monday = crate::week::monday(now.date_naive());
+        std::array::from_fn(|at| self.days.get(&(monday + chrono::Days::new(at as u64)).to_string()).copied().unwrap_or(0).into())
     }
 }
 
@@ -231,7 +232,7 @@ mod tests {
         assert!(!share.read(&left(75, 100_000), 0, day(20, 21)));
         share.read(&left(74, 100_000), 0, day(21, 9));
         share.read(&left(98, 700_000), 0, day(21, 12));
-        assert_eq!(share.week(day(22, 9)), [0, 0, 0, 0, 5, 3, 0], "a new week starts from nothing");
+        assert_eq!((share.week(day(20, 23)), share.week(day(22, 9))), ([0, 0, 0, 0, 0, 0, 5], [3, 0, 0, 0, 0, 0, 0]), "a new week starts on Monday, and from nothing");
         let kept: Share = serde_json::from_str(&serde_json::to_string(&share).unwrap()).unwrap();
         assert_eq!(kept, share);
     }

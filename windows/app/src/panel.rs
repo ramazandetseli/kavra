@@ -264,7 +264,7 @@ impl Bar {
 
         let columns = [table + 140.0, table + 206.0, right];
         self.paint.text("Token", Area::new(table, y, 100.0, 16.0), SMALL, DIM);
-        for (edge, text) in columns.iter().zip([l("Today", "Bugün"), l("7 days", "7 gün"), l("Left", "Kalan")]) {
+        for (edge, text) in columns.iter().zip([l("Today", "Bugün"), l("Week", "Hafta"), l("Left", "Kalan")]) {
             self.paint.text(text, Area::new(edge - 70.0, y, 70.0, 16.0), SMALL.side(Side::Right), DIM);
         }
         let now = chrono::Local::now().timestamp();
@@ -331,7 +331,7 @@ impl Bar {
             let city = City { left: table, ground: top + 74.0, width: 262.0, columns: 4, pane: (4.0, 4.0), gap: (3.0, 3.0), side: 3.0, most: 36, glow: false };
             let middles = city.draw(&self.paint, &days, 1.0);
             for (day, middle) in middles.into_iter().enumerate() {
-                self.paint.text(words::day_name(words::day(day)), Area::new(middle - 20.0, top + 77.0, 40.0, 15.0), font(10.0, 400).side(Side::Middle), if day == 6 { LIGHT } else { DIM });
+                self.paint.text(words::weekday_name(day as u32), Area::new(middle - 20.0, top + 77.0, 40.0, 15.0), font(10.0, 400).side(Side::Middle), if Some(day) == words::today_in(kavra_core::week::monday(chrono::Local::now().date_naive())) { LIGHT } else { DIM });
             }
         }
         let light = Ink::Blend((table, 0.0), (right, 0.0), vec![(0.0, AMBER.solid(0.5)), (0.5, LIGHT.solid(0.5)), (1.0, ICE.solid(0.5))]);

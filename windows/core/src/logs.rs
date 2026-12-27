@@ -44,6 +44,8 @@ pub struct Reader {
     pub apps: Vec<String>,
     /// Where the tokens went.
     pub doctor: Doctor,
+    /// The week to count, if it is not the one of now.
+    week: Option<NaiveDate>,
 }
 
 pub(crate) fn seconds(time: SystemTime) -> i64 {
@@ -108,12 +110,20 @@ impl Reader {
             tasks: (None, Vec::new()),
             apps: Vec::new(),
             doctor: Doctor::default(),
+            week: None,
         }
+    }
+
+    /// One week, maybe one that is over. A reader of its own looks at everything once and is gone again.
+    pub fn past(home: PathBuf, ignored: &str, monday: NaiveDate, now: DateTime<Local>) -> Snapshot {
+        Reader { week: Some(monday), ..Reader::new(home, ignored) }.read(now)
     }
 
     pub fn read(&mut self, now: DateTime<Local>) -> Snapshot {
         let today = now.date_naive();
-        let oldest = today - chrono::Days::new(6);
+        let this = crate::week::monday(today);
+        let from = self.week.unwrap_or(this);
+        let oldest = from.min(today - chrono::Days::new(6));
         let since = Local.from_local_datetime(&oldest.and_hms_opt(0, 0, 0).unwrap_or_default()).earliest().map_or(0, |date| date.timestamp());
 
         for (tool, root) in [(Tool::Claude, ".claude/projects"), (Tool::Codex, ".codex/sessions"), (Tool::Gemini, ".gemini/tmp"), (Tool::Copilot, ".copilot/session-state")] {
@@ -147,23 +157,24 @@ impl Reader {
         let mut days = [0u64; 7];
         let mut rows: BTreeMap<Tool, (Tokens, u64)> = BTreeMap::new();
         for usage in self.usage.values() {
-            let ago = (today - usage.day).num_days();
-            if !(0..7).contains(&ago) {
+            let at = (usage.day - from).num_days();
+            if !(0..7).contains(&at) {
                 continue;
             }
             let row = rows.entry(usage.tool).or_default();
-            if ago == 0 {
+            if usage.day == today {
                 row.0 = row.0.add(usage.tokens);
             }
             row.1 += usage.tokens.fresh();
-            days[6 - ago as usize] += usage.tokens.fresh();
+            days[at as usize] += usage.tokens.fresh();
         }
         let fresh = now.timestamp() - 300;
         let lately = self.usage.values().filter(|usage| usage.at > fresh).map(|usage| usage.tokens.fresh()).sum();
         let mut sessions: Vec<Session> = self.sessions.values().filter(|session| !session.prompt.is_empty() && session.cwd != self.ignored).cloned().collect();
         sessions.sort_by(|a, b| b.at.cmp(&a.at).then_with(|| a.id.cmp(&b.id)));
         let working = sessions.first().is_some_and(|session| !session.done && now.timestamp() - session.at < 180);
-        let projects = sessions.iter().filter(|session| session.at >= since && !session.cwd.is_empty()).map(|session| session.cwd.to_lowercase().replace('\\', "/")).collect::<HashSet<_>>().len();
+        // A session only knows when it was used last, so nothing is said about the projects of a week that is over.
+        let projects = sessions.iter().filter(|session| from == this && day(session.at) >= from && !session.cwd.is_empty()).map(|session| session.cwd.to_lowercase().replace('\\', "/")).collect::<HashSet<_>>().len();
         let rows = Tool::ALL
             .into_iter()
             .filter(|tool| rows.contains_key(tool) || self.has(*tool))
@@ -173,7 +184,7 @@ impl Reader {
             })
             .collect();
         let others = crate::agents::SILENT.iter().filter(|(name, folder)| self.apps.iter().any(|app| *app == name.to_lowercase()) || !folder.is_empty() && self.home.join(folder).is_dir()).map(|(name, _)| name.to_string()).collect();
-        Snapshot { rows, days, sessions: recent(sessions, 5), projects, working, now: lately, others }
+        Snapshot { rows, from, days, sessions: recent(sessions, 5), projects, working, now: lately, others }
     }
 
     /// What to say about the tokens of today and of the last seven days, and the chat that has grown too big.

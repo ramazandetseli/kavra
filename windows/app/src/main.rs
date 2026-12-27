@@ -32,6 +32,7 @@ mod quick;
 mod sound;
 mod update;
 mod watch;
+mod weekly;
 mod wire;
 mod words;
 
@@ -147,6 +148,8 @@ pub struct Kavra {
     pub said: Mutex<Option<String>>,
     /// A job that is done, for the island.
     pub notice: Mutex<Option<String>>,
+    /// The Monday of the week whose picture waits in a cloud above the island.
+    pub cloud: Mutex<Option<chrono::NaiveDate>>,
     /// Windows that were asked to close and did not.
     pub stuck: Mutex<Vec<isize>>,
     /// What Claude Code asks, the oldest first.

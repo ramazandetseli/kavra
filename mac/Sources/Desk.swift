@@ -138,26 +138,20 @@ extension Store: RemoteHost {
         }
     }
 
-    func report() -> Data? {
-        let report = Report(snapshot)
-        return report.total > 0 ? MainActor.assumeIsolated { ReportCard.png(report) } : nil
+    func report(_ done: @escaping (Data?) -> Void) {
+        look(at: Week.monday(Date())) { shot in done(Tongue.toPhone { self.card(shot) }) }
     }
 
     func shareReport() {
-        guard let data = report() else { return }
-        let form = DateFormatter()
-        form.locale = Locale(identifier: "en_US_POSIX")
-        form.dateFormat = "yyyy-MM-dd"
-        let drops = folder.appendingPathComponent("drops")
-        let url = drops.appendingPathComponent((turkish ? "karne-" : "my-week-") + form.string(from: Date()) + ".png")
-        try? FileManager.default.createDirectory(at: drops, withIntermediateDirectories: true)
-        guard (try? data.write(to: url, options: .atomic)) != nil else { return }
-        NSPasteboard.general.clearContents()
-        NSPasteboard.general.setData(data, forType: .png)
-        shelf = [url] + shelf.filter { $0 != url }.prefix(19)
-        notice = L("Your week is on the clipboard and the shelf.", "Karnen panoda ve rafta. İstediğin yere yapıştır.")
-        resize(size)
-        NSWorkspace.shared.open(url)
+        look(at: Week.monday(Date())) { shot in
+            guard let data = self.card(shot), let url = self.save(card: data) else { return self.tell(L("I could not save the picture.", "Resmi kaydedemedim.")) }
+            NSPasteboard.general.clearContents()
+            NSPasteboard.general.setData(data, forType: .png)
+            self.shelf = [url] + self.shelf.prefix(19)
+            self.notice = L("Your week is on the clipboard and the shelf.", "Karnen panoda ve rafta. İstediğin yere yapıştır.")
+            self.resize(self.size)
+            NSWorkspace.shared.open(url)
+        }
     }
 
     func photograph(_ done: @escaping (Data?) -> Void) {

@@ -292,7 +292,7 @@ private struct ToolsPage: View {
         let shot = store.snapshot
         HStack(spacing: 0) {
             Text(L("Tool", "Araç")).frame(maxWidth: .infinity, alignment: .leading)
-            ForEach([L("Today", "Bugün"), L("7 days", "7 gün"), L("Last work", "Son iş"), L("Left", "Kalan")], id: \.self) { Text($0).frame(width: 78, alignment: .trailing) }
+            ForEach([L("Today", "Bugün"), L("Week", "Hafta"), L("Last work", "Son iş"), L("Left", "Kalan")], id: \.self) { Text($0).frame(width: 78, alignment: .trailing) }
         }
         .font(.system(size: 12)).foregroundStyle(Color.dim).padding(.bottom, 4)
         ForEach(shot.found, id: \.self) { tool in
@@ -327,6 +327,9 @@ private struct ToolsPage: View {
             Setting(title: L("Antigravity's limit", "Antigravity limiti"), note: L("Adds a small helper to Antigravity.", "Antigravity'ye küçük bir yardımcı ekler.")) {
                 Flip(title: L("Antigravity's limit", "Antigravity limiti"), on: store.quotaOn, act: store.toggleQuota)
             }
+        }
+        Setting(title: L("Picture of my week on Sunday night", "Pazar gecesi haftalık karnem gelsin"), note: L("A week goes from Monday to Sunday. At 23:59 on Sunday the picture comes to Telegram. If your phone is not connected, a cloud waits under the notch until you open it. If the Mac is off or asleep then, it comes when you open it.", "Hafta pazartesiden pazara sayılır. Pazar 23.59'da karnen Telegram'a gelir. Telefonun bağlı değilse çentiğin altında bir bulut, sen açana kadar bekler. Mac o an kapalı ya da uykudaysa açınca gelir.")) {
+            Flip(title: L("Picture of my week on Sunday night", "Pazar gecesi haftalık karnem gelsin"), on: store.weeklyOn) { store.weeklyOn.toggle() }
         }
         Setting(title: L("My week as a picture", "Haftamın karnesi"), note: nil) {
             Button(L("Make it", "Hazırla"), action: store.shareReport).buttonStyle(Pill(strong: false)).disabled(shot.spent.isEmpty)

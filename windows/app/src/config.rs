@@ -49,6 +49,8 @@ pub struct Settings {
     pub limits: bool,
     /// Says when a chat has grown so big that a new one is cheaper.
     pub grown: bool,
+    /// The picture of the week by itself, on Sunday night.
+    pub weekly: bool,
     /// The song on the panel, with its buttons.
     pub music: bool,
     /// The island says when a job is done.
@@ -107,6 +109,7 @@ impl Default for Settings {
             engine: "google".into(),
             limits: true,
             grown: true,
+            weekly: true,
             music: true,
             done: true,
             door: false,

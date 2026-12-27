@@ -294,6 +294,7 @@ pub enum Under {
     Quick(Option<usize>),
     Row(usize),
     Panel(Option<usize>),
+    Cloud,
 }
 
 pub struct Bar {
@@ -338,6 +339,8 @@ pub struct Bar {
     mouse: Option<(f32, f32)>,
     tracked: bool,
     named: Option<Kind>,
+    /// The picture of a week waits for somebody.
+    cloud: bool,
     pressed: Option<Under>,
     held: Option<Held>,
     menu: Option<Menu>,
@@ -477,6 +480,7 @@ impl Bar {
             mouse: None,
             tracked: false,
             named: None,
+            cloud: false,
             pressed: None,
             held: None,
             menu: None,
@@ -677,6 +681,9 @@ impl Bar {
         if self.panel_open && self.rise.value > 0.6 && self.panel_area().1.holds(x, y) {
             return Under::Panel(self.spots.iter().rposition(|spot| spot.area.holds(x, y)));
         }
+        if self.cloud_area().is_some_and(|area| area.holds(x, y)) {
+            return Under::Cloud;
+        }
         if !self.zone().holds(x, y) {
             return Under::Nothing;
         }
@@ -841,6 +848,7 @@ impl Bar {
             self.said = Some(said);
             self.timer(NOTE, 5000);
         }
+        self.cloud = lock(&KAVRA.cloud).is_some();
         self.quotes = lock(&KAVRA.quotes).clone();
         self.shelf = lock(&KAVRA.shelf).clone();
         self.renew_launch();
@@ -1188,6 +1196,7 @@ impl Bar {
             }
             Under::Clock => self.show_quick(Part::Time),
             Under::Bell => self.show_quick(Part::Bell),
+            Under::Cloud => aside(crate::weekly::open),
             Under::Island => {
                 self.menu = None;
                 self.open_panel(!self.panel_open);
@@ -1569,9 +1578,9 @@ impl Bar {
                 KAVRA.moved.store(true, Relaxed);
             }
             Act::Share => {
-                let (facts, marks) = (self.facts.clone(), self.marks.clone());
+                let marks = self.marks.clone();
                 aside(move || {
-                    let done = share(&facts, &marks);
+                    let done = share(&crate::weekly::now(), &marks);
                     let text = if done.is_some() { l("Your week is on the clipboard and in Pictures.", "Karnen panoda ve Resimler klasöründe.") } else { l("I could not save the picture.", "Resmi kaydedemedim.") };
                     *lock(&KAVRA.said) = Some(text.into());
                     news();
@@ -1775,6 +1784,10 @@ impl Bar {
         if let Some((area, _)) = &label {
             scene = scene.with(area.grown(16.0));
         }
+        let cloud = self.cloud_area();
+        if let Some(area) = cloud {
+            scene = scene.with(Area::new(area.x, area.y - 20.0, area.w, area.h + 44.0).grown(14.0));
+        }
         if let Some(menu) = &self.menu {
             scene = scene.with(menu.area.grown(18.0));
         }
@@ -1813,6 +1826,9 @@ impl Bar {
             self.draw_bell();
         }
         self.draw_held();
+        if let Some(area) = cloud {
+            self.draw_cloud(area);
+        }
         if let Some((area, text)) = label {
             self.paint.shadow(area, 8.0, 12.0, 0.4);
             self.paint.fill(area, 8.0, Colour(0x0b0d13, 1.0));
@@ -2101,6 +2117,36 @@ impl Bar {
         true
     }
 
+    /// A cloud above the island, while nothing else is open there.
+    fn cloud_area(&self) -> Option<Area> {
+        let free = !self.panel_open && self.rise.value <= 0.0 && self.menu.is_none() && self.launch.is_none() && self.quick.is_none() && !self.settings.asking();
+        if !self.cloud || !free {
+            return None;
+        }
+        let (x, wide) = self.place(Kind::Island).unwrap_or((self.wide() / 2.0, 0.0));
+        // Growing icons push it up a little.
+        let grown = (self.icon * self.settings.grow as f32 + 11.0 - self.tall()).max(0.0) * self.grow.value.clamp(0.0, 1.0);
+        let foot = self.floor() - self.edge() - self.tall() - if self.stage.small.is_some() { 0.0 } else { grown };
+        let left = (x + wide / 2.0 - 104.0).clamp(10.0, (self.wide() - 218.0).max(10.0));
+        Some(Area::new(left.round(), (foot - 78.0).round(), 208.0, 54.0))
+    }
+
+    fn draw_cloud(&mut self, area: Area) {
+        let white = Colour(0xf1f5fb, 1.0);
+        self.paint.shadow(area, 27.0, 14.0, 0.32);
+        self.paint.fill(area, 27.0, white);
+        for (x, y, round) in [(0.3, 8.0, 22.0), (0.55, 5.0, 25.0), (0.78, 11.0, 17.0)] {
+            self.paint.fill(Area::new(area.x + area.w * x, area.y + y, 0.0, 0.0).grown(round), round, white);
+        }
+        let (x, wide) = self.place(Kind::Island).unwrap_or((area.x + area.w / 2.0, 0.0));
+        let foot = (x + wide / 2.0).clamp(area.x + 30.0, area.x + area.w - 30.0);
+        for (y, round) in [(8.0, 5.0), (17.0, 2.8)] {
+            self.paint.fill(Area::new(foot, area.y + area.h + y, 0.0, 0.0).grown(round), round, white);
+        }
+        self.paint.text(l("Your week is ready", "Haftalık karnen hazır"), Area::new(area.x + 8.0, area.y + 7.0, area.w - 16.0, 22.0), font(13.5, 600).side(Side::Middle), Colour(0x131722, 1.0));
+        self.paint.text(l("Click to open it", "Açmak için tıkla"), Area::new(area.x + 8.0, area.y + 27.0, area.w - 16.0, 18.0), font(11.5, 400).side(Side::Middle), Colour(0x5a6373, 1.0));
+    }
+
     /// The name above the icon under the mouse.
     fn label(&mut self) -> Option<(Area, String)> {
         let kind = self.named.filter(|_| self.settings.names && self.held.is_none() && self.menu.is_none() && !self.panel_open && self.down.value < 0.01)?;
@@ -2176,7 +2222,7 @@ impl Bar {
             "date": self.time.1, "over": over, "saving": crate::tray::saving(), "tray": [self.tray.net.map(i32::from), self.tray.sound.map(i32::from), self.tray.battery.map(|(left, _)| i32::from(left))],
             "ready": lock(&KAVRA.ready).as_ref().map(|release| release.version.clone()), "center": crate::center::state(), "lid": crate::lid::state(), "leaf": self.quick.as_ref().map(|quick| (quick.month, quick.day.map(|day| day.to_string()))), "quick": self.quick.as_ref().map(|quick| spots(&quick.spots)), "items": items.collect::<Vec<_>>(), "icon": self.icon, "grow": self.grow.value, "down": self.down.value, "rise": self.rise.value, "shown": self.shown, "full": KAVRA.full.load(Relaxed),
             "name": self.named.is_some(), "menu": self.menu.as_ref().map(|menu| spots(&menu.spots)), "panel": spots(&self.spots), "pill": self.pill.iter().map(|(tool, text, _)| format!("{tool} {text}")).collect::<Vec<_>>(),
-            "covered": KAVRA.covered.load(Relaxed), "tools": self.facts.busy().iter().map(|row| format!("{} {}", row.title, words::about(self.facts.today(&row.tool)))).collect::<Vec<_>>(), "quiet": self.facts.quiet(), "paces": self.facts.full, "swollen": self.facts.big.as_ref().map(|big| (&big.line.name, big.line.context)),
+            "covered": KAVRA.covered.load(Relaxed), "tools": self.facts.busy().iter().map(|row| format!("{} {}", row.title, words::about(self.facts.today(&row.tool)))).collect::<Vec<_>>(), "quiet": self.facts.quiet(), "paces": self.facts.full, "cloud": self.cloud_area().map(point), "swollen": self.facts.big.as_ref().map(|big| (&big.line.name, big.line.context)),
             "said": self.said, "ask": self.door.asks.first().map(|ask| &ask.detail), "sure": self.door.sure, "winter": self.winter(), "snows": self.snowing.elapsed() < SNOWS && !crate::tray::saving(), "find": self.launch.as_ref().map(|launch| serde_json::json!({ "text": launch.text, "picked": launch.picked, "spots": spots(&launch.spots) })), "hole": self.hole.as_ref().map(|hole| serde_json::json!({ "working": hole.working, "made": hole.made, "trouble": hole.trouble })), "shelf": self.shelf, "quotes": self.quotes.iter().map(|quote| format!("{} {}", quote.name, quote.price)).collect::<Vec<_>>(), "page": self.door.page, "offer": self.offer.as_ref().map(|offer| serde_json::json!({ "version": offer.release.version, "share": offer.share, "trouble": offer.trouble })), "look": self.settings.look, "small": self.stage.small.is_some(), "welcome": self.settings.welcome, "limits": self.settings.limits, "tour": self.settings.tour, "agreed": self.settings.agreed(), "bottom": self.stage.floor, "days": self.facts.snapshot.days, "works": self.facts.snapshot.sessions.iter().map(|work| work.cwd.clone()).collect::<Vec<_>>(),
             "apps": self.apps.iter().map(|app| serde_json::json!({ "key": app.key, "name": app.name, "pinned": app.pinned, "windows": app.windows.len(), "icon": self.icons.get(&app.key).is_some_and(|icon| icon.is_some()) })).collect::<Vec<_>>(),
             "around": self.menu.as_ref().map(|menu| format!("{:?}", menu.kind)), "origin": self.origin,
@@ -2221,8 +2267,8 @@ fn pointer() -> bool {
 }
 
 /// Keeps the picture of the week in Pictures and puts it on the clipboard.
-fn share(facts: &Facts, marks: &HashMap<String, Arc<Pixels>>) -> Option<()> {
-    let card = city::card(facts, marks).map_err(|trouble| note(&format!("card: {trouble}"))).ok()?;
+fn share(snapshot: &kavra_core::Snapshot, marks: &HashMap<String, Arc<Pixels>>) -> Option<()> {
+    let card = city::card(snapshot, marks).map_err(|trouble| note(&format!("card: {trouble}"))).ok()?;
     let desk = home().join("Pictures");
     let desk = if desk.is_dir() { desk } else { folder() };
     let path = desk.join(format!("Kavra {}.png", chrono::Local::now().format("%F")));

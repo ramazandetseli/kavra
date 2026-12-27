@@ -99,17 +99,9 @@ pub fn long(tokens: u64) -> String {
     tokens.to_string()
 }
 
-fn weekday(date: DateTime<Local>) -> usize {
-    date.weekday().num_days_from_sunday() as usize
-}
-
-/// The day this many places from the start of a week that ends today.
-pub fn day(at: usize) -> DateTime<Local> {
-    Local::now().checked_sub_days(Days::new(6 - at as u64)).unwrap_or_else(Local::now)
-}
-
-pub fn day_name(date: DateTime<Local>) -> &'static str {
-    l(["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"], ["Paz", "Pzt", "Sal", "Çar", "Per", "Cum", "Cmt"])[weekday(date)]
+/// Which day of the week that began on this Monday is today.
+pub fn today_in(from: NaiveDate) -> Option<usize> {
+    usize::try_from((Local::now().date_naive() - from).num_days()).ok().filter(|at| *at < 7)
 }
 
 /// 0 is Monday.
@@ -145,7 +137,7 @@ pub fn month_name(at: u32) -> &'static str {
     )[at as usize % 12]
 }
 
-fn month(date: DateTime<Local>, whole: bool) -> &'static str {
+fn month(date: impl Datelike, whole: bool) -> &'static str {
     let at = date.month0() as usize;
     if whole {
         month_name(date.month0())
@@ -163,7 +155,7 @@ pub fn clock(date: DateTime<Local>) -> String {
 }
 
 pub fn date(date: DateTime<Local>) -> String {
-    l(format!("{}, {} {}", day_name(date), month(date, false), date.day()), format!("{} {} {}", date.day(), month(date, false), day_name(date)))
+    l(format!("{}, {} {}", weekday_name(date.weekday().num_days_from_monday()), month(date, false), date.day()), format!("{} {} {}", date.day(), month(date, false), weekday_name(date.weekday().num_days_from_monday())))
 }
 
 pub fn ago(at: i64) -> String {
@@ -219,6 +211,9 @@ pub fn share() -> Option<String> {
 
 pub fn title(snapshot: &Snapshot) -> String {
     let total = long(snapshot.days.iter().sum());
+    if today_in(snapshot.from).is_none() {
+        return l(format!("Last week I used {total} tokens of AI."), format!("Geçen hafta yapay zekaya {total} token harcadım."));
+    }
     l(format!("This week I used {total} tokens of AI."), format!("Bu hafta yapay zekaya {total} token harcadım."))
 }
 
@@ -227,17 +222,17 @@ pub fn story(snapshot: &Snapshot) -> String {
     let most = snapshot.days.iter().max().copied().unwrap_or(0);
     let busy = snapshot.days.iter().rposition(|tokens| *tokens == most).unwrap_or(6);
     let name = l(
-        ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"],
-        ["pazardı", "pazartesiydi", "salıydı", "çarşambaydı", "perşembeydi", "cumaydı", "cumartesiydi"],
-    )[weekday(day(busy))];
+        ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"],
+        ["pazartesiydi", "salıydı", "çarşambaydı", "perşembeydi", "cumaydı", "cumartesiydi", "pazardı"],
+    )[busy];
     let long = if novels > 1 { l(format!("About as long as {novels} novels. "), format!("Yaklaşık {novels} roman uzunluğunda. ")) } else { String::new() };
     let work = snapshot.projects;
     let work = if work > 1 { l(format!(" and I worked on {work}\u{a0}projects"), format!(", {work}\u{a0}projede çalıştım")) } else { String::new() };
     l(format!("{long}My busiest day was {name}{work}."), format!("{long}En yoğun günüm {name}{work}."))
 }
 
-pub fn span() -> String {
-    let (from, to) = (day(0), day(6));
+pub fn span(from: NaiveDate) -> String {
+    let to = from + Days::new(6);
     let same = from.month() == to.month();
     if turkish() {
         let first = if same { format!("{}–", from.day()) } else { format!("{} {} – ", from.day(), month(from, true)) };

@@ -133,6 +133,15 @@ final class Store: ObservableObject {
     @Published var swollen: Doctor.Line?
     var told: [String: Int] = [:], hushed: [String: Int] = [:]
     let born = Date()
+    /// The Monday of the week whose picture waits in a cloud.
+    @Published var cloud: Date?
+    var weekBusy = false, weekTried = Date.distantPast
+    @Published var weeklyOn = UserDefaults.standard.object(forKey: "weeklyOn") as? Bool ?? true {
+        didSet {
+            UserDefaults.standard.set(weeklyOn, forKey: "weeklyOn")
+            tendWeek()
+        }
+    }
     @Published var checkup: (today: Doctor.Report, week: Doctor.Report)?
     @Published var grownOn = UserDefaults.standard.object(forKey: "grownOn") as? Bool ?? true {
         didSet {
@@ -451,6 +460,7 @@ let rowsOfWork = max(CGFloat(snapshot.recent(Self.jobs).count) * 40 + 24, CGFloa
             DispatchQueue.main.async {
                 self.receive(next)
                 self.grown(big)
+                self.tendWeek()
             }
             self.look(in: next.now > 0 ? 5 : 30)
         }

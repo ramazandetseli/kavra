@@ -14,7 +14,7 @@ import SwiftUI
     }
 
     static func follow(_ store: Store, panel: NSPanel, to folder: URL) {
-        let state = "mode \(store.mode), size \(store.size), panel \(panel.frame), visible \(panel.isVisible), lively \(store.lively), song \(store.song.map { "\($0.title) / \($0.app) / \($0.playing)" } ?? "-"), prices \(store.quotes.count) \(store.quoteFailed ? "failed" : "ok"), typing allowed \(Hands.allowed), sensor \(store.motion.works), knock \(store.lastKnock?.id ?? "-")"
+        let state = "mode \(store.mode), cloud \(store.cloud.map(Week.text) ?? "none"), size \(store.size), panel \(panel.frame), visible \(panel.isVisible), lively \(store.lively), song \(store.song.map { "\($0.title) / \($0.app) / \($0.playing)" } ?? "-"), prices \(store.quotes.count) \(store.quoteFailed ? "failed" : "ok"), typing allowed \(Hands.allowed), sensor \(store.motion.works), knock \(store.lastKnock?.id ?? "-")"
         if state != last {
             last = state
             let time = Int(Date().timeIntervalSince1970)

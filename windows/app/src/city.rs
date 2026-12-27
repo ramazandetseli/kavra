@@ -1,6 +1,7 @@
 //! The week as a city at night: one building for each day, and every lit window is a number of tokens.
 use crate::paint::{font, Area, Colour, Ink, Paint, Pixels, Side, DIM, LIGHT};
-use crate::{words, Facts};
+use crate::words;
+use kavra_core::Snapshot;
 use std::collections::HashMap;
 use std::sync::Arc;
 
@@ -69,11 +70,10 @@ impl City {
 }
 
 /// The picture of the week, ready to share. It holds numbers and tool names only.
-pub fn card(facts: &Facts, marks: &HashMap<String, Arc<Pixels>>) -> windows::core::Result<Pixels> {
+pub fn card(snapshot: &Snapshot, marks: &HashMap<String, Arc<Pixels>>) -> windows::core::Result<Pixels> {
     let mut paint = Paint::new()?;
     let whole = Area::new(0.0, 0.0, 1080.0, 1350.0);
     paint.begin(whole, 1.0)?;
-    let snapshot = &facts.snapshot;
     let mut rows: Vec<_> = snapshot.rows.iter().filter(|row| row.week > 0).collect();
     rows.sort_by_key(|row| std::cmp::Reverse(row.week));
     rows.truncate(4);
@@ -84,8 +84,8 @@ pub fn card(facts: &Facts, marks: &HashMap<String, Arc<Pixels>>) -> windows::cor
     let city = City { left: 80.0, ground, width: 920.0, columns: 5, pane: (12.0, 15.0), gap: (10.0, 11.0), side: 14.0, most: 70, glow: true };
     let middles = city.draw(&paint, &snapshot.days, 1.0);
     for (day, middle) in middles.into_iter().enumerate() {
-        let colour = if day == 6 { LIGHT } else { DIM };
-        paint.text(words::day_name(words::day(day)), Area::new(middle - 60.0, ground + 16.0, 120.0, 38.0), font(26.0, 500).side(Side::Middle), colour);
+        let colour = if words::today_in(snapshot.from).unwrap_or(day) == day { LIGHT } else { DIM };
+        paint.text(words::weekday_name(day as u32), Area::new(middle - 60.0, ground + 16.0, 120.0, 38.0), font(26.0, 500).side(Side::Middle), colour);
     }
     paint.fill(Area::new(390.0, -40.0, 300.0, 106.0), 26.0, Colour(0, 1.0));
     paint.text("Kavra", Area::new(390.0, 10.0, 300.0, 44.0), font(27.0, 600).side(Side::Middle), LIGHT);
@@ -107,7 +107,7 @@ pub fn card(facts: &Facts, marks: &HashMap<String, Arc<Pixels>>) -> windows::cor
         paint.text(&words::short(row.week), Area::new(700.0, y, 300.0, 62.0), font(32.0, 600).side(Side::Right), LIGHT);
     }
     let unit = words::long(city.window(&snapshot.days));
-    paint.text(&words::span(), Area::new(80.0, 1258.0, 460.0, 40.0), font(26.0, 400), DIM);
+    paint.text(&words::span(snapshot.from), Area::new(80.0, 1258.0, 460.0, 40.0), font(26.0, 400), DIM);
     paint.text(&words::l(format!("Each lit window is {unit} tokens"), format!("Yanan her pencere {unit} token")), Area::new(400.0, 1258.0, 600.0, 40.0), font(26.0, 400).side(Side::Right), DIM);
     paint.end()?;
     Ok(paint.pixels())

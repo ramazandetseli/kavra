@@ -76,6 +76,9 @@ def doctor():
     return subprocess.run([program, "--doctor", str(home)], capture_output=True, text=True, timeout=60).stdout.rstrip("\n")
 shared = pathlib.Path(__file__).resolve().parent.parent / "shared"
 mine, theirs = doctor(), (shared / "doctor.txt").read_text(); say(mine == theirs, "the token doctor says the same as on Windows" + ("" if mine == theirs else ": " + next((f"{a!r} instead of {b!r}" for a, b in zip(mine.splitlines() + ["-"] * 99, theirs.splitlines()) if a != b), "more lines")))
+home = pathlib.Path(tempfile.mkdtemp())
+for name, rows in json.loads((shared / "week.json").read_text()).items(): (home / name).parent.mkdir(parents=True, exist_ok=True); (home / name).write_text("".join(json.dumps(row) + "\n" for row in rows))
+told = subprocess.run([program, "--week", str(home)], capture_output=True, text=True, timeout=60).stdout.strip(); say(told == (shared / "week.txt").read_text().strip() + "\n2026-12-14 2026-12-21 2026-12-21 2026-12-21", "a week goes from Monday to Sunday, as on Windows: " + told)
 place = pathlib.Path(tempfile.mkdtemp()) / "It's $HOME `x`"; (place / "bin").mkdir(parents=True); fake = place / "bin/claude"; fake.write_text('#!/bin/sh\npwd; printf "%s\\n" "$@"; cat "$3/notes.md"\n'); fake.chmod(0o755)
 (place / ".zshrc").write_text('path=("$HOME/bin" $path)\n')
 carried = subprocess.run([program, "--carry", str(place)], capture_output=True, text=True, timeout=60).stdout.strip(); run = subprocess.run([carried], capture_output=True, text=True, timeout=30, env={**os.environ, "HOME": str(place), "ZDOTDIR": str(place), "TERM": "xterm"})
@@ -154,6 +157,17 @@ for asks in [False, True]:
     subprocess.run(["pkill", "-CONT", "-x", "iconservicesagent"]); app.kill(); app.wait(); subprocess.run(["defaults", "delete", "com.ramazan.kavra", "clipsOn"], capture_output=True)
 subprocess.run(["defaults", "delete", "com.ramazan.kavra", "EnablePasteboardPrivacyDeveloperPreview"], capture_output=True)
 subprocess.run(["open", "x-apple.systempreferences:com.apple.preference.security?Privacy_Pasteboard"]); time.sleep(6); photo("clips-settings.png"); subprocess.run(["killall", "System Settings"], capture_output=True)
+# Without a phone a cloud waits for the week that is over, until somebody opens it.
+logs = pathlib.Path.home() / ".claude/projects/kavra-check"; logs.mkdir(parents=True, exist_ok=True); before = (datetime.datetime.now().astimezone() - datetime.timedelta(days=7)).replace(hour=12)
+(logs / "w.jsonl").write_text(json.dumps({"type": "assistant", "sessionId": "w", "cwd": "/x/shop", "timestamp": before.isoformat(), "requestId": "r", "message": {"id": "w", "role": "assistant", "content": [], "usage": {"input_tokens": 420000, "output_tokens": 9000}}}) + "\n")
+subprocess.run(["defaults", "write", "com.ramazan.kavra", "weekTold", "2000-01-03"]); (out / "live.txt").unlink(missing_ok=True); app = start("--live", str(out))
+def cloud():
+    try: return (out / "live.txt").read_text().strip().splitlines()[-1].split("cloud ")[1].split(",")[0]
+    except (OSError, IndexError): return ""
+say(until(lambda: cloud().startswith("20"), 60), "without Telegram a cloud waits under the notch: " + cloud()); time.sleep(14); photo("cloud.png"); say(cloud().startswith("20"), "and it does not go away by itself")
+app.kill(); app.wait(); (out / "live.txt").unlink(missing_ok=True); app = start("--live", str(out)); say(until(lambda: cloud().startswith("20"), 40), "not even when Kavra starts again"); time.sleep(2)
+subprocess.run(["osascript", "-e", 'tell application "System Events" to tell process "Kavra" to click button 1 of (first window whose size is {244, 116})'], capture_output=True, timeout=30)
+say(until(lambda: cloud() == "none", 30), "a click opens it, and only then it is gone"); time.sleep(4); photo("cloud-open.png"); app.kill(); app.wait(); shutil.rmtree(logs); subprocess.run(["killall", "Preview"], capture_output=True)
 # Nothing new when it starts, and a while later there is.
 def mode():
     try: return (out / "live.txt").read_text().strip().splitlines()[-1].split()[2].strip(",")

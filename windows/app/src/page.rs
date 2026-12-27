@@ -1,6 +1,6 @@
 //! The settings window. It is a web page in a process of its own, so its browser is in memory only while the window is open.
 use crate::config::{note, Pin, Settings};
-use crate::{phone, shell, update, words::l, JOBS, LOOK, PHONE, SETTINGS};
+use crate::{phone, shell, update, words::l, DOCTOR, JOBS, LOOK, PHONE, SETTINGS};
 use serde::Serialize;
 use serde_json::{json, Value};
 use std::sync::Mutex;
@@ -170,17 +170,27 @@ fn word(bug: bool, text: String, contact: String, log: bool) -> bool {
     crate::alive::send(bug, &text, &contact, log)
 }
 
+/// Where the tokens went, or a wish: a new chat, or its notes on the clipboard.
+#[tauri::command(async)]
+fn doctor(wish: Value) -> Value {
+    ask(DOCTOR, "doctor", wish)
+}
+
 /// Asks the bar how the jobs stand, or leaves a wish there first.
 #[tauri::command(async)]
 fn jobs(wish: Value) -> Value {
+    ask(JOBS, "desk", wish)
+}
+
+fn ask(what: u32, name: &str, wish: Value) -> Value {
     let folder = crate::config::folder();
-    let read = || std::fs::read(folder.join("desk.json")).ok().and_then(|data| serde_json::from_slice::<Value>(&data).ok()).unwrap_or(Value::Null);
+    let read = || std::fs::read(folder.join(format!("{name}.json"))).ok().and_then(|data| serde_json::from_slice::<Value>(&data).ok()).unwrap_or(Value::Null);
     let old = read()["at"].clone();
     if !wish.is_null() {
-        let _ = std::fs::write(folder.join("desk-wish.json"), wish.to_string());
+        let _ = std::fs::write(folder.join(format!("{name}-wish.json")), wish.to_string());
     }
-    tell(JOBS);
-    for _ in 0..30 {
+    tell(what);
+    for _ in 0..100 {
         std::thread::sleep(std::time::Duration::from_millis(50));
         let new = read();
         if new["at"] != old {
@@ -205,7 +215,7 @@ pub fn run() {
     let port = std::env::var("KAVRA_CHECK_PORT").ok().and_then(|port| port.parse::<u16>().ok()).map(|port| format!(" --remote-debugging-port={port}")).unwrap_or_default();
     let build = tauri::Builder::default()
         .manage(Known::default())
-        .invoke_handler(tauri::generate_handler![begin, save, tongue, all_apps, icon, pin, site, terms, look, door, assets, save_assets, phone_now, phone_connect, phone_allow, phone_forget, telegram, log, word, jobs, quit])
+        .invoke_handler(tauri::generate_handler![begin, save, tongue, all_apps, icon, pin, site, terms, look, door, assets, save_assets, phone_now, phone_connect, phone_allow, phone_forget, telegram, log, word, jobs, doctor, quit])
         .setup(move |app| {
             // A small laptop with big letters has less room than the window would like.
             let room = app.primary_monitor()?.map_or(620.0, |screen| screen.size().height as f64 / screen.scale_factor() - 90.0);

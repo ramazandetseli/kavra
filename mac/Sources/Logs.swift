@@ -192,6 +192,8 @@ final class LogReader {
     private var usage: [String: Usage] = [:]
     var sessions: [String: Session] = [:]
     private var codexLeft: Left?
+    /// Where the tokens went.
+    var doctor = Doctor()
     private var limitsSeen = Date.distantPast
     private var seenGemini: Set<String> = []
     var opened: [String: Date] = [:]
@@ -260,6 +262,7 @@ final class LogReader {
         agents(since: oldest, now: now)
         for (key, session) in sessions where session.tool == .antigravity { sessions[key]?.done = now.timeIntervalSince(session.date) > 45 }
         usage = usage.filter { $0.value.day >= oldest }
+        doctor.forget(before: oldest)
 
         var result = Snapshot()
         result.codex = codexLeft
@@ -288,6 +291,15 @@ final class LogReader {
             .sorted { $0.date > $1.date }
         return result
     }
+
+    /// What to say about the tokens of today and of the last seven days.
+    func look(_ now: Date = Date()) -> (today: Doctor.Report, week: Doctor.Report) {
+        let today = calendar.startOfDay(for: now)
+        let oldest = calendar.date(byAdding: .day, value: -6, to: today) ?? today
+        return (doctor.report(from: today, now: now, ignored: ignored), doctor.report(from: oldest, now: now, ignored: ignored))
+    }
+
+    func swollen(_ now: Date = Date()) -> (line: Doctor.Line, done: Bool)? { doctor.swollen(now, ignored: ignored) }
 
     private var known: (rooms: [URL], date: Date) = ([], .distantPast)
 
@@ -386,7 +398,8 @@ final class LogReader {
     }
 
     private func parse(_ line: Data, url: URL, tool: Tool, cursor: inout Cursor) {
-        if tool == .claude, line.range(of: Data("\"tool_use_id\"".utf8)) != nil,
+        // The results of tools are most of a log. Only the big ones are worth reading, the doctor wants to know them.
+        if tool == .claude, line.count < Doctor.heavy * 4, line.range(of: Data("\"tool_use_id\"".utf8)) != nil,
            line.range(of: Data("\"bashEditDiff\"".utf8)) == nil { return }
         guard let row = (try? JSONSerialization.jsonObject(with: line)) as? JSON else { return }
         switch tool {
@@ -431,6 +444,9 @@ final class LogReader {
         guard let message = row["message"] as? JSON else { return }
         let time = date(row["timestamp"])
         let type = row["type"] as? String
+        let id = row["sessionId"] as? String ?? url.deletingPathExtension().lastPathComponent
+        let helper = row["isSidechain"] as? Bool ?? false || url.path.contains("/subagents/")
+        let day = calendar.startOfDay(for: time)
 
         if type == "assistant", let raw = message["usage"] as? JSON {
             let tokens = Tokens(
@@ -438,17 +454,29 @@ final class LogReader {
                 output: int(raw["output_tokens"]),
                 cached: int(raw["cache_read_input_tokens"])
             )
-            let id = message["id"] as? String ?? row["uuid"] as? String ?? ""
-            let key = "claude:\(id):\(row["requestId"] as? String ?? "")"
+            let key = "claude:\(message["id"] as? String ?? row["uuid"] as? String ?? ""):\(row["requestId"] as? String ?? "")"
+            let more = usage[key].map { max(0, tokens.output - $0.tokens.output) }
+            if more != 0 {
+                doctor.with(.claude, id) { $0.spend(day, time, Doctor.Answer(input: tokens.input, output: tokens.output, cached: tokens.cached, more: more, helper: helper)) }
+            }
             if tokens.output >= usage[key]?.tokens.output ?? 0 {
                 record(key, .claude, time, tokens)
             }
         }
 
-        let side = row["isSidechain"] as? Bool ?? false
-        if side || url.path.contains("/subagents/") { return }
+        if helper { return }
 
-        let id = row["sessionId"] as? String ?? url.deletingPathExtension().lastPathComponent
+        doctor.with(.claude, id) { chat in
+            chat.path = url.path
+            if chat.cwd.isEmpty { chat.cwd = row["cwd"] as? String ?? "" }
+            for block in message["content"] as? [JSON] ?? [] {
+                switch block["type"] as? String {
+                case "tool_use": chat.call(block["id"] as? String ?? "", block["name"] as? String ?? "", block["input"] as? JSON ?? [:])
+                case "tool_result": chat.result(block["tool_use_id"] as? String ?? "", block["content"], day)
+                default: break
+                }
+            }
+        }
         var session = sessions[url.path] ?? Session(tool: .claude, id: id)
         if session.cwd.isEmpty { session.cwd = row["cwd"] as? String ?? "" }
 
@@ -465,8 +493,10 @@ final class LogReader {
             if hidden || text.isEmpty { return }
             if text.hasPrefix("[Request interrupted") {
                 session.done = true
+                doctor.with(.claude, id) { $0.rest(true, time) }
             } else {
                 session.begin(text, at: time)
+                doctor.with(.claude, id) { $0.begin(text, time) }
             }
         } else if type == "assistant" {
             for block in message["content"] as? [JSON] ?? [] where block["type"] as? String == "tool_use" {
@@ -481,7 +511,10 @@ final class LogReader {
                 default: break
                 }
             }
-            if let reason = message["stop_reason"] as? String { session.done = reason == "end_turn" }
+            if let reason = message["stop_reason"] as? String {
+                session.done = reason == "end_turn"
+                doctor.with(.claude, id) { $0.rest(reason == "end_turn", time) }
+            }
             session.date = max(session.date, time)
         }
         sessions[url.path] = session
@@ -492,6 +525,21 @@ final class LogReader {
         let time = date(row["timestamp"])
         var session = sessions[url.path] ?? Session(tool: .codex, id: "")
         defer { sessions[url.path] = session }
+        doctor.with(.codex, url.path) { chat in
+            chat.path = url.path
+            if let cwd = body["cwd"] as? String { chat.cwd = cwd }
+            switch body["type"] as? String {
+            case "user_message":
+                let text = body["message"] as? String ?? ""
+                chat.begin(text.components(separatedBy: "## My request for Codex:").last ?? text, time)
+            case "task_complete", "turn_complete", "turn_aborted": chat.rest(true, time)
+            case "function_call":
+                let input = (body["arguments"] as? String).flatMap { try? JSONSerialization.jsonObject(with: Data($0.utf8)) } as? JSON
+                chat.call(body["call_id"] as? String ?? "", body["name"] as? String ?? "", input ?? [:])
+            case "function_call_output": chat.result(body["call_id"] as? String ?? "", body["output"], calendar.startOfDay(for: time))
+            default: break
+            }
+        }
 
         switch row["type"] as? String {
         case "session_meta":
@@ -523,6 +571,7 @@ final class LogReader {
                     output: int(last["output_tokens"]),
                     cached: cached
                 )
+                doctor.with(.codex, url.path) { $0.spend(calendar.startOfDay(for: time), time, Doctor.Answer(input: tokens.input, output: tokens.output, cached: cached)) }
                 record("codex:\(url.path):\(cursor.count)", .codex, time, tokens)
             default: break
             }

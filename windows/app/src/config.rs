@@ -47,6 +47,8 @@ pub struct Settings {
     pub find_files: bool,
     pub engine: String,
     pub limits: bool,
+    /// Says when a chat has grown so big that a new one is cheaper.
+    pub grown: bool,
     /// The song on the panel, with its buttons.
     pub music: bool,
     /// The island says when a job is done.
@@ -104,6 +106,7 @@ impl Default for Settings {
             find_files: true,
             engine: "google".into(),
             limits: true,
+            grown: true,
             music: true,
             done: true,
             door: false,
@@ -205,6 +208,7 @@ impl Settings {
     pub fn switch(&mut self, name: &str) -> Option<&mut bool> {
         Some(match name {
             "limits" => &mut self.limits,
+            "grown" => &mut self.grown,
             "music" => &mut self.music,
             "done" => &mut self.done,
             "door" => &mut self.door,

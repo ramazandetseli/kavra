@@ -1,3 +1,4 @@
+use crate::doctor::{Answer, Doctor};
 use crate::limits::Left;
 use crate::{antigravity, opencode, store::Base, Row, Session, Snapshot, Spend, Tokens, Tool};
 use chrono::{DateTime, Local, NaiveDate, TimeZone};
@@ -41,6 +42,8 @@ pub struct Reader {
     pub(crate) tasks: (Option<std::time::Instant>, Vec<(Tool, PathBuf)>),
     /// The names of the installed programs, in small letters.
     pub apps: Vec<String>,
+    /// Where the tokens went.
+    pub doctor: Doctor,
 }
 
 pub(crate) fn seconds(time: SystemTime) -> i64 {
@@ -55,6 +58,10 @@ pub(crate) fn beside(path: &Path) -> PathBuf {
     let mut name = path.as_os_str().to_owned();
     name.push("-wal");
     name.into()
+}
+
+fn day(at: i64) -> NaiveDate {
+    Local.timestamp_opt(at, 0).earliest().map(|date| date.date_naive()).unwrap_or_default()
 }
 
 pub(crate) fn when(value: &Value) -> i64 {
@@ -100,6 +107,7 @@ impl Reader {
             sums: HashMap::new(),
             tasks: (None, Vec::new()),
             apps: Vec::new(),
+            doctor: Doctor::default(),
         }
     }
 
@@ -134,6 +142,7 @@ impl Reader {
             session.done = now.timestamp() - session.at > 45;
         }
         self.usage.retain(|_, usage| usage.day >= oldest);
+        self.doctor.forget(oldest);
 
         let mut days = [0u64; 7];
         let mut rows: BTreeMap<Tool, (Tokens, u64)> = BTreeMap::new();
@@ -165,6 +174,16 @@ impl Reader {
             .collect();
         let others = crate::agents::SILENT.iter().filter(|(name, folder)| self.apps.iter().any(|app| *app == name.to_lowercase()) || !folder.is_empty() && self.home.join(folder).is_dir()).map(|(name, _)| name.to_string()).collect();
         Snapshot { rows, days, sessions: recent(sessions, 5), projects, working, now: lately, others }
+    }
+
+    /// What to say about the tokens of today and of the last seven days, and the chat that has grown too big.
+    pub fn look(&self, now: DateTime<Local>) -> (crate::doctor::Report, crate::doctor::Report) {
+        let today = now.date_naive();
+        (self.doctor.report(today, now.timestamp(), &self.ignored), self.doctor.report(today - chrono::Days::new(6), now.timestamp(), &self.ignored))
+    }
+
+    pub fn swollen(&self, now: i64) -> Option<(crate::doctor::Line, bool)> {
+        self.doctor.swollen(now, &self.ignored)
     }
 
     fn has(&self, tool: Tool) -> bool {
@@ -285,6 +304,10 @@ impl Reader {
         let at = when(&row["timestamp"]);
         let kind = row["type"].as_str().unwrap_or("");
         let raw = &message["usage"];
+        let helper = row["isSidechain"].as_bool().unwrap_or(false) || path.components().any(|part| part.as_os_str() == "subagents");
+        let name = path.file_stem().unwrap_or_default().to_string_lossy().into_owned();
+        let talk = row["sessionId"].as_str().unwrap_or(&name).to_string();
+        let date = day(at);
         if kind == "assistant" && raw.is_object() {
             let tokens = Tokens {
                 input: count(&raw["input_tokens"]) + count(&raw["cache_creation_input_tokens"]),
@@ -293,14 +316,30 @@ impl Reader {
             };
             let id = message["id"].as_str().or(row["uuid"].as_str()).unwrap_or("");
             let key = format!("claude:{id}:{}", row["requestId"].as_str().unwrap_or(""));
-            if self.usage.get(&key).is_none_or(|old| tokens.output >= old.tokens.output) {
+            let old = self.usage.get(&key).map(|old| old.tokens.output);
+            let more = old.map(|old| tokens.output.saturating_sub(old));
+            if more != Some(0) {
+                self.doctor.chat(Tool::Claude, &talk).spend(date, at, Answer { input: tokens.input, output: tokens.output, cached: tokens.cached, more, helper });
+            }
+            if old.is_none_or(|old| tokens.output >= old) {
                 self.record(key, Tool::Claude, at, tokens);
             }
         }
-        if row["isSidechain"].as_bool().unwrap_or(false) || path.components().any(|part| part.as_os_str() == "subagents") {
+        if helper {
             return;
         }
-        let name = path.file_stem().unwrap_or_default().to_string_lossy().into_owned();
+        let chat = self.doctor.chat(Tool::Claude, &talk);
+        chat.path = path.to_string_lossy().into_owned();
+        if chat.cwd.is_empty() {
+            chat.cwd = row["cwd"].as_str().unwrap_or("").into();
+        }
+        for block in message["content"].as_array().into_iter().flatten() {
+            match block["type"].as_str() {
+                Some("tool_use") => chat.call(block["id"].as_str().unwrap_or(""), block["name"].as_str().unwrap_or(""), &block["input"]),
+                Some("tool_result") => chat.result(block["tool_use_id"].as_str().unwrap_or(""), &block["content"], date),
+                _ => {}
+            }
+        }
         let session = self.session(path, Tool::Claude, row["sessionId"].as_str().unwrap_or(&name));
         if session.cwd.is_empty() {
             session.cwd = row["cwd"].as_str().unwrap_or("").into();
@@ -313,8 +352,10 @@ impl Reader {
             }
             if text.starts_with("[Request interrupted") {
                 session.done = true;
+                self.doctor.chat(Tool::Claude, &talk).rest(true, at);
             } else {
                 session.begin(&text, at);
+                self.doctor.chat(Tool::Claude, &talk).begin(&text, at);
             }
         } else if kind == "assistant" {
             for block in message["content"].as_array().into_iter().flatten() {
@@ -330,10 +371,11 @@ impl Reader {
                     }
                 }
             }
+            session.at = session.at.max(at);
             if let Some(reason) = message["stop_reason"].as_str() {
                 session.done = reason == "end_turn";
+                self.doctor.chat(Tool::Claude, &talk).rest(reason == "end_turn", at);
             }
-            session.at = session.at.max(at);
         }
     }
 
@@ -343,6 +385,25 @@ impl Reader {
             return;
         }
         let at = when(&row["timestamp"]);
+        let talk = path.to_string_lossy().into_owned();
+        let chat = self.doctor.chat(Tool::Codex, &talk);
+        chat.path = talk.clone();
+        if let Some(cwd) = body["cwd"].as_str() {
+            chat.cwd = cwd.into();
+        }
+        match body["type"].as_str() {
+            Some("user_message") => {
+                let text = body["message"].as_str().unwrap_or("");
+                chat.begin(text.rsplit("## My request for Codex:").next().unwrap_or(text), at);
+            }
+            Some("task_complete" | "turn_complete" | "turn_aborted") => chat.rest(true, at),
+            Some("function_call") => {
+                let input = body["arguments"].as_str().and_then(|text| serde_json::from_str::<Value>(text).ok()).unwrap_or(Value::Null);
+                chat.call(body["call_id"].as_str().unwrap_or(""), body["name"].as_str().unwrap_or(""), &input);
+            }
+            Some("function_call_output") => chat.result(body["call_id"].as_str().unwrap_or(""), &body["output"], day(at)),
+            _ => {}
+        }
         let session = self.session(path, Tool::Codex, "");
         match (row["type"].as_str().unwrap_or(""), body["type"].as_str().unwrap_or("")) {
             ("session_meta", _) => {
@@ -382,6 +443,7 @@ impl Reader {
                 mark.count += 1;
                 let cached = count(&last["cached_input_tokens"]);
                 let tokens = Tokens { input: count(&last["input_tokens"]).saturating_sub(cached), output: count(&last["output_tokens"]), cached };
+                self.doctor.chat(Tool::Codex, &talk).spend(day(at), at, Answer { input: tokens.input, output: tokens.output, cached, more: None, helper: false });
                 self.record(format!("codex:{}:{}", path.display(), mark.count), Tool::Codex, at, tokens);
             }
             ("response_item", _) if body["name"].as_str() == Some("apply_patch") => {

@@ -16,6 +16,14 @@ enum Main {
             print(Danger.check(file))
             return
         }
+        if CommandLine.arguments.contains("--doctor"), let home = CommandLine.arguments.last {
+            print(Doctor.trial(URL(fileURLWithPath: home), Calendar.current.startOfDay(for: Date()).addingTimeInterval(43_200)))
+            return
+        }
+        if CommandLine.arguments.contains("--carry"), let place = CommandLine.arguments.last {
+            print((try? Carry.write("It's a note", cwd: place, in: URL(fileURLWithPath: place).appendingPathComponent("notes"), turkish: false).path) ?? "failed")
+            return
+        }
         if CommandLine.arguments.contains("--agents"), let home = CommandLine.arguments.last {
             print(Agents.trial(home))
             return

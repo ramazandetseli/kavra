@@ -110,12 +110,20 @@ fn terms() -> [&'static str; 4] {
 const STRIP: f32 = 44.0;
 
 impl Bar {
-    /// What the panel says at its top: that a newer version waits.
+    /// What the panel says at its top: that a newer version waits, or that a chat has grown too big.
     fn strips(&self) -> Vec<(&'static str, String, Vec<(&'static str, &'static str, Act)>)> {
         let mut all = Vec::new();
         if let Some(release) = crate::lock(&crate::KAVRA.ready).as_ref() {
             let version = &release.version;
             all.push(("ready", l(format!("Update: Kavra {version} is here"), format!("Güncelleme var: Kavra {version}")), vec![("ready now", l("Update", "Güncelle"), Act::Ready(true))]));
+        }
+        if let Some(big) = &self.facts.big {
+            let (name, size) = (&big.line.name, words::long(big.line.context));
+            let mut pills = vec![("fresh", l("New chat", "Yeni sohbet"), Act::Fresh), ("carry", l("Copy notes", "Özeti kopyala"), Act::Carry), ("hush", l("Not now", "Kalsın"), Act::Hush)];
+            if !big.fresh {
+                pills.remove(0);
+            }
+            all.push(("big", l(format!("{name}: the chat carries {size} tokens"), format!("{name} sohbeti şişti: {size} token")), pills));
         }
         all
     }
@@ -218,8 +226,8 @@ impl Bar {
             y += STRIP;
             let place = Area::new(left - 8.0, y - 6.0, right - left + 16.0, STRIP - 8.0);
             self.paint.fill(place, 11.0, AMBER.solid(0.13));
-            let news = name == "ready";
-            if news && self.hot("ready", place, Some(Act::Ready(false)), l("See what is new", "Yenilikleri gör").into()) {
+            let (act, hint) = if name == "ready" { (Act::Ready(false), l("See what is new", "Yenilikleri gör")) } else { (Act::Doctor, l("Every new message carries all of it along. See where the tokens go", "Her yeni mesaj bunların hepsini taşır. Token'lar nereye gidiyor, gör")) };
+            if self.hot(name, place, Some(act), hint.into()) {
                 self.paint.fill(place, 11.0, AMBER.solid(0.08));
             }
             self.paint.fill(Area::new(place.x + 14.0, place.y + place.h / 2.0, 0.0, 0.0).grown(3.0), 3.0, AMBER);

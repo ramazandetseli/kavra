@@ -5,7 +5,7 @@ import SwiftUI
 /// Everything that can be changed, in one window. The menu beside the clock only has what is needed at once.
 struct SettingsView: View {
     enum Page: String, CaseIterable, Identifiable {
-        case notch, tools, jobs, phone, voice, taps, word, general
+        case notch, tools, jobs, doctor, phone, voice, taps, word, general
 
         var id: String { rawValue }
 
@@ -14,6 +14,7 @@ struct SettingsView: View {
             case .notch: return L("Notch", "Çentik")
             case .tools: return L("AI tools", "Yapay zeka")
             case .jobs: return L("Jobs", "İşler")
+            case .doctor: return L("Token doctor", "Token Doktoru")
             case .phone: return L("Phone", "Telefon")
             case .voice: return L("Lips and whispers", "Dudak ve fısıltı")
             case .taps: return L("Taps", "Vuruşlar")
@@ -27,6 +28,7 @@ struct SettingsView: View {
             case .notch: return "rectangle.topthird.inset.filled"
             case .tools: return "chart.bar.fill"
             case .jobs: return "list.bullet"
+            case .doctor: return "stethoscope"
             case .phone: return "iphone"
             case .voice: return "mouth"
             case .taps: return "hand.tap"
@@ -94,6 +96,7 @@ struct SettingsView: View {
         case .notch: NotchPage(store: store)
         case .tools: ToolsPage(store: store)
         case .jobs: JobsPage(store: store)
+        case .doctor: DoctorPage(store: store)
         case .phone: PhonePage(store: store)
         case .voice: VoicePage(store: store)
         case .taps: TapsPage(store: store)
@@ -408,6 +411,129 @@ private struct JobsPage: View {
             Setting(title: wish.name, note: Telegram.clip(wish.prompt.components(separatedBy: "\n\n").last ?? "", 200)) {
                 Button(L("Remove", "Çıkar")) { remote.drop(wish) }.buttonStyle(Pill(strong: false))
             }
+        }
+    }
+}
+
+/// Where the tokens went. windows/ui/settings.js says the same.
+private struct DoctorPage: View {
+    @ObservedObject var store: Store
+    @State private var week = true
+
+    var body: some View {
+        words(L("Where your Claude Code and Codex tokens go. Kavra works it out from the logs on this Mac. That costs no tokens, and nothing leaves the Mac.", "Claude Code ve Codex token'larının nereye gittiği. Kavra bunu bu Mac'teki kayıtlardan hesaplar. Token yemez, hiçbir şey dışarı çıkmaz."))
+        Group {
+            if let checkup = store.checkup {
+                let report = week ? checkup.week : checkup.today
+                Pick(all: [(L("Today", "Bugün"), !week, { week = false }), (L("7 days", "7 gün"), week, { week = true })]).padding(.vertical, 6)
+                if report.total == 0 {
+                    words(L("No tokens counted here yet. Chats in the Claude app or in the browser leave no count on this Mac.", "Burada henüz sayılmış token yok. Claude uygulamasındaki ya da tarayıcıdaki sohbetler bu Mac'te sayı bırakmaz."))
+                } else { told(report) }
+            } else {
+                words(L("Reading the logs…", "Kayıtlar okunuyor…"))
+            }
+        }
+        .task {
+            guard !store.posing else { return }
+            while !Task.isCancelled {
+                store.consult()
+                try? await Task.sleep(nanoseconds: 10_000_000_000)
+            }
+        }
+        Setting(title: L("Tell me when a chat grows big", "Sohbet şişince haber ver"), note: L("A chat carries everything in it along with each new message. From about 120 thousand tokens on, Kavra offers a new chat with short notes of the old one.", "Sohbet, içindeki her şeyi her yeni mesajda yeniden taşır. 120 bin token civarını geçince Kavra eskisinin kısa özetiyle yeni sohbet açmayı önerir.")) {
+            Flip(title: L("Tell me when a chat grows big", "Sohbet şişince haber ver"), on: store.grownOn) { store.grownOn.toggle() }
+        }
+    }
+
+    @ViewBuilder private func told(_ report: Doctor.Report) -> some View {
+        (Text(Report.words(report.total)).font(.system(size: 28, weight: .semibold)).foregroundColor(.light) + Text(L(" tokens, \(report.answers) answers", " token, \(report.answers) cevap")).font(.system(size: 13)).foregroundColor(.dim))
+            .monospacedDigit().padding(.top, 8)
+        head(L("What would help", "Ne yapmalı"))
+        if report.tips.isEmpty { words(L("I see no waste worth a word.", "Söylemeye değer bir israf görmedim.")) }
+        ForEach(report.tips, id: \.what) { tip in
+            let (title, text) = advice(tip.what, tip.name, tip.size)
+            VStack(alignment: .leading, spacing: 3) {
+                Text(title).font(.system(size: 13, weight: .semibold)).foregroundStyle(Color.light)
+                Text(text).font(.system(size: 12)).foregroundStyle(Color.light.opacity(0.75))
+            }
+            .fixedSize(horizontal: false, vertical: true)
+            .padding(.horizontal, 13).padding(.vertical, 10)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(RoundedRectangle(cornerRadius: 10).fill(Color.amber.opacity(0.11)))
+            .padding(.bottom, 7)
+        }
+        head(L("Where they went", "Nereye gitti"))
+        ForEach(report.causes, id: \.name) { item in
+            let (title, text) = cause(item.name)
+            VStack(alignment: .leading, spacing: 5) {
+                pair(title, share(item.size, report))
+                GeometryReader { room in
+                    Capsule().fill(Color.light.opacity(0.09))
+                    Capsule().fill(Color.ice).frame(width: max(4, room.size.width * CGFloat(item.size) / CGFloat(max(1, report.total))))
+                }
+                .frame(height: 6)
+                Text(text).font(.system(size: 12)).foregroundStyle(Color.dim).fixedSize(horizontal: false, vertical: true)
+            }
+            .padding(.bottom, 12)
+        }
+        head(L("Biggest chats", "En çok yiyen sohbetler"))
+        ForEach(report.chats) { chat in
+            HStack(spacing: 8) {
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(chat.title.isEmpty ? chat.name : chat.title).font(.system(size: 13, weight: .medium)).foregroundStyle(Color.light).lineLimit(1)
+                    Text(L("\(chat.tool.title), \(chat.name). \(Report.words(chat.tokens)) tokens, carries \(Report.words(chat.context)) now", "\(chat.tool.title), \(chat.name). \(Report.words(chat.tokens)) token yedi, şu an \(Report.words(chat.context)) taşıyor"))
+                        .font(.system(size: 12)).foregroundStyle(Color.dim).fixedSize(horizontal: false, vertical: true)
+                }
+                Spacer(minLength: 0)
+                Button(L("Copy notes", "Özeti kopyala")) { store.carry(chat.id, fresh: false) }.buttonStyle(Pill(strong: false)).fixedSize()
+                if store.opens(chat) { Button(L("New chat", "Yeni sohbet")) { store.carry(chat.id, fresh: true) }.buttonStyle(Pill(strong: false)).fixedSize() }
+            }
+            .padding(.vertical, 8)
+            .overlay(alignment: .bottom) { Rectangle().fill(Color.light.opacity(0.07)).frame(height: 1) }
+        }
+        head(L("Projects", "Projeler"))
+        ForEach(report.projects, id: \.name) { pair($0.name, share($0.size, report)).padding(.vertical, 5) }
+        if !report.heavy.isEmpty {
+            head(L("Big files and results", "Büyük dosya ve çıktılar"))
+            ForEach(report.heavy, id: \.name) { pair($0.name, "≈ " + Report.words($0.size)).padding(.vertical, 5) }
+        }
+        words(L("The notes hold what you asked, the files that changed and the last answer. Kavra makes them itself and takes out keys and passwords it recognises. Look over them before you share them with anybody.", "Özette istediklerin, değişen dosyalar ve son cevap var. Kavra kendisi hazırlar, tanıdığı anahtar ve şifreleri çıkarır. Yine de birine göndermeden önce göz at.")).padding(.top, 14)
+    }
+
+    private func head(_ text: String) -> some View {
+        Text(text).font(.system(size: 13, weight: .semibold)).foregroundStyle(Color.light).padding(.top, 20).padding(.bottom, 8)
+    }
+
+    private func pair(_ name: String, _ size: String) -> some View {
+        HStack {
+            Text(name).font(.system(size: 13, weight: .medium)).foregroundStyle(Color.light).lineLimit(1)
+            Spacer(minLength: 12)
+            Text(size).font(.system(size: 13)).monospacedDigit().foregroundStyle(Color.dim).fixedSize()
+        }
+    }
+
+    private func share(_ size: Int, _ report: Doctor.Report) -> String {
+        percent(Int((Double(size) * 100 / Double(max(1, report.total))).rounded())) + ", " + Report.words(size)
+    }
+
+    private func cause(_ name: String) -> (String, String) {
+        switch name {
+        case "again": return (L("Chats loaded again", "Baştan yüklenen sohbetler"), L("After a break the AI has dropped the chat from its memory, and the next message loads all of it once more.", "Ara verince yapay zeka sohbeti belleğinden siler, sonraki mesaj hepsini baştan yükler."))
+        case "start": return (L("Starting chats", "Sohbet açılışları"), L("Each chat begins by reading the rules, the tools and the MCP servers.", "Her sohbet kuralları, araçları ve MCP'leri okuyarak başlar."))
+        case "helpers": return (L("Helpers", "Yardımcı ajanlar"), L("Smaller agents that the AI sends off for a part of the work.", "Yapay zekanın işin bir parçası için çalıştırdığı küçük ajanlar."))
+        case "output": return (L("Answers and code", "Cevaplar ve kod"), L("What the AI wrote itself.", "Yapay zekanın kendi yazdıkları."))
+        default: return (L("Files, results and your messages", "Dosyalar, çıktılar ve mesajların"), L("What was new for the AI to read.", "Yapay zekanın yeni okuduğu her şey."))
+        }
+    }
+
+    private func advice(_ what: String, _ name: String, _ size: Int) -> (String, String) {
+        let many = Report.words(size)
+        switch what {
+        case "big": return (L("The chat in \(name) carries \(many) tokens", "\(name) sohbeti \(many) token taşıyor"), L("Every new message takes all of it along. Go on in a new chat with the notes, below.", "Her yeni mesaj hepsini beraberinde götürür. Aşağıdan özetle yeni sohbete geç."))
+        case "again": return (L("\(percent(size)) went to loading old chats again", "Token'larının \(percent(size)) kadarı eski sohbetleri baştan yüklemeye gitti"), L("After a long break, open a new chat rather than writing into the old one.", "Uzun bir aradan sonra eski sohbete yazma, yenisini aç."))
+        case "start": return (L("A chat begins with \(many) tokens on average", "Bir sohbet ortalama \(many) token ile başlıyor"), L("Shorten a long CLAUDE.md and turn off MCP servers you do not use.", "Uzun CLAUDE.md dosyanı kısalt, kullanmadığın MCP'leri kapat."))
+        case "helpers": return (L("\(percent(size)) went to helpers", "Token'larının \(percent(size)) kadarı yardımcı ajanlara gitti"), L("For small jobs, ask the AI to work without helpers.", "Küçük işlerde yapay zekaya yardımcı kullanmamasını söyle."))
+        default: return (L("\(name) alone was about \(many) tokens to read", "\(name) tek başına yaklaşık \(many) token okuttu"), L("Ask the AI to read only the part it needs.", "Yapay zekaya sadece gereken kısmı okumasını söyle."))
         }
     }
 }

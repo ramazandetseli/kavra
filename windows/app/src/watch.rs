@@ -32,6 +32,14 @@ pub fn stir() {
     }
 }
 
+/// Reads the logs again at once.
+pub fn read_now() {
+    WRITTEN.store(true, Relaxed);
+    if let Some(thread) = FACTS.get() {
+        thread.unpark();
+    }
+}
+
 /// Wakes the threads behind the panel.
 pub fn rouse() {
     for thread in lock(&KAVRA.sleepers).iter() {
@@ -243,6 +251,7 @@ fn facts() {
     let mut looked: Option<Instant> = None;
     let mut paces: std::collections::HashMap<String, kavra_core::limits::Pace> = Default::default();
     let mut warned: std::collections::HashMap<String, i64> = Default::default();
+    let mut doctor = crate::doctor::Watch::default();
     loop {
         if looked.is_none_or(|time| time.elapsed() > Duration::from_secs(3600)) {
             looked = Some(Instant::now());
@@ -277,7 +286,8 @@ fn facts() {
         }
         let counted = snapshot.rows.iter().find(|row| row.tool == "claude").map_or(0, |row| row.today.fresh());
         let guess = lock(&KAVRA.share).guess(counted, now);
-        let next = Facts { snapshot, lefts, guess, full };
+        let big = doctor.look(&reader, now);
+        let next = Facts { snapshot, lefts, guess, full, big };
         let old = std::mem::replace(&mut *lock(&KAVRA.facts), next.clone());
         if old != next {
             news();

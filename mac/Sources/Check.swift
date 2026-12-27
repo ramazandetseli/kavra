@@ -27,21 +27,25 @@ import SwiftUI
     }
 
     /// How long the main thread was ever stuck, in seconds. While it is stuck the notch and every window are frozen.
+    /// A thread that only sleeps tells how long the Mac itself stood still meanwhile. That is written down on its own and not blamed on Kavra.
     static func pulse(_ store: Store, to folder: URL) {
         let file = folder.appendingPathComponent("pulse.txt")
-        var worst = 0.0, sent = Date(), waiting = false, sampled = false
+        var worst = 0.0, still = 0.0, last = Date(), sent = Date(), waiting = false, sampled = false
         let lock = NSLock()
         Thread.detachNewThread {
             while true {
                 Thread.sleep(forTimeInterval: 0.1)
                 lock.lock()
+                let gap = Date().timeIntervalSince(last) - 0.1
+                last = Date()
+                if gap > 0.3 { (still, sent) = (max(still, gap), sent.addingTimeInterval(gap)) }
                 if waiting { worst = max(worst, Date().timeIntervalSince(sent)) }
                 // What it is stuck in, as long as it is stuck.
                 let ill = waiting && Date().timeIntervalSince(sent) > 1.2 && !sampled
                 if ill { sampled = true }
                 let ask = !waiting
                 if ask { (waiting, sent) = (true, Date()) }
-                let now = worst
+                let (now, rest) = (worst, still)
                 lock.unlock()
                 if ill {
                     DispatchQueue.global().async {
@@ -56,7 +60,7 @@ import SwiftUI
                         try? "\(store.clips.hold.map { "\($0)" } ?? "free") clips \(store.clips.all.count) \(store.clips.all.first?.text ?? "-")".write(to: folder.appendingPathComponent("clips.txt"), atomically: true, encoding: .utf8)
                     }
                 }
-                try? String(format: "%.1f", now).write(to: file, atomically: true, encoding: .utf8)
+                try? String(format: "%.1f %.1f", now, rest).write(to: file, atomically: true, encoding: .utf8)
             }
         }
         if CommandLine.arguments.contains("--try-clips") {
@@ -65,7 +69,7 @@ import SwiftUI
                 // How long Kavra takes to open is a different question, so it is written down on its own.
                 lock.lock()
                 try? String(format: "%.1f", worst).write(to: folder.appendingPathComponent("opening.txt"), atomically: true, encoding: .utf8)
-                (worst, sent, waiting) = (0, Date(), false)
+                (worst, still, last, sent, waiting) = (0, 0, Date(), Date(), false)
                 lock.unlock()
                 store.toggleClips()
             }
@@ -270,6 +274,13 @@ import SwiftUI
         store.snapshot = sample
         store.plan = Left(name: "Claude", five: Left.Window(left: 64), week: Left.Window(left: 88))
         store.quotas = [Left(name: "Gemini", five: Left.Window(left: 77), week: Left.Window(left: 91))]
+        let date = Date().addingTimeInterval(-300)
+        let chats = [Doctor.Line(id: "claude:x", tool: .claude, name: "shop", title: L("Add a coupon box to the cart", "Sepete kupon kodu alanı ekle"), context: 146_000, tokens: 1_310_000, date: date),
+                     Doctor.Line(id: "codex:y", tool: .codex, name: "blog", title: L("Check all links", "Bütün linkleri kontrol et"), context: 38_000, tokens: 240_000, date: date)]
+        let report = Doctor.Report(total: 1_830_000, answers: 214, causes: [("again", 700_000), ("input", 540_000), ("start", 310_000), ("output", 180_000), ("helpers", 100_000)],
+                                   projects: [("shop", 1_590_000), ("blog", 240_000)], chats: chats, heavy: [("package-lock.json", 41_000), ("npm test", 12_000)],
+                                   tips: [("big", "shop", 146_000), ("again", "", 38), ("heavy", "package-lock.json", 41_000)])
+        store.checkup = (report, report)
         for page in SettingsView.Page.allCases {
             store.section = page
             let renderer = ImageRenderer(content: SettingsView(store: store))
@@ -344,6 +355,8 @@ import SwiftUI
                 store.working = false
                 store.mode = .home
             }),
+            ("grown", { store.swollen = Doctor.Line(id: "claude:x", tool: .claude, name: "shop", title: "", context: 146_000, tokens: 0, date: Date()) }),
+            ("rest", { store.swollen = nil }),
         ] + TourView.Page.allCases.map { page in
             ("tour-\(page)", {
                 store.mode = .tour

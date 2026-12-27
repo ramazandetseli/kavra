@@ -128,6 +128,17 @@ final class Store: ObservableObject {
             resize(size)
         }
     }
+    /// A chat that has grown too big, and up to which size the person has heard about each.
+    @Published var swollen: Doctor.Line?
+    var told: [String: Int] = [:], hushed: [String: Int] = [:]
+    let born = Date()
+    @Published var checkup: (today: Doctor.Report, week: Doctor.Report)?
+    @Published var grownOn = UserDefaults.standard.object(forKey: "grownOn") as? Bool ?? true {
+        didSet {
+            UserDefaults.standard.set(grownOn, forKey: "grownOn")
+            if !grownOn { grown(nil) }
+        }
+    }
     @Published var limitsOn = UserDefaults.standard.object(forKey: "limitsOn") as? Bool ?? true {
         didSet {
             UserDefaults.standard.set(limitsOn, forKey: "limitsOn")
@@ -288,8 +299,8 @@ final class Store: ObservableObject {
     private var volumeShown = 0
 
     let folder = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent("Kavra")
-    private let queue = DispatchQueue(label: "kavra.logs", qos: .utility)
-    private lazy var reader = LogReader(home: FileManager.default.homeDirectoryForCurrentUser, ignored: folder.path)
+    let queue = DispatchQueue(label: "kavra.logs", qos: .utility)
+    lazy var reader = LogReader(home: FileManager.default.homeDirectoryForCurrentUser, ignored: folder.path)
     private var finished: [String: Int] = [:]
     private var ready = false
     private var step = 0
@@ -372,7 +383,7 @@ let rowsOfWork = max(CGFloat(snapshot.recent(Self.jobs).count) * 40 + 24, CGFloa
             let rows = CGFloat(max(1, (quotes.count + 3) / 4))
             let prices: CGFloat = marketOn ? rows * 40 + 30 : 0
             let rest: CGFloat = (showsSong == nil ? 0 : 50) + (shelf.isEmpty ? 0 : 68)
-            return CGSize(width: 610, height: notch.height + 34 + rowsOfWork + prices + rest + (fresher == nil ? 0 : ReadyView.height + 14))
+            return CGSize(width: 610, height: notch.height + 34 + rowsOfWork + prices + rest + (fresher == nil ? 0 : ReadyView.height + 14) + (swollen == nil ? 0 : GrownView.height + 14))
         case .hole: return CGSize(width: canShelve && choices.isEmpty ? 580 : 460, height: notch.height + (choices.count > 3 ? 214 : 200))
         case .train: return CGSize(width: 440, height: notch.height + 216)
         case .phone: return CGSize(width: 460, height: notch.height + 236)
@@ -434,7 +445,11 @@ let rowsOfWork = max(CGFloat(snapshot.recent(Self.jobs).count) * 40 + 24, CGFloa
             self.looked = Date()
             self.coming = .distantFuture
             let next = self.reader.read()
-            DispatchQueue.main.async { self.receive(next) }
+            let big = self.reader.swollen()
+            DispatchQueue.main.async {
+                self.receive(next)
+                self.grown(big)
+            }
             self.look(in: next.now > 0 ? 5 : 30)
         }
     }
@@ -866,7 +881,7 @@ let rowsOfWork = max(CGFloat(snapshot.recent(Self.jobs).count) * 40 + 24, CGFloa
         later(seconds) { if self.mode == .peek, self.step == current { self.change(.closed) } }
     }
 
-    private func refit() {
+    func refit() {
         if mode == .home { resize(size) }
     }
 
@@ -965,7 +980,7 @@ let rowsOfWork = max(CGFloat(snapshot.recent(Self.jobs).count) * 40 + 24, CGFloa
         if musicOn, mode == .home { jukebox.look() }
     }
 
-    private func tell(_ text: String) {
+    func tell(_ text: String) {
         if mode == .closed || mode == .peek { return show(.note(text), for: 12) }
         if mode == .home { return notice = text }
         later(3) { self.tell(text) }

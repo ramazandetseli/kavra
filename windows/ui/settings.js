@@ -1,7 +1,7 @@
 let settings = {}, version = "", tab = "features", found = null
 let pending = null
 let draft = { bug: false, text: "", contact: "", log: false, sent: "" }
-let claude = false, phone = null, code = null, trouble = "", desk = null
+let claude = false, phone = null, code = null, trouble = "", desk = null, doctor = null, span = "week"
 const job = { text: "", path: "" }
 function save(change) {
   Object.assign(settings, change)
@@ -9,7 +9,7 @@ function save(change) {
   pending = { ...change }
   setTimeout(() => { invoke("save", { change: pending }); pending = null }, 30)
 }
-const tabs = { features: L("Features", "Özellikler"), look: L("Appearance", "Görünüm"), act: L("Behaviour", "Davranış"), apps: L("Apps", "Uygulamalar"), search: L("Search", "Arama"), jobs: L("Jobs", "İşler"), phone: L("Phone", "Telefon"), word: L("Write to us", "Bize yaz"), kavra: "Kavra" }
+const tabs = { features: L("Features", "Özellikler"), look: L("Appearance", "Görünüm"), act: L("Behaviour", "Davranış"), apps: L("Apps", "Uygulamalar"), search: L("Search", "Arama"), jobs: L("Jobs", "İşler"), doctor: L("Token doctor", "Token Doktoru"), phone: L("Phone", "Telefon"), word: L("Write to us", "Bize yaz"), kavra: "Kavra" }
 
 const row = (title, control, note) => make("div", { class: "row" }, make("strong", {}, title), control, note && make("small", {}, note))
 function slide(title, name, low, high, step, show, note) {
@@ -62,6 +62,7 @@ const pages = {
     tongue(),
     claude && door(),
     flip(L("Show what is left of my limits", "Kalan limitlerimi göster"), "limits", L("Kavra never asks you to sign in. If Claude Code or Codex is already signed in on this computer, what is left of the limit stands beside your tokens. Kavra asks that tool itself. If not, you see your tokens.", "Kavra senden giriş yapmanı istemez. Claude Code ya da Codex bu bilgisayarda zaten açıksa, token'larının yanında limitinden kalan da yazar, Kavra bunu o aracın kendisine sorar. Değilse sadece token'larını görürsün.")),
+    flip(L("Tell me when a chat grows big", "Sohbet şişince haber ver"), "grown", L("A chat carries everything in it along with each new message. From about 120 thousand tokens on, Kavra offers a new chat with short notes of the old one.", "Sohbet, içindeki her şeyi her yeni mesajda yeniden taşır. 120 bin token civarını geçince Kavra eskisinin kısa özetiyle yeni sohbet açmayı önerir.")),
     flip(L("Tell me when a job is done", "İş bitince haber ver"), "done", L("The island says which project is done.", "Hangi projenin bittiği adada yazar.")),
     flip(L("Snow around New Year", "Yılbaşında kar yağsın"), "season", L("From 15 December to 3 January, now and then and when the mouse comes to the bar.", "15 Aralık ile 3 Ocak arasında, ara ara ve fare bara gelince.")),
     flip(L("Show music", "Müziği göster"), "music", L("The song and its buttons, in the open island.", "Çalan şarkı ve düğmeleri, ada açılınca görünür.")),
@@ -129,6 +130,39 @@ const pages = {
       desk.waiting.length ? row(desk.paused ? L("The line is stopped", "Sıra durduruldu") : desk.hold ? L(`Goes on at ${time(desk.hold)}`, `Devam saati ${time(desk.hold)}`) : L("One after another", "Sırayla yapılıyor"), button(desk.paused ? L("Go on", "Devam et") : L("Stop the line", "Sırayı durdur"), () => ask({ go: desk.paused }))) : null,
       ...list, ...lid]
   },
+  doctor() {
+    const button = (text, act, strong) => make("button", { class: strong ? "strong" : "soft", onclick: act }, text)
+    const told = number => turkish ? short(number).replace(" B", " bin") : short(number)
+    const head = [make("h1", {}, tabs.doctor), make("p", {}, L("Where your Claude Code and Codex tokens go. Kavra works it out from the logs on this computer. That costs no tokens, and nothing leaves the computer.", "Claude Code ve Codex token'larının nereye gittiği. Kavra bunu bu bilgisayardaki kayıtlardan hesaplar. Token yemez, hiçbir şey dışarı çıkmaz."))]
+    if (!doctor) return [...head, make("p", {}, L("Reading the logs…", "Kayıtlar okunuyor…"))]
+    const pickSpan = make("div", { class: "pick" }, ...[["today", L("Today", "Bugün")], ["week", L("7 days", "7 gün")]].map(([value, text]) => make("button", { "aria-pressed": span === value, onclick: () => { span = value; render() } }, text)))
+    const now = doctor[span], share = part => percent(Math.round(part * 100 / now.total)), many = L("tokens", "token"), chatName = one => one.title || one.name
+    if (!now.total) return [...head, pickSpan, make("p", {}, L("No tokens counted here yet. Chats in the Claude app or in the browser leave no count on this computer.", "Burada henüz sayılmış token yok. Claude uygulamasındaki ya da tarayıcıdaki sohbetler bu bilgisayarda sayı bırakmaz."))]
+    const causes = {
+      again: [L("Chats loaded again", "Baştan yüklenen sohbetler"), L("After a break the AI has dropped the chat from its memory, and the next message loads all of it once more.", "Ara verince yapay zeka sohbeti belleğinden siler, sonraki mesaj hepsini baştan yükler.")],
+      start: [L("Starting chats", "Sohbet açılışları"), L("Each chat begins by reading the rules, the tools and the MCP servers.", "Her sohbet kuralları, araçları ve MCP'leri okuyarak başlar.")],
+      helpers: [L("Helpers", "Yardımcı ajanlar"), L("Smaller agents that the AI sends off for a part of the work.", "Yapay zekanın işin bir parçası için çalıştırdığı küçük ajanlar.")],
+      output: [L("Answers and code", "Cevaplar ve kod"), L("What the AI wrote itself.", "Yapay zekanın kendi yazdıkları.")],
+      input: [L("Files, results and your messages", "Dosyalar, çıktılar ve mesajların"), L("What was new for the AI to read.", "Yapay zekanın yeni okuduğu her şey.")],
+    }
+    const advice = {
+      big: (name, size) => [L(`The chat in ${name} carries ${told(size)} tokens`, `${name} sohbeti ${told(size)} token taşıyor`), L("Every new message takes all of it along. Go on in a new chat with the notes, below.", "Her yeni mesaj hepsini beraberinde götürür. Aşağıdan özetle yeni sohbete geç.")],
+      again: (_, size) => [L(`${percent(size)} went to loading old chats again`, `Token'larının ${percent(size)} kadarı eski sohbetleri baştan yüklemeye gitti`), L("After a long break, open a new chat rather than writing into the old one.", "Uzun bir aradan sonra eski sohbete yazma, yenisini aç.")],
+      start: (_, size) => [L(`A chat begins with ${told(size)} tokens on average`, `Bir sohbet ortalama ${told(size)} token ile başlıyor`), L("Shorten a long CLAUDE.md and turn off MCP servers you do not use.", "Uzun CLAUDE.md dosyanı kısalt, kullanmadığın MCP'leri kapat.")],
+      helpers: (_, size) => [L(`${percent(size)} went to helpers`, `Token'larının ${percent(size)} kadarı yardımcı ajanlara gitti`), L("For small jobs, ask the AI to work without helpers.", "Küçük işlerde yapay zekaya yardımcı kullanmamasını söyle.")],
+      heavy: (name, size) => [L(`${name} alone was about ${told(size)} tokens to read`, `${name} tek başına yaklaşık ${told(size)} token okuttu`), L("Ask the AI to read only the part it needs.", "Yapay zekaya sadece gereken kısmı okumasını söyle.")],
+    }
+    const bar = ([name, size]) => make("div", { class: "cause" }, make("strong", {}, causes[name][0]), make("span", {}, `${share(size)}, ${told(size)}`), make("i", { style: `--part:${Math.max(size * 100 / now.total, 1)}%` }), make("small", {}, causes[name][1]))
+    const list = (title, all) => all.length ? [make("h2", {}, title), ...all] : []
+    const send = async wish => { await consult(wish) }
+    return [...head, pickSpan, make("p", { class: "total" }, make("b", {}, told(now.total)), " " + many + L(`, ${now.answers} answers`, `, ${now.answers} cevap`)),
+      ...list(L("What would help", "Ne yapmalı"), now.tips.length ? now.tips.map(([what, name, size]) => { const [title, text] = advice[what](name, size); return make("div", { class: "tip" }, make("strong", {}, title), make("small", {}, text)) }) : [make("p", {}, L("I see no waste worth a word.", "Söylemeye değer bir israf görmedim."))]),
+      ...list(L("Where they went", "Nereye gitti"), now.causes.map(bar)),
+      ...list(L("Biggest chats", "En çok yiyen sohbetler"), now.chats.map(one => make("div", { class: "row chat" }, make("strong", {}, chatName(one)), make("div", { class: "pair" }, one.tool === "Claude" && doctor.claude ? button(L("New chat with notes", "Özetle yeni sohbet"), () => send({ fresh: one.key })) : null, button(L("Copy notes", "Özeti kopyala"), () => send({ copy: one.key }))), make("small", {}, L(`${one.tool}, ${one.name}. ${told(one.tokens)} ${many}, carries ${told(one.context)} now`, `${one.tool}, ${one.name}. ${told(one.tokens)} ${many} yedi, şu an ${told(one.context)} taşıyor`))))),
+      ...list(L("Projects", "Projeler"), now.projects.map(([name, size]) => row(name, make("span", {}, `${share(size)}, ${told(size)}`)))),
+      ...list(L("Big files and results", "Büyük dosya ve çıktılar"), now.heavy.map(([name, size]) => row(name, make("span", {}, "≈ " + told(size))))),
+      make("p", {}, L("The notes hold what you asked, the files that changed and the last answer. Kavra makes them itself and takes out keys and passwords it recognises. Look over them before you share them with anybody.", "Özette istediklerin, değişen dosyalar ve son cevap var. Kavra kendisi hazırlar, tanıdığı anahtar ve şifreleri çıkarır. Yine de birine göndermeden önce göz at."))]
+  },
   phone() {
     const button = (text, act, strong) => make("button", { class: strong ? "strong" : "soft", onclick: act }, text)
     if (phone?.connected) {
@@ -180,7 +214,7 @@ const pages = {
 }
 
 function render() {
-  $("tabs").replaceChildren(...Object.entries(tabs).map(([key, name]) => make("button", { role: "tab", "aria-selected": key === tab, onclick: () => { tab = key; render(); $("page").scrollTop = 0; if (key === "jobs") ask() } }, name)))
+  $("tabs").replaceChildren(...Object.entries(tabs).map(([key, name]) => make("button", { role: "tab", "aria-selected": key === tab, onclick: () => { tab = key; render(); $("page").scrollTop = 0; if (key === "jobs") ask(); if (key === "doctor") consult() } }, name)))
   $("page").replaceChildren(...pages[tab]().filter(Boolean))
 }
 async function look() {
@@ -195,7 +229,13 @@ async function ask(wish = null) {
   // Somebody who is writing keeps the cursor.
   if (changed && tab === "jobs") { const write = document.activeElement?.matches("textarea"), at = document.activeElement?.selectionStart; render(); if (write && !wish) { const text = $("page").querySelector("textarea"); text?.focus(); text?.setSelectionRange(at, at) } }
 }
+async function consult(wish = null) {
+  const now = await invoke("doctor", { wish }); if (!now) return
+  const bare = ({ at, ...rest }) => JSON.stringify(rest), changed = !doctor || bare(now) !== bare(doctor)
+  doctor = now; if (changed && tab === "doctor") render()
+}
+setInterval(() => { if (tab === "doctor" && document.visibilityState === "visible") consult() }, 10000)
 setInterval(() => { if (tab === "jobs" && document.visibilityState === "visible") ask() }, 2000)
 setInterval(() => { if (tab === "phone" && document.visibilityState === "visible") look() }, 1500)
 listen("settings", event => { const other = JSON.stringify(event.payload) !== JSON.stringify(settings); if (other && !document.activeElement?.matches("input[type=range], input[type=color]")) { settings = event.payload; render() } })
-invoke("begin").then(first => { settings = first.settings; version = first.version; claude = first.claude; if (!first.phone) { delete tabs.phone; delete tabs.word; delete tabs.jobs } { const wanted = asked.get("tab") ?? first.tab; if (tabs[wanted]) tab = wanted } look(); render(); if (tab === "jobs") ask() })
+invoke("begin").then(first => { settings = first.settings; version = first.version; claude = first.claude; if (!first.phone) { delete tabs.phone; delete tabs.word; delete tabs.jobs } { const wanted = asked.get("tab") ?? first.tab; if (tabs[wanted]) tab = wanted } look(); render(); if (tab === "jobs") ask(); if (tab === "doctor") consult() })

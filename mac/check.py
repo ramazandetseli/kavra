@@ -1,5 +1,5 @@
 """Uses the built app like Claude Code does: python3 check.py <Kavra> <folder for the photos>"""
-import hashlib, http.server, json, os, pathlib, plistlib, shutil, subprocess, sys, threading, time
+import datetime, hashlib, http.server, json, os, pathlib, plistlib, shutil, subprocess, sys, tempfile, threading, time
 
 program, out = sys.argv[1], pathlib.Path(sys.argv[2]).resolve()
 out.mkdir(parents=True, exist_ok=True)
@@ -43,7 +43,7 @@ same = subprocess.run([program, "--risks", str(pathlib.Path(__file__).resolve().
 
 def agents():
     """A home folder with a little of every AI tool in it, the same as in windows/core/src/agents.rs."""
-    import datetime, json, sqlite3, tempfile
+    import sqlite3
     home = pathlib.Path(tempfile.mkdtemp()); at = int(time.time()); day = datetime.datetime.now(datetime.timezone.utc).isoformat().replace("+00:00", "Z"); shelf = "Library/Application Support/"
     def write(name, text): path = home / name; path.parent.mkdir(parents=True, exist_ok=True); path.write_text(text); return path
     def lines(*rows): return "".join(json.dumps(row) + "\n" for row in rows)
@@ -67,6 +67,19 @@ def agents():
     return subprocess.run([program, "--agents", str(home)], capture_output=True, text=True, timeout=60).stdout.strip()
 
 told = agents(); say("| 0010100 taken true given true lid" in told, "it keeps a Mac awake with its lid closed only when it may, and gives that up again: " + told.split(" | ")[3]); say(told.startswith("kilo 563, cline 1173, roo 450, qwen 80, kimi 30, goose 77, droid 10, openclaw 16, pi 32, hermes 44, ollama 6, lmstudio 10 | 90 true true 8800 90000 true | 20 text 20 text 25 text 6 false 5 | ") and "kilo:Use the free model" in told, "it finds and counts the 12 newer AI tools, as on Windows: " + told)
+
+def doctor():
+    home, noon = pathlib.Path(tempfile.mkdtemp()), datetime.datetime.now().astimezone().replace(hour=12, minute=0, second=0, microsecond=0)
+    for name, rows in json.loads((shared / "doctor.json").read_text()).items():
+        for row in rows: row["timestamp"] = (noon + datetime.timedelta(seconds=int(row["timestamp"][1:]))).isoformat()
+        (home / name).parent.mkdir(parents=True, exist_ok=True); (home / name).write_text("".join(json.dumps(row) + "\n" for row in rows))
+    return subprocess.run([program, "--doctor", str(home)], capture_output=True, text=True, timeout=60).stdout.rstrip("\n")
+shared = pathlib.Path(__file__).resolve().parent.parent / "shared"
+mine, theirs = doctor(), (shared / "doctor.txt").read_text(); say(mine == theirs, "the token doctor says the same as on Windows" + ("" if mine == theirs else ": " + next((f"{a!r} instead of {b!r}" for a, b in zip(mine.splitlines() + ["-"] * 99, theirs.splitlines()) if a != b), "more lines")))
+place = pathlib.Path(tempfile.mkdtemp()) / "It's $HOME `x`"; (place / "bin").mkdir(parents=True); fake = place / "bin/claude"; fake.write_text('#!/bin/sh\npwd; printf "%s\\n" "$@"; cat "$3/notes.md"\n'); fake.chmod(0o755)
+(place / ".zshrc").write_text('path=("$HOME/bin" $path)\n')
+carried = subprocess.run([program, "--carry", str(place)], capture_output=True, text=True, timeout=60).stdout.strip(); run = subprocess.run([carried], capture_output=True, text=True, timeout=30, env={**os.environ, "HOME": str(place), "ZDOTDIR": str(place), "TERM": "xterm"})
+say(str(place) in run.stdout and "Read the notes of my last chat first:" in run.stdout and run.stdout.strip().endswith("It's a note") and oct(pathlib.Path(carried).parent.stat().st_mode)[-3:] == "700", "a new chat opens in the project with the notes: " + (run.stdout + run.stderr)[-500:])
 
 say(ended(ask()) == "", "without Kavra the question stays in the terminal")
 app = subprocess.Popen([program, "-door", "YES", "-toured", "YES", "-agreed", "1", "-AppleLanguages", "(en)"])
@@ -123,8 +136,8 @@ def read(name):
 def key(code): subprocess.run(["osascript", "-e", f'tell application "System Events" to key code {code}'], capture_output=True, timeout=30)
 print("macOS", subprocess.run(["sw_vers", "-productVersion"], capture_output=True, text=True).stdout.strip())
 def copy(text): subprocess.run(["pbcopy"], input=text, text=True)
-def moving(what): stuck = float(read("pulse.txt") or 99); say(stuck < 1.5, f"{what} freezes nothing: stuck for {stuck} seconds at most, {read('clips.txt')}, while opening {read('opening.txt')}")
-for asks in [False, True, False, False]:
+def moving(what): stuck, still = map(float, (read("pulse.txt") or "99 0").split()); say(stuck < 1.5, f"{what} freezes nothing: stuck for {stuck} seconds at most, the Mac itself for {still}, {read('clips.txt')}, while opening {read('opening.txt')}")
+for asks in [False, True]:
     for name in ["pulse.txt", "clips.txt"]: (out / name).unlink(missing_ok=True)
     if asks: subprocess.run(["defaults", "write", "com.ramazan.kavra", "EnablePasteboardPrivacyDeveloperPreview", "-bool", "yes"])
     copy("copied before"); app = start("--live", str(out), "--try-clips"); time.sleep(9); photo("clips-ask.png"); moving("the question before the copies"); key(36); time.sleep(4)

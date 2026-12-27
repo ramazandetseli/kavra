@@ -8,6 +8,7 @@ mod bar;
 mod center;
 mod city;
 mod config;
+mod doctor;
 mod door;
 mod files;
 mod film;
@@ -56,6 +57,8 @@ pub const LOOK: u32 = WM_APP + 3;
 pub const PHONE: u32 = WM_APP + 4;
 /// The settings window looks at the jobs, or adds one.
 pub const JOBS: u32 = WM_APP + 6;
+/// It wants to know where the tokens went.
+pub const DOCTOR: u32 = WM_APP + 7;
 /// The Windows key was pressed alone.
 pub const LAUNCH: u32 = WM_APP + 5;
 
@@ -83,6 +86,8 @@ pub struct Facts {
     pub guess: Option<u64>,
     /// When a five hour limit will be full if it goes on like this, by tool.
     pub full: Vec<(String, i64)>,
+    /// A chat that has grown too big.
+    pub big: Option<doctor::Big>,
 }
 
 impl Facts {

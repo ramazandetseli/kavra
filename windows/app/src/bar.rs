@@ -4,7 +4,7 @@ use crate::launch::Launch;
 use crate::quick::Part;
 use crate::paint::{font, Area, Colour, Font, Ink, Paint, Pixels, Side, Step, AMBER, DIM, EMBER, ICE, LIGHT};
 use crate::words::{self, l};
-use crate::{city, lock, media, news, phone, files, shell, taskbar, update, watch, App, Facts, Stage, Window, JOBS, KAVRA, LAUNCH, LOOK, NEWS, PHONE, SETTINGS};
+use crate::{city, lock, media, news, phone, files, shell, taskbar, update, watch, App, Facts, Stage, Window, DOCTOR, JOBS, KAVRA, LAUNCH, LOOK, NEWS, PHONE, SETTINGS};
 use kavra_core::choices::Target;
 use kavra_core::door::{Answer, Ask};
 use kavra_core::market::Quote;
@@ -111,6 +111,10 @@ unsafe extern "system" fn hear(window: HWND, message: u32, first: WPARAM, second
             }
             return LRESULT(1);
         }
+        DOCTOR => {
+            crate::doctor::ask();
+            return LRESULT(0);
+        }
         JOBS => {
             std::thread::spawn(crate::jobs::desk);
             return LRESULT(0);
@@ -208,6 +212,12 @@ pub enum Act {
     /// Files on the shelf, that can be carried away.
     Shelf(Vec<PathBuf>),
     Clear,
+    /// A new chat with the notes of the big one, or only the notes, or not now.
+    Fresh,
+    Carry,
+    Hush,
+    /// The doctor's page of the settings.
+    Doctor,
     /// Never offer this version again.
     Skip,
     /// Closes the live screen.
@@ -1267,6 +1277,7 @@ impl Bar {
             }
             for (name, text) in [
                 ("limits", l("Show what is left of my limits", "Kalan limitlerimi göster")),
+                ("grown", l("Tell me when a chat grows big", "Sohbet şişince haber ver")),
                 ("music", l("Show music", "Müziği göster")),
                 ("market", l("Show prices", "Piyasayı göster")),
                 ("done", l("Tell me when a job is done", "İş bitince haber ver")),
@@ -1643,6 +1654,18 @@ impl Bar {
                 }
                 self.open_panel(false);
             }
+            Act::Fresh | Act::Carry | Act::Hush => {
+                match (self.facts.big.take(), act) {
+                    (Some(big), Act::Hush) => big.hush(),
+                    (Some(big), act) => {
+                        big.carry(matches!(act, Act::Fresh));
+                        self.open_panel(false);
+                    }
+                    _ => {}
+                }
+                self.wake();
+            }
+            Act::Doctor => settings_window(Some("doctor")),
             Act::Dark => crate::live::dark(),
             Act::Slide(_) => {}
             Act::Ready(now) => {
@@ -2153,7 +2176,7 @@ impl Bar {
             "date": self.time.1, "over": over, "saving": crate::tray::saving(), "tray": [self.tray.net.map(i32::from), self.tray.sound.map(i32::from), self.tray.battery.map(|(left, _)| i32::from(left))],
             "ready": lock(&KAVRA.ready).as_ref().map(|release| release.version.clone()), "center": crate::center::state(), "lid": crate::lid::state(), "leaf": self.quick.as_ref().map(|quick| (quick.month, quick.day.map(|day| day.to_string()))), "quick": self.quick.as_ref().map(|quick| spots(&quick.spots)), "items": items.collect::<Vec<_>>(), "icon": self.icon, "grow": self.grow.value, "down": self.down.value, "rise": self.rise.value, "shown": self.shown, "full": KAVRA.full.load(Relaxed),
             "name": self.named.is_some(), "menu": self.menu.as_ref().map(|menu| spots(&menu.spots)), "panel": spots(&self.spots), "pill": self.pill.iter().map(|(tool, text, _)| format!("{tool} {text}")).collect::<Vec<_>>(),
-            "covered": KAVRA.covered.load(Relaxed), "tools": self.facts.busy().iter().map(|row| format!("{} {}", row.title, words::about(self.facts.today(&row.tool)))).collect::<Vec<_>>(), "quiet": self.facts.quiet(), "paces": self.facts.full,
+            "covered": KAVRA.covered.load(Relaxed), "tools": self.facts.busy().iter().map(|row| format!("{} {}", row.title, words::about(self.facts.today(&row.tool)))).collect::<Vec<_>>(), "quiet": self.facts.quiet(), "paces": self.facts.full, "swollen": self.facts.big.as_ref().map(|big| (&big.line.name, big.line.context)),
             "said": self.said, "ask": self.door.asks.first().map(|ask| &ask.detail), "sure": self.door.sure, "winter": self.winter(), "snows": self.snowing.elapsed() < SNOWS && !crate::tray::saving(), "find": self.launch.as_ref().map(|launch| serde_json::json!({ "text": launch.text, "picked": launch.picked, "spots": spots(&launch.spots) })), "hole": self.hole.as_ref().map(|hole| serde_json::json!({ "working": hole.working, "made": hole.made, "trouble": hole.trouble })), "shelf": self.shelf, "quotes": self.quotes.iter().map(|quote| format!("{} {}", quote.name, quote.price)).collect::<Vec<_>>(), "page": self.door.page, "offer": self.offer.as_ref().map(|offer| serde_json::json!({ "version": offer.release.version, "share": offer.share, "trouble": offer.trouble })), "look": self.settings.look, "small": self.stage.small.is_some(), "welcome": self.settings.welcome, "limits": self.settings.limits, "tour": self.settings.tour, "agreed": self.settings.agreed(), "bottom": self.stage.floor, "days": self.facts.snapshot.days, "works": self.facts.snapshot.sessions.iter().map(|work| work.cwd.clone()).collect::<Vec<_>>(),
             "apps": self.apps.iter().map(|app| serde_json::json!({ "key": app.key, "name": app.name, "pinned": app.pinned, "windows": app.windows.len(), "icon": self.icons.get(&app.key).is_some_and(|icon| icon.is_some()) })).collect::<Vec<_>>(),
             "around": self.menu.as_ref().map(|menu| format!("{:?}", menu.kind)), "origin": self.origin,

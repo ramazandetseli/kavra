@@ -1,3 +1,21 @@
+# 0.35.0
+
+## English
+
+- Windows: a click on the clock opens Kavra's own calendar. Turn the months with the arrows or the wheel, and press a day to see how far away it is.
+- Windows: the bell opens Kavra's own panel, with your notifications at the top. Press one to open its app, or clear one or all of them.
+- Below them are twelve buttons: network, Bluetooth, airplane mode, focus, night light, location, connect, project, screenshot, hotspot, power and all settings.
+- Kavra shows your notifications only if you allow it, and reads them only while the panel is open. It neither keeps them nor sends them anywhere.
+- Mac: nothing new in this version.
+
+## Türkçe
+
+- Windows: saate tıklayınca Kavra'nın kendi takvimi açılıyor. Ayları okla ya da fare tekerleğiyle çevir, bir güne bas, kaç gün kaldığını gör.
+- Windows: zil Kavra'nın kendi panelini açıyor, en üstte bildirimlerin var. Birine basınca uygulaması açılır, tek tek ya da hepsini silebilirsin.
+- Altında on iki düğme var: ağ, Bluetooth, uçak modu, odak, gece ışığı, konum, bağlan, yansıt, ekran alıntısı, etkin nokta, güç ve tüm ayarlar.
+- Kavra bildirimlerini sadece izin verirsen gösterir, sadece panel açıkken okur. Saklamaz, hiçbir yere göndermez.
+- Mac: bu sürümde yeni bir şey yok.
+
 # 0.34.0
 
 ## English

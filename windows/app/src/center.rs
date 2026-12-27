@@ -79,9 +79,18 @@ pub fn look(still: impl Fn() -> bool) {
     news();
     let view = notices();
     let mut center = lock(&CENTER);
-    if still() {
+    // A list that is there does not go away because Windows was busy once.
+    if still() && !(view == View::Without && matches!(center.view, View::On(_))) {
         center.view = view;
     }
+}
+
+/// These parts of Windows answer on other threads.
+fn apart(work: impl FnOnce() + Send + 'static) {
+    std::thread::spawn(move || {
+        shell::free();
+        work();
+    });
 }
 
 fn notices() -> View {
@@ -301,12 +310,26 @@ impl Bar {
                 crate::quick::hurry();
             }
             Act::Toss(id) => {
+                let mut gone = vec![];
                 if let View::On(all) = &mut lock(&CENTER).view {
-                    all.retain(|one| id.is_some_and(|id| one.id != id));
+                    all.retain(|one| {
+                        let stays = id.is_some_and(|id| one.id != id);
+                        if !stays {
+                            gone.push(one.id);
+                        }
+                        stays
+                    });
                 }
-                aside(move || {
-                    shell::free();
-                    let _ = Listener::Current().and_then(|listener| id.map_or_else(|| listener.ClearNotifications(), |id| listener.RemoveNotification(id)));
+                // One by one: clearing all at once does nothing for a program that is not from the Store.
+                apart(move || {
+                    if let Ok(listener) = Listener::Current() {
+                        for id in gone {
+                            if let Err(trouble) = listener.RemoveNotification(id) {
+                                note(&format!("notifications: not cleared, {}", trouble.code()));
+                            }
+                        }
+                    }
+                    crate::quick::hurry();
                 });
             }
             Act::Follow(open) => {
@@ -330,8 +353,7 @@ impl Bar {
                 let next = !state.unwrap_or(false);
                 *state = Some(next);
                 drop(center);
-                aside(move || {
-                    shell::free();
+                apart(move || {
                     let done = match name {
                         "blue" => switch(next, |kind| kind == RadioKind::Bluetooth),
                         "fly" => fly(next),

@@ -1,3 +1,19 @@
+# 0.37.0
+
+## English
+
+- New in the settings on both: Token doctor. It shows where your Claude Code and Codex tokens went, today and in the last 7 days, and what you can do about it.
+- Kavra tells you when a chat has grown too big. Press New chat, and a fresh one opens in the same project with short notes of the old one.
+- The notes are made on your computer and cost no tokens. They hold what you asked, the files that changed and the last answer. Keys and passwords that Kavra recognises are taken out.
+- Safer on Windows: Kavra uses the newest SQLite. And a project can no longer slip in a program of its own when Kavra starts Claude Code there.
+
+## Türkçe
+
+- İkisinin ayarlarında da yeni bölüm: Token Doktoru. Claude Code ve Codex token'larının bugün ve son 7 günde nereye gittiğini, ne yapabileceğini gösterir.
+- Sohbet çok şişince Kavra haber veriyor. Yeni sohbet'e bas, aynı projede eskisinin kısa özetiyle yenisi açılsın.
+- Özet bilgisayarında hazırlanır, token yemez. İçinde istediklerin, değişen dosyalar ve son cevap olur. Kavra tanıdığı anahtar ve şifreleri çıkarır.
+- Windows daha güvenli: Kavra en yeni SQLite'ı kullanıyor. Kavra bir projede Claude Code'u başlatınca, proje araya kendi programını da sokamaz artık.
+
 # 0.36.0
 
 ## English

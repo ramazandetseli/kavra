@@ -14,6 +14,7 @@ Kavra can show your screen to your phone and start jobs on your computer. So thi
 - The password of a wireless network goes to Windows and nowhere else.
 - A laptop sleeps when its lid closes, unless you choose otherwise under Jobs. When Kavra keeps it awake, it locks the screen as soon as the lid closes.
 - On Windows, Kavra reads your notifications only if you allow it, and only while the panel of the bell is open. It does not keep them, write them down or send them to the phone. If you open that panel while the live screen is on, the phone sees it like everything else on the screen.
+- When a chat has grown too big, Kavra can write short notes of it for a new one. It makes them on your computer, takes out the keys and passwords it recognises, and throws them away after a day. It cannot recognise every secret. The new chat reads them, so they go to your AI like everything else you write to it.
 
 **What does not**
 
@@ -40,6 +41,7 @@ Kavra ekranını telefonuna gösterebilir ve bilgisayarında iş başlatabilir. 
 - Wi-Fi şifresi Windows'a gider, başka yere gitmez.
 - Laptop, kapağı kapanınca uyur. İşler bölümünden başka türlü seçersen Kavra onu uyanık tutar ama kapak kapanır kapanmaz ekranı kilitler.
 - Windows'ta Kavra bildirimlerini sadece izin verirsen ve sadece zilin paneli açıkken okur. Saklamaz, bir yere yazmaz, telefona göndermez. Canlı ekran açıkken o paneli açarsan telefon ekrandaki her şey gibi onu da görür.
+- Sohbet çok şişince Kavra yenisi için kısa bir özet yazabilir. Özeti bilgisayarında hazırlar, tanıdığı anahtar ve şifreleri çıkarır, bir gün sonra siler. Her gizli bilgiyi tanıyamaz. Yeni sohbet özeti okur, yani yapay zekana yazdığın her şey gibi o da ona gider.
 
 **Korumayanlar**
 

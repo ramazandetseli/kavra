@@ -96,6 +96,7 @@ fn notices() -> View {
             access = listener.RequestAccessAsync()?.get()?;
         }
         if access != Access::Allowed {
+            note(&format!("notifications: access {}", access.0));
             return Ok(View::Refused);
         }
         let found = listener.GetNotificationsAsync(NotificationKinds::Toast)?.get()?;

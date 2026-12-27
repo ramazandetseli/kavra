@@ -42,6 +42,13 @@ switch ($what) {
     }
     Start-Sleep 2; 'sent'
   }
+  'consent' {
+    foreach ($root in 'HKLM:', 'HKCU:') { foreach ($end in '', '\NonPackaged') {
+      $key = "$root\Software\Microsoft\Windows\CurrentVersion\CapabilityAccessManager\ConsentStore\userNotificationListener$end"
+      if ($x -eq 1) { New-Item $key -Force -ErrorAction SilentlyContinue | Out-Null; Set-ItemProperty $key Value Allow }
+      "$root$end=" + (Get-ItemProperty $key -ErrorAction SilentlyContinue).Value + ' ' + ((Get-ChildItem $key -ErrorAction SilentlyContinue | ForEach-Object { $_.PSChildName }) -join ',')
+    } }
+  }
   'windows' { (Get-Process | Where-Object { $_.MainWindowTitle } | ForEach-Object { $_.MainWindowTitle }) -join '|' }
   'at' { $kind = New-Object Text.StringBuilder 300; $spot = New-Object Drawing.Point $x, $y; $window = [Hand]::GetAncestor([Hand]::WindowFromPoint($spot), 2); [void][Hand]::GetClassName($window, $kind, 300); $kind.ToString() }
   'key' { [Hand]::keybd_event($x, 0, 0, [UIntPtr]::Zero); [Hand]::keybd_event($x, 0, 2, [UIntPtr]::Zero) }

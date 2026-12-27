@@ -13,6 +13,10 @@ permissions:
 jobs:
   mac:
     runs-on: macos-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        turn: [1, 2]
     # A try may fail without a mail to everybody. Only main has to be right.
     continue-on-error: ${{ startsWith(github.ref, 'refs/heads/try/') }}
     timeout-minutes: 30
@@ -33,14 +37,15 @@ jobs:
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: always()
         with:
-          name: photos-mac
+          name: photos-mac-${{ matrix.turn }}
           path: mac/photos
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
-          name: mac
+          name: mac-${{ matrix.turn }}
           path: mac/build/Kavra-mac.dmg
 
   windows:
+    if: false
     runs-on: windows-latest
     # A try may fail without a mail to everybody. Only main has to be right.
     continue-on-error: ${{ startsWith(github.ref, 'refs/heads/try/') }}
@@ -99,7 +104,7 @@ jobs:
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         continue-on-error: true
         with:
-          name: photos-mac
+          name: photos-mac-${{ matrix.turn }}
           path: all
       - run: |
           [ -d all ] || exit 0

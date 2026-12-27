@@ -116,6 +116,17 @@ class GitHub(http.server.BaseHTTPRequestHandler):
 github = http.server.ThreadingHTTPServer(("127.0.0.1", 0), GitHub); threading.Thread(target=github.serve_forever, daemon=True).start()
 def start(*more): return subprocess.Popen([old / "Contents/MacOS/Kavra", "-toured", "YES", "-agreed", "1", "-AppleLanguages", "(en)", "-releases", f"http://127.0.0.1:{github.server_port}/latest", *more])
 def running(): return subprocess.run(["pgrep", "-f", str(old) + "/Contents/MacOS/Kavra"], capture_output=True, text=True).stdout.split()
+# Copies of other apps: macOS may ask first, and nothing may freeze while it waits for an answer.
+def read(name):
+    try: return (out / name).read_text()
+    except OSError: return ""
+def key(code): subprocess.run(["osascript", "-e", f'tell application "System Events" to key code {code}'], capture_output=True, timeout=30)
+print("macOS", subprocess.run(["sw_vers", "-productVersion"], capture_output=True, text=True).stdout.strip())
+subprocess.run(["defaults", "write", "com.ramazan.kavra", "EnablePasteboardPrivacyDeveloperPreview", "-bool", "yes"])
+app = start("--live", str(out), "--try-clips"); time.sleep(9); photo("clips-ask.png"); key(36); time.sleep(3)
+subprocess.run(["pbcopy"], input="copied in another app", text=True); time.sleep(5); photo("clips-copy.png")
+stuck = float(read("pulse.txt") or 99); say(stuck < 1.5, f"switching the copies on freezes nothing: stuck for {stuck} seconds at most, {read('clips.txt')}"); app.kill(); app.wait()
+subprocess.run(["defaults", "delete", "com.ramazan.kavra", "clipsOn"], capture_output=True)
 # Nothing new when it starts, and a while later there is.
 def mode():
     try: return (out / "live.txt").read_text().strip().splitlines()[-1].split()[2].strip(",")

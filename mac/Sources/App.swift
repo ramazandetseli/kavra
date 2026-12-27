@@ -164,6 +164,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         if let folder = Check.folder(after: Check.live) {
             Check.follow(store, panel: panel, to: folder)
             Check.shoot(to: folder)
+            Check.pulse(store, to: folder)
             Check.hear(store, in: folder)
         }
     }

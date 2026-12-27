@@ -26,6 +26,37 @@ import SwiftUI
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { follow(store, panel: panel, to: folder) }
     }
 
+    /// How long the main thread was ever stuck, in seconds. While it is stuck the notch and every window are frozen.
+    static func pulse(_ store: Store, to folder: URL) {
+        let file = folder.appendingPathComponent("pulse.txt")
+        Thread.detachNewThread {
+            var worst = 0.0, sent = Date(), waiting = false
+            let lock = NSLock()
+            while true {
+                Thread.sleep(forTimeInterval: 0.1)
+                lock.lock()
+                if waiting { worst = max(worst, Date().timeIntervalSince(sent)) }
+                let ask = !waiting
+                if ask { (waiting, sent) = (true, Date()) }
+                let now = worst
+                lock.unlock()
+                if ask {
+                    DispatchQueue.main.async {
+                        lock.lock()
+                        waiting = false
+                        lock.unlock()
+                        try? "clips \(store.clips.all.count) \(store.clips.all.first?.text ?? "-")".write(to: folder.appendingPathComponent("clips.txt"), atomically: true, encoding: .utf8)
+                    }
+                }
+                try? String(format: "%.1f", now).write(to: file, atomically: true, encoding: .utf8)
+            }
+        }
+        if CommandLine.arguments.contains("--try-clips") {
+            store.showSettings()
+            store.later(2) { store.toggleClips() }
+        }
+    }
+
     static func hear(_ store: Store, in folder: URL) {
         guard let voice = try? Data(contentsOf: folder.appendingPathComponent("voice.ogg")) else { return }
         let recognizer = SFSpeechRecognizer(locale: Locale(identifier: turkish ? "tr-TR" : "en-US"))

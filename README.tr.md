@@ -49,7 +49,7 @@ Claude Code, Codex, Antigravity, Cursor gibi kod yazan bir yapay zeka mı kullan
 | Cursor'ın token'ları, Antigravity'nin limiti | | var |
 | Son işlerin, klasörü bir tık uzakta | var | var |
 | Claude Code'a tek tıkla cevap | var | var |
-| Haftanın karnesi, paylaşmak için resim | var | var |
+| Haftanın karnesi, paylaşmak için resim. Her pazar gecesi kendiliğinden gelir | var | var |
 | Müzik, piyasa, dosya rafı | var | var |
 | Resim ve PDF dönüştürme | var | var |
 | Telefon: haber, iş verme, dosya, canlı ekran | var | var |

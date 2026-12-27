@@ -49,7 +49,7 @@ Do you use Claude Code, Codex, Antigravity, Cursor or another AI tool that write
 | Tokens of Cursor, limit of Antigravity | | yes |
 | Your latest work, one click from its folder | yes | yes |
 | Answer Claude Code with one click | yes | yes |
-| Your week as a picture to share | yes | yes |
+| Your week as a picture to share, by itself every Sunday night | yes | yes |
 | Music, prices, a shelf for files | yes | yes |
 | Turn pictures and PDFs into something else | yes | yes |
 | Phone: news, jobs, files, live screen | yes | yes |

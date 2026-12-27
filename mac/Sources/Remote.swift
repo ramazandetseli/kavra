@@ -157,6 +157,8 @@ final class Remote {
     var full: Bool { !shared || saved.full == true }
     var paired: Bool { saved.chat != nil && !saved.token.isEmpty }
     var active: Bool { saved.on && paired }
+    /// Something waits that will go on by itself.
+    var goesOn: Bool { active && !queue.paused && !queue.wishes.isEmpty }
     var busy: Bool { jobs.contains { $0.state == .running } }
 
     init(folder: URL, binary: String) {
@@ -832,7 +834,26 @@ final class Remote {
         launch(job, wish.prompt)
     }
 
-    private func enqueue(_ texts: [String], _ place: (name: String, path: String), _ message: Int64) {
+    // The settings window can fill the line too. Every command still asks on the phone.
+
+    func give(_ text: String, _ place: (name: String, path: String), after renewal: Date? = nil) {
+        guard active, full, !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
+        if let renewal { queue.hold = max(queue.hold ?? .distantPast, renewal.addingTimeInterval(Queue.margin)) }
+        enqueue(Wish.split(text), place, nil)
+    }
+
+    func drop(_ wish: Wish) {
+        queue.wishes.removeAll { $0.id == wish.id }
+        keepQueue()
+    }
+
+    func holdLine(_ on: Bool) {
+        queue.paused = on
+        keepQueue()
+        if !on { pump() }
+    }
+
+    private func enqueue(_ texts: [String], _ place: (name: String, path: String), _ message: Int64?) {
         let room = Queue.most - queue.wishes.count
         for text in texts.prefix(room) {
             queue.wishes.append(Wish(id: next, name: place.name, path: place.path, prompt: text))

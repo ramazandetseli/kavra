@@ -5,7 +5,7 @@ import SwiftUI
 /// Everything that can be changed, in one window. The menu beside the clock only has what is needed at once.
 struct SettingsView: View {
     enum Page: String, CaseIterable, Identifiable {
-        case notch, tools, phone, voice, taps, word, general
+        case notch, tools, jobs, phone, voice, taps, word, general
 
         var id: String { rawValue }
 
@@ -13,6 +13,7 @@ struct SettingsView: View {
             switch self {
             case .notch: return L("Notch", "Çentik")
             case .tools: return L("AI tools", "Yapay zeka")
+            case .jobs: return L("Jobs", "İşler")
             case .phone: return L("Phone", "Telefon")
             case .voice: return L("Lips and whispers", "Dudak ve fısıltı")
             case .taps: return L("Taps", "Vuruşlar")
@@ -25,6 +26,7 @@ struct SettingsView: View {
             switch self {
             case .notch: return "rectangle.topthird.inset.filled"
             case .tools: return "chart.bar.fill"
+            case .jobs: return "list.bullet"
             case .phone: return "iphone"
             case .voice: return "mouth"
             case .taps: return "hand.tap"
@@ -91,6 +93,7 @@ struct SettingsView: View {
         switch store.section {
         case .notch: NotchPage(store: store)
         case .tools: ToolsPage(store: store)
+        case .jobs: JobsPage(store: store)
         case .phone: PhonePage(store: store)
         case .voice: VoicePage(store: store)
         case .taps: TapsPage(store: store)
@@ -328,6 +331,84 @@ private struct ToolsPage: View {
 
     private func cell(_ text: String, strong: Bool = false) -> some View {
         Text(text).monospacedDigit().foregroundStyle(strong ? Color.light : Color.dim).lineLimit(1).minimumScaleFactor(0.7).frame(width: 78, alignment: .trailing)
+    }
+}
+
+/// Work that waits in line, also until the limit renews.
+private struct JobsPage: View {
+    @ObservedObject var store: Store
+    @State private var text = ""
+    @State private var place = ""
+
+    var body: some View {
+        let remote = store.remote
+        words(L("Give Claude Code work that waits in line. When the limit is used up it waits, and goes on by itself when the limit renews.", "Claude Code'a sırada bekleyen işler ver. Limit dolunca bekler, yenilenince kendiliğinden devam eder."))
+        if store.posing || remote.active && remote.full {
+            let places = Array(store.projects.prefix(12))
+            if places.isEmpty {
+                words(L("Use Claude Code once in a project, then it shows up here.", "Claude Code'u bir projede bir kez kullan, sonra burada görünür."))
+            } else {
+                form(places).padding(.top, 10)
+            }
+            if !remote.queue.wishes.isEmpty { line(remote) }
+        } else {
+            Setting(title: L("First connect your phone", "Önce telefonunu bağla"), note: L("Every command asks there first. Connect it under Phone and press Allow everything.", "Her komut önce orada sorulur. Telefon bölümünden bağla, Her şeye izin ver'i aç.")) {
+                Button(L("Phone", "Telefon")) { store.section = .phone }.buttonStyle(Pill(strong: true))
+            }
+        }
+        if store.posing || Lid.closed != nil {
+            Setting(title: L("With the lid closed", "Kapak kapalıyken"), note: L("A sleeping Mac cannot be reached. So Kavra can keep it awake, and it locks the screen when the lid closes. Always costs the most battery. Below 30% it sleeps anyway, unless it is plugged in, and also when it gets hot. Do not put it into a bag like this.", "Uyuyan Mac'e ulaşılamaz. O yüzden Kavra onu uyanık tutabilir, kapak kapanınca da ekranı kilitler. Pili en çok \"Hep\" harcar. Prizde değilse %30'un altında, çok ısınırsa da her zaman yine uyur. Bu haldeyken çantaya koyma.")) {
+                Pick(all: [(L("Sleep", "Uyusun"), store.lidChoice == .never, { store.lidChoice = .never }),
+                           (L("Awake for jobs", "İş varsa uyanık"), store.lidChoice == .jobs, { store.lidChoice = .jobs }),
+                           (L("Always", "Hep"), store.lidChoice == .always, { store.lidChoice = .always })])
+            }
+        }
+    }
+
+    @ViewBuilder private func form(_ places: [(name: String, path: String)]) -> some View {
+        let chosen = places.first { $0.path == place } ?? places[0]
+        let renewal = store.lefts(of: .claude).first?.five?.reset.flatMap { $0 > Date() ? $0 : nil }
+        let empty = text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        VStack(alignment: .leading, spacing: 10) {
+            Group {
+                if store.posing { Text(chosen.name) } else {
+                    Picker(L("Project", "Proje"), selection: Binding(get: { chosen.path }, set: { place = $0 })) { ForEach(places, id: \.path) { Text($0.name).tag($0.path) } }.labelsHidden().frame(maxWidth: 260)
+                }
+            }
+            .font(.system(size: 13)).foregroundStyle(Color.light)
+            Group {
+                let hint = L("What should be done? For several jobs, start each line with a dash.", "Ne yapılsın? Birden çok iş için her satırı tireyle başlat.")
+                if store.posing { Text(hint).foregroundStyle(Color.dim).frame(maxWidth: .infinity, minHeight: 60, alignment: .topLeading) } else {
+                    TextField(hint, text: $text, axis: .vertical).textFieldStyle(.plain).lineLimit(4...10).foregroundStyle(Color.light)
+                }
+            }
+            .font(.system(size: 13)).padding(.horizontal, 12).padding(.vertical, 9)
+            .background(RoundedRectangle(cornerRadius: 9).fill(Color.light.opacity(0.07)))
+            HStack(spacing: 8) {
+                Button(L("Put it in line", "Sıraya koy")) { give(chosen, nil) }.buttonStyle(Pill(strong: true)).disabled(empty)
+                if let renewal {
+                    Button(L("When the limit renews, \(Left.clock(renewal))", "Limit yenilenince, \(Left.clock(renewal))")) { give(chosen, renewal) }.buttonStyle(Pill(strong: false)).disabled(empty)
+                }
+            }
+            words(L("Every command asks on your phone first. If you do not answer, the job waits and then gives up on that command.", "Her komut önce telefonunda sorulur. Cevap vermezsen iş bir süre bekler, sonra o komuttan vazgeçer."))
+        }
+    }
+
+    private func give(_ place: (name: String, path: String), _ renewal: Date?) {
+        store.remote.give(text, place, after: renewal)
+        text = ""
+    }
+
+    @ViewBuilder private func line(_ remote: Remote) -> some View {
+        let queue = remote.queue
+        Setting(title: queue.paused ? L("The line is stopped", "Sıra durduruldu") : queue.holding() ? L("Goes on at \(Left.clock(queue.hold ?? Date()))", "Devam saati \(Left.clock(queue.hold ?? Date()))") : L("One after another", "Sırayla yapılıyor"), note: nil) {
+            Button(queue.paused ? L("Go on", "Devam et") : L("Stop the line", "Sırayı durdur")) { remote.holdLine(!queue.paused) }.buttonStyle(Pill(strong: false))
+        }
+        ForEach(queue.wishes, id: \.id) { wish in
+            Setting(title: wish.name, note: Telegram.clip(wish.prompt.components(separatedBy: "\n\n").last ?? "", 200)) {
+                Button(L("Remove", "Çıkar")) { remote.drop(wish) }.buttonStyle(Pill(strong: false))
+            }
+        }
     }
 }
 

@@ -105,6 +105,13 @@ final class Store: ObservableObject {
             stayAwake()
         }
     }
+    lazy var lid = Lid()
+    @Published var lidChoice = Lid.Choice(rawValue: UserDefaults.standard.string(forKey: "lid") ?? "") ?? .never {
+        didSet {
+            UserDefaults.standard.set(lidChoice.rawValue, forKey: "lid")
+            stayAwake()
+        }
+    }
     @Published var phoneNote: String?
     @Published var phoneTick = 0
     var steered = false
@@ -672,7 +679,10 @@ let rowsOfWork = max(CGFloat(snapshot.recent(Self.jobs).count) * 40 + 24, CGFloa
     }
 
     private func stayAwake() {
-        let wanted = remote.active && remote.full && (remote.busy || Desk.power.map { $0.charging || $0.percent > 20 } ?? true)
+        let power = remote.active ? Desk.power : nil
+        let wanted = remote.active && remote.full && (remote.busy || power.map { $0.charging || $0.percent > 20 } ?? true)
+        let hot = [.serious, .critical].contains(ProcessInfo.processInfo.thermalState)
+        lid.hold(Lid.wanted(lidChoice, allowed: remote.active && remote.full, work: remote.busy || remote.goesOn, battery: power, hot: hot))
         if wanted, awake == nil {
             awake = ProcessInfo.processInfo.beginActivity(options: [.idleSystemSleepDisabled], reason: "Kavra is controlled from a phone")
         } else if !wanted, let held = awake {

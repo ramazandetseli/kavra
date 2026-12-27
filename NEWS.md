@@ -1,3 +1,19 @@
+# 0.36.0
+
+## English
+
+- Jobs that wait: when Claude's limit is used up in the middle of a job from Kavra, it goes on by itself once the limit renews, from where it stopped. The Mac could do this already, now Windows can too.
+- New in the settings on both: Jobs. Give work at the computer too, several at once, or let it start when the limit renews. Every command still asks on your phone.
+- Reach a laptop with its lid closed: choose never, while there are jobs, or always. Kavra locks the screen when the lid closes, and lets the laptop sleep below 30% battery.
+- Windows: Bluetooth and airplane mode no longer switch each other. Airplane mode still turns Bluetooth off, but you can turn it on again without leaving airplane mode.
+
+## Türkçe
+
+- Bekleyen iş: Kavra'dan verdiğin iş yarıdayken Claude limitin dolarsa, limit yenilenince kaldığı yerden kendiliğinden devam ediyor. Mac'te vardı, artık Windows'ta da var.
+- İkisinin ayarlarında da yeni bölüm: İşler. Bilgisayar başından da iş ver, birkaçını birden sıraya koy ya da limit yenilenince başlat. Her komut yine telefonunda sorulur.
+- Laptopa kapağı kapalıyken ulaş: hiç, iş varken ya da hep diye seç. Kavra kapak kapanınca ekranı kilitler, pil %30'un altına inince laptopu uyutur.
+- Windows: Bluetooth ve uçak modu artık birbirini açıp kapatmıyor. Uçak modu Bluetooth'u yine kapatır ama uçak modundan çıkmadan yeniden açabilirsin.
+
 # 0.35.0
 
 ## English

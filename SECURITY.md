@@ -12,6 +12,7 @@ Kavra can show your screen to your phone and start jobs on your computer. So thi
 - Jobs from the phone ask before they run a command. The question shows the whole command, and one that is too long to show can only be refused. Kavra says above it when a command leaves the project, goes to the internet, changes the system or hides what it does, and asks a second time. One that looks at passwords or keys cannot be allowed from the phone. Commands that delete are stopped, and the project is copied first. What you have allowed for Claude Code at the computer once and for all does not count here: the phone is asked anyway.
 - An update is installed only if it comes from Kavra's own page on GitHub and is exactly the file that is listed there.
 - The password of a wireless network goes to Windows and nowhere else.
+- A laptop sleeps when its lid closes, unless you choose otherwise under Jobs. When Kavra keeps it awake, it locks the screen as soon as the lid closes.
 - On Windows, Kavra reads your notifications only if you allow it, and only while the panel of the bell is open. It does not keep them, write them down or send them to the phone. If you open that panel while the live screen is on, the phone sees it like everything else on the screen.
 
 **What does not**
@@ -37,6 +38,7 @@ Kavra ekranını telefonuna gösterebilir ve bilgisayarında iş başlatabilir. 
 - Telefondan verilen iş, komut çalıştırmadan önce sorar. Soruda komutun tamamı görünür. Sığmayacak kadar uzun olana izin verilemez, sadece reddedilir. Komut projenin dışına çıkıyorsa, internete bağlanıyorsa, sistemi değiştiriyorsa ya da ne yaptığını gizliyorsa Kavra bunu üstüne yazar ve ikinci kez sorar. Şifrelere ya da anahtarlara bakan komuta telefondan izin verilemez. Silen komutlar durdurulur ve projenin önce kopyası alınır. Bilgisayarda Claude Code'a verdiğin kalıcı izinler burada geçmez, telefona yine sorulur.
 - Güncelleme, sadece Kavra'nın kendi GitHub sayfasından geliyorsa ve oradaki dosyanın birebir aynısıysa kurulur.
 - Wi-Fi şifresi Windows'a gider, başka yere gitmez.
+- Laptop, kapağı kapanınca uyur. İşler bölümünden başka türlü seçersen Kavra onu uyanık tutar ama kapak kapanır kapanmaz ekranı kilitler.
 - Windows'ta Kavra bildirimlerini sadece izin verirsen ve sadece zilin paneli açıkken okur. Saklamaz, bir yere yazmaz, telefona göndermez. Canlı ekran açıkken o paneli açarsan telefon ekrandaki her şey gibi onu da görür.
 
 **Korumayanlar**

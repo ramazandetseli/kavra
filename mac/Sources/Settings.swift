@@ -344,7 +344,7 @@ private struct JobsPage: View {
         let remote = store.remote
         words(L("Give Claude Code work that waits in line. When the limit is used up it waits, and goes on by itself when the limit renews.", "Claude Code'a sırada bekleyen işler ver. Limit dolunca bekler, yenilenince kendiliğinden devam eder."))
         if store.posing || remote.active && remote.full {
-            let places = Array(store.projects.prefix(12))
+            let places = store.posing ? [(name: "magaza", path: "/magaza")] : Array(store.projects.prefix(12))
             if places.isEmpty {
                 words(L("Use Claude Code once in a project, then it shows up here.", "Claude Code'u bir projede bir kez kullan, sonra burada görünür."))
             } else {
@@ -357,7 +357,7 @@ private struct JobsPage: View {
             }
         }
         if store.posing || Lid.closed != nil {
-            Setting(title: L("With the lid closed", "Kapak kapalıyken"), note: L("A sleeping Mac cannot be reached. So Kavra can keep it awake, and it locks the screen when the lid closes. Always costs the most battery. Below 30% it sleeps anyway, unless it is plugged in, and also when it gets hot. Do not put it into a bag like this.", "Uyuyan Mac'e ulaşılamaz. O yüzden Kavra onu uyanık tutabilir, kapak kapanınca da ekranı kilitler. Pili en çok \"Hep\" harcar. Prizde değilse %30'un altında, çok ısınırsa da her zaman yine uyur. Bu haldeyken çantaya koyma.")) {
+            Setting(title: L("With the lid closed", "Kapak kapalıyken"), note: L("A sleeping Mac cannot be reached. So Kavra can keep it awake, and it locks the screen when the lid closes. Always costs the most battery. Below 30% it sleeps anyway, unless it is plugged in. When it gets hot it always sleeps. Do not put it into a bag like this.", "Uyuyan Mac'e ulaşılamaz. O yüzden Kavra onu uyanık tutabilir, kapak kapanınca da ekranı kilitler. Pili en çok \"Hep\" harcar. Prizde değilse %30'un altında yine uyur, çok ısınırsa prizdeyken de uyur. Bu haldeyken çantaya koyma.")) {
                 Pick(all: [(L("Sleep", "Uyusun"), store.lidChoice == .never, { store.lidChoice = .never }),
                            (L("Awake for jobs", "İş varsa uyanık"), store.lidChoice == .jobs, { store.lidChoice = .jobs }),
                            (L("Always", "Hep"), store.lidChoice == .always, { store.lidChoice = .always })])

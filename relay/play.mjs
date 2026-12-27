@@ -56,7 +56,7 @@ say(await until(() => /t\.me\/KavraTestBot\?start=[\w-]{48}/.test(app.words), 40
 await ask({ text: "/start " + app.words.trim().split("start=")[1] }, says("Connected"), "it welcomes its person")
 const keys = last("sendMessage")?.body.reply_markup?.keyboard?.flat().map(key => key.text) ?? []; say(keys.includes("Status") && keys.includes("My week") && keys.includes("🔒 Photo of the screen") && keys.includes("🔒 Live screen"), "with buttons, and locks on what is closed: " + keys)
 await ask({ text: "Status" }, one => one.method === "sendMessage", "it says how the computer is")
-await ask({ text: "My week" }, one => one.method === "sendPhoto" || says("7 days")(one), "it sends the week")
+await ask({ text: "My week" }, one => one.method === "sendPhoto" || says("this week")(one), "it sends the week")
 await ask({ text: "Photo of the screen" }, says("is not allowed for your phone"), "the screen is closed at first")
 await ask({ text: "/job delete everything" }, says("is not allowed for your phone"), "and so are jobs")
 if (windows) await ask({ text: "Live screen" }, says("is not allowed for your phone"), "the live screen too"), await ask({ text: "Selfie" }, says("only on a Mac"), "Windows says what only a Mac has")

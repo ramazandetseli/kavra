@@ -124,7 +124,7 @@ def key(code): subprocess.run(["osascript", "-e", f'tell application "System Eve
 print("macOS", subprocess.run(["sw_vers", "-productVersion"], capture_output=True, text=True).stdout.strip())
 def copy(text): subprocess.run(["pbcopy"], input=text, text=True)
 def moving(what): stuck = float(read("pulse.txt") or 99); say(stuck < 1.5, f"{what} freezes nothing: stuck for {stuck} seconds at most, {read('clips.txt')}, while opening {read('opening.txt')}")
-for asks in [False, True]:
+for asks in [False, True, False, False]:
     for name in ["pulse.txt", "clips.txt"]: (out / name).unlink(missing_ok=True)
     if asks: subprocess.run(["defaults", "write", "com.ramazan.kavra", "EnablePasteboardPrivacyDeveloperPreview", "-bool", "yes"])
     copy("copied before"); app = start("--live", str(out), "--try-clips"); time.sleep(9); photo("clips-ask.png"); moving("the question before the copies"); key(36); time.sleep(4)
@@ -133,6 +133,7 @@ for asks in [False, True]:
     copy("copied in another app"); time.sleep(4); photo(f"clips-{'held' if asks else 'free'}.png"); moving("a new copy")
     if asks: say(read("clips.txt").startswith("asks"), "macOS is not made to ask at every copy: " + read("clips.txt"))
     else: say("copied in another app" in read("clips.txt"), "a new copy arrives: " + read("clips.txt"))
+    if read("stuck.txt"): print("STUCK IN"); print("\n".join(line for line in read("stuck.txt").splitlines()[:140] if "+" in line or "Thread_" in line)); (out / "stuck.txt").rename(out / f"stuck-{'asks' if asks else 'free'}.txt")
     app.kill(); app.wait(); subprocess.run(["defaults", "delete", "com.ramazan.kavra", "clipsOn"], capture_output=True)
 subprocess.run(["defaults", "delete", "com.ramazan.kavra", "EnablePasteboardPrivacyDeveloperPreview"], capture_output=True)
 subprocess.run(["open", "x-apple.systempreferences:com.apple.preference.security?Privacy_Pasteboard"]); time.sleep(6); photo("clips-settings.png"); subprocess.run(["killall", "System Settings"], capture_output=True)

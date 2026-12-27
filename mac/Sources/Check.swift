@@ -29,17 +29,25 @@ import SwiftUI
     /// How long the main thread was ever stuck, in seconds. While it is stuck the notch and every window are frozen.
     static func pulse(_ store: Store, to folder: URL) {
         let file = folder.appendingPathComponent("pulse.txt")
-        var worst = 0.0, sent = Date(), waiting = false
+        var worst = 0.0, sent = Date(), waiting = false, sampled = false
         let lock = NSLock()
         Thread.detachNewThread {
             while true {
                 Thread.sleep(forTimeInterval: 0.1)
                 lock.lock()
                 if waiting { worst = max(worst, Date().timeIntervalSince(sent)) }
+                // What it is stuck in, as long as it is stuck.
+                let ill = waiting && Date().timeIntervalSince(sent) > 1.2 && !sampled
+                if ill { sampled = true }
                 let ask = !waiting
                 if ask { (waiting, sent) = (true, Date()) }
                 let now = worst
                 lock.unlock()
+                if ill {
+                    DispatchQueue.global().async {
+                        _ = Desk.run("/usr/bin/sample", ["\(ProcessInfo.processInfo.processIdentifier)", "1", "-mayDie", "-file", folder.appendingPathComponent("stuck.txt").path])
+                    }
+                }
                 if ask {
                     DispatchQueue.main.async {
                         lock.lock()

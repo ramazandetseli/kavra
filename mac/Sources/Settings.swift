@@ -286,6 +286,7 @@ private struct PriceList: View {
 
 private struct ToolsPage: View {
     @ObservedObject var store: Store
+    @ObservedObject var icons = Icons.shared
 
     var body: some View {
         let shot = store.snapshot

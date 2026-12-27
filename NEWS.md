@@ -6,6 +6,7 @@
 - Kavra tells you when a chat has grown too big. Press New chat, and a fresh one opens in the same project with short notes of the old one.
 - The notes are made on your computer and cost no tokens. They hold what you asked, the files that changed and the last answer. Keys and passwords that Kavra recognises are taken out.
 - Safer on Windows: Kavra uses the newest SQLite. And a project can no longer slip in a program of its own when Kavra starts Claude Code there.
+- Mac: Kavra could freeze for some seconds when you turned on the list of copied texts, or when it first explained a permission. It waited for macOS to find its icon. It no longer does.
 
 ## Türkçe
 
@@ -13,6 +14,7 @@
 - Sohbet çok şişince Kavra haber veriyor. Yeni sohbet'e bas, aynı projede eskisinin kısa özetiyle yenisi açılsın.
 - Özet bilgisayarında hazırlanır, token yemez. İçinde istediklerin, değişen dosyalar ve son cevap olur. Kavra tanıdığı anahtar ve şifreleri çıkarır.
 - Windows daha güvenli: Kavra en yeni SQLite'ı kullanıyor. Kavra bir projede Claude Code'u başlatınca, proje araya kendi programını da sokamaz artık.
+- Mac: Kopyaladıklarımı hatırla'yı açınca ya da Kavra bir izni ilk kez anlatırken birkaç saniye donabiliyordu. Meğer macOS'un simgesini bulmasını bekliyormuş. Artık beklemiyor.
 
 # 0.36.0
 

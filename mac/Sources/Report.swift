@@ -183,6 +183,7 @@ struct ReportCard: View {
     }
 
     @MainActor static func png(_ report: Report) -> Data? {
+        Icons.shared.wait(for: report.tools.prefix(4).compactMap { Badge.place($0.tool) })
         let renderer = ImageRenderer(content: ReportCard(report: report))
         renderer.scale = 1
         guard let image = renderer.cgImage else { return nil }

@@ -32,6 +32,8 @@ enum Consent {
         init(_ what: Consent, done: @escaping (Bool) -> Void) {
             self.done = done
             super.init()
+            // Without it, the window stands still until macOS has found the icon.
+            alert.icon = Icons.own
             alert.messageText = what.title
             alert.informativeText = what.reason
             for (tag, title) in [L("Continue", "Devam"), L("Not now", "Şimdi değil")].enumerated() {

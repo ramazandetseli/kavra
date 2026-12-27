@@ -450,6 +450,7 @@ struct MarketView: View {
 
 struct Badge: View {
     static let width: CGFloat = 57
+    @ObservedObject var icons = Icons.shared
     var tool: Tool
     var left: Int?
     var tokens: String?
@@ -472,17 +473,12 @@ struct Badge: View {
 
     static func tint(_ left: Int) -> Color { left <= 10 ? .ember : left <= 25 ? .amber : .light }
 
-    private static var icons: [Tool: NSImage] = [:]
-
-    static func icon(_ tool: Tool) -> NSImage? {
-        if let known = icons[tool] { return known }
+    static func place(_ tool: Tool) -> String? {
         let home = FileManager.default.homeDirectoryForCurrentUser.path
-        let place = ["/Applications/", home + "/Applications/"].map { $0 + tool.title + ".app" }.first { FileManager.default.fileExists(atPath: $0) }
-        guard let place else { return nil }
-        let icon = NSWorkspace.shared.icon(forFile: place)
-        icons[tool] = icon
-        return icon
+        return ["/Applications/", home + "/Applications/"].map { $0 + tool.title + ".app" }.first { FileManager.default.fileExists(atPath: $0) }
     }
+
+    static func icon(_ tool: Tool) -> NSImage? { place(tool).flatMap(Icons.shared.icon) }
 }
 
 struct TokenView: View {

@@ -655,6 +655,7 @@ let rowsOfWork = max(CGFloat(snapshot.recent(Self.jobs).count) * 40 + 24, CGFloa
 
     @MainActor func enterKey() {
         let alert = NSAlert()
+        alert.icon = Icons.own
         alert.messageText = L("Enter the key from BotFather", "BotFather'ın verdiği anahtarı gir")
         alert.informativeText = L("It looks like 123456789:AAH… You can also paste the whole message with ⌘V.", "123456789:AAH… gibi görünür. Mesajın tamamını ⌘V ile de yapıştırabilirsin.")
         let field = NSTextField(frame: NSRect(x: 0, y: 0, width: 400, height: 24))

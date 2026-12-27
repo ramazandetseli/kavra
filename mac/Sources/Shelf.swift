@@ -39,7 +39,7 @@ final class GripView: NSView, NSDraggingSource {
         let items = carried.enumerated().map { index, file -> NSDraggingItem in
             let item = NSDraggingItem(pasteboardWriter: file as NSURL)
             let shift = CGFloat(min(index, 5)) * 5
-            item.setDraggingFrame(NSRect(x: point.x - 20 + shift, y: point.y - 20 - shift, width: 40, height: 40), contents: NSWorkspace.shared.icon(forFile: file.path))
+            item.setDraggingFrame(NSRect(x: point.x - 20 + shift, y: point.y - 20 - shift, width: 40, height: 40), contents: Icons.shared.icon(file.path) ?? NSImage(systemSymbolName: "doc", accessibilityDescription: nil))
             return item
         }
         Self.dragging = self
@@ -56,6 +56,7 @@ final class GripView: NSView, NSDraggingSource {
 
 struct ShelfView: View {
     @ObservedObject var store: Store
+    @ObservedObject var icons = Icons.shared
 
     var body: some View {
         HStack(spacing: 6) {
@@ -66,7 +67,7 @@ struct ShelfView: View {
             }
             ForEach(Array(store.shelf.prefix(4)), id: \.self) { file in
                 tile(name: file.lastPathComponent, files: [file]) {
-                    Image(nsImage: NSWorkspace.shared.icon(forFile: file.path)).resizable()
+                    if let icon = icons.icon(file.path) { Image(nsImage: icon).resizable() } else { Image(systemName: "doc").font(.system(size: 20)).foregroundStyle(Color.dim) }
                 }
             }
             Spacer(minLength: 0)

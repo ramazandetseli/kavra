@@ -3,6 +3,7 @@ import SwiftUI
 /// Shows a newcomer around in half a minute. The light under the notch says how far it is.
 struct TourView: View {
     @ObservedObject var store: Store
+    @ObservedObject var icons = Icons.shared
 
     enum Page: CaseIterable {
         case terms, hello, glance, door, drop, phone, end

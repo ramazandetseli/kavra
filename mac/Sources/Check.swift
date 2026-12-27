@@ -29,9 +29,9 @@ import SwiftUI
     /// How long the main thread was ever stuck, in seconds. While it is stuck the notch and every window are frozen.
     static func pulse(_ store: Store, to folder: URL) {
         let file = folder.appendingPathComponent("pulse.txt")
+        var worst = 0.0, sent = Date(), waiting = false
+        let lock = NSLock()
         Thread.detachNewThread {
-            var worst = 0.0, sent = Date(), waiting = false
-            let lock = NSLock()
             while true {
                 Thread.sleep(forTimeInterval: 0.1)
                 lock.lock()
@@ -53,7 +53,14 @@ import SwiftUI
         }
         if CommandLine.arguments.contains("--try-clips") {
             store.showSettings()
-            store.later(2) { store.toggleClips() }
+            store.later(2) {
+                // How long Kavra takes to open is a different question, so it is written down on its own.
+                lock.lock()
+                try? String(format: "%.1f", worst).write(to: folder.appendingPathComponent("opening.txt"), atomically: true, encoding: .utf8)
+                (worst, sent, waiting) = (0, Date(), false)
+                lock.unlock()
+                store.toggleClips()
+            }
         }
     }
 

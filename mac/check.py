@@ -123,7 +123,7 @@ def read(name):
 def key(code): subprocess.run(["osascript", "-e", f'tell application "System Events" to key code {code}'], capture_output=True, timeout=30)
 print("macOS", subprocess.run(["sw_vers", "-productVersion"], capture_output=True, text=True).stdout.strip())
 def copy(text): subprocess.run(["pbcopy"], input=text, text=True)
-def moving(what): stuck = float(read("pulse.txt") or 99); say(stuck < 1.5, f"{what} freezes nothing: stuck for {stuck} seconds at most, {read('clips.txt')}")
+def moving(what): stuck = float(read("pulse.txt") or 99); say(stuck < 1.5, f"{what} freezes nothing: stuck for {stuck} seconds at most, {read('clips.txt')}, while opening {read('opening.txt')}")
 for asks in [False, True]:
     for name in ["pulse.txt", "clips.txt"]: (out / name).unlink(missing_ok=True)
     if asks: subprocess.run(["defaults", "write", "com.ramazan.kavra", "EnablePasteboardPrivacyDeveloperPreview", "-bool", "yes"])

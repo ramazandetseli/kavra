@@ -94,7 +94,7 @@ To change it, right-click the island. There you also turn features on and off.
 
 ![Claude Code asks for permission on Windows, Allow is pressed, then it asks a question and an answer is picked](docs/ask-en.webp)
 
-**Search, sound and Wi-Fi** are on the Kavra bar. The Windows key opens the search: it finds apps, projects and files, and does sums. A click on the sound or the Wi-Fi sign opens a small panel.
+**Search, sound and Wi-Fi** are on the Kavra bar. The Windows key opens the search: it finds apps, projects and files, and does sums. A click on the sound or the Wi-Fi sign opens a small panel. The bell opens the notifications of Windows, and Kavra reads none of them.
 
 ![The search finds an app and does a sum, then the volume and the Wi-Fi networks open from the bar](docs/quick-en.webp)
 

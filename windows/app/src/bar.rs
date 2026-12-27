@@ -253,6 +253,7 @@ pub enum Under {
     Island,
     Tray,
     Clock,
+    Bell,
     Desk,
     Launch(Option<usize>),
     Quick(Option<usize>),
@@ -558,6 +559,7 @@ impl Bar {
                 island: (!whole || self.settings.island).then_some(self.widths.0),
                 tray: tray.filter(|_| whole && self.settings.tray),
                 clock: (whole && self.settings.clock).then_some(self.widths.1),
+                bell: whole && self.settings.bell,
                 desk: whole && self.settings.desk,
             };
             self.row = Row::new(if whole { self.apps.len() } else { 0 }, &shape);
@@ -658,6 +660,7 @@ impl Bar {
                 Kind::Island => Under::Island,
                 Kind::Tray => Under::Tray,
                 Kind::Clock => Under::Clock,
+                Kind::Bell => Under::Bell,
                 Kind::Desk => Under::Desk,
                 Kind::Line => Under::Bar,
             };
@@ -995,7 +998,7 @@ impl Bar {
             self.pointed = pointed;
             self.dirty = true;
         }
-        let on = matches!(under, Under::Bar | Under::Start | Under::App(_) | Under::Island | Under::Tray | Under::Clock | Under::Desk);
+        let on = matches!(under, Under::Bar | Under::Start | Under::App(_) | Under::Island | Under::Tray | Under::Clock | Under::Bell | Under::Desk);
         if !on || self.panel_open || self.menu.is_some() || self.launch.is_some() || self.quick.is_some() {
             if self.grow.goal > 0.0 || self.named.is_some() {
                 self.grow.goal = 0.0;
@@ -1147,7 +1150,7 @@ impl Bar {
                     self.act(act);
                 }
             }
-            Under::Clock => self.act(Act::Press("news")),
+            Under::Clock | Under::Bell => self.act(Act::Press("news")),
             Under::Island => {
                 self.menu = None;
                 self.open_panel(!self.panel_open);
@@ -1221,6 +1224,7 @@ impl Bar {
             Under::Start => Kind::Start,
             Under::Tray => Kind::Tray,
             Under::Clock => Kind::Clock,
+            Under::Bell => Kind::Bell,
             Under::Island => Kind::Island,
             Under::Bar => self.row.items.last().map_or(Kind::Line, |item| item.kind),
             _ => return,
@@ -1755,6 +1759,7 @@ impl Bar {
         if self.stage.small.is_none() {
             self.draw_tray();
             self.draw_clock();
+            self.draw_bell();
         }
         self.draw_held();
         if let Some((area, text)) = label {
@@ -1922,6 +1927,26 @@ impl Bar {
         let (time, date) = self.time.clone();
         self.paint.text(&time, Area::new(x - 10.0, top, wide + 7.0, 17.0), font(13.0, 600).side(Side::Right), look.ink);
         self.paint.text(&date, Area::new(x - 10.0, top + 17.0, wide + 7.0, 14.0), font(11.0, 400).side(Side::Right), look.faint);
+    }
+
+    /// Only a door to the notifications: how many there are Windows would tell only a program that may read them.
+    fn draw_bell(&mut self) {
+        let Some((from, wide)) = self.place(Kind::Bell) else { return };
+        let ink = self.look().ink;
+        let (x, y) = (from + wide / 2.0, (self.floor() - self.edge() - self.tall() / 2.0).round());
+        if self.grow.goal > 0.0 && self.mouse.is_some_and(|(at, _)| (from - 4.0..from + wide + 4.0).contains(&at)) {
+            self.paint.fill(Area::new(from - 5.0, y - 15.0, wide + 10.0, 30.0), 8.0, ink.solid(0.12));
+        }
+        let steps = [
+            Step::Bend(x - 5.0, y - 7.0, x, y - 7.0),
+            Step::Bend(x + 5.0, y - 7.0, x + 5.0, y - 1.5),
+            Step::Line(x + 5.0, y + 1.5),
+            Step::Line(x + 6.8, y + 4.2),
+            Step::Line(x - 6.8, y + 4.2),
+            Step::Line(x - 5.0, y + 1.5),
+        ];
+        self.paint.shape((x - 5.0, y - 1.5), &steps, ink);
+        self.paint.fill(Area::new(x - 2.0, y + 5.4, 4.0, 2.0), 1.0, ink);
     }
 
     /// Kavra's notch, turned upside down: it grows out of the bar into the panel.

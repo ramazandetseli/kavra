@@ -94,7 +94,7 @@ Değiştirmek için adaya sağ tıkla. Özellikleri de oradan açıp kapatırsı
 
 ![Windows'ta Claude Code izin istiyor, İzin ver'e basılıyor, sonra soru soruyor ve bir cevap seçiliyor](docs/ask-tr.webp)
 
-**Arama, ses ve Wi-Fi** Kavra barında. Windows tuşu aramayı açar: uygulama, proje ve dosya bulur, hesap yapar. Ses ya da Wi-Fi simgesine tıklayınca küçük bir panel açılır.
+**Arama, ses ve Wi-Fi** Kavra barında. Windows tuşu aramayı açar: uygulama, proje ve dosya bulur, hesap yapar. Ses ya da Wi-Fi simgesine tıklayınca küçük bir panel açılır. Zil, Windows'un bildirimlerini açar. Kavra onları okumaz.
 
 ![Arama bir uygulama buluyor ve hesap yapıyor, sonra bardan ses ve Wi-Fi ağları açılıyor](docs/quick-tr.webp)
 

@@ -179,6 +179,9 @@ await press(item("start").at); await is(now => now.find, "open once more"); awai
 spawn("cmd.exe", ["/c", "start", "taskmgr"], { stdio: "ignore" }); await until(() => state().apps.some(app => app.windows && /taskmgr/.test(app.key)), "the Task Manager is open"); await nap(1500)
 await press(item("taskmgr").at, "right"); await is(now => now.menu, "its menu"); await press(spot("menu", "Close window").at); await until(() => !state().apps.some(app => app.windows && /taskmgr/.test(app.key)), "it closes")
 if (state().winter) { hand("move", ...item("clock").at); await is(now => now.snows, "it snows on the bar"); await nap(2500); photo("6-snow.png"); hand("move", 300, 200) }
+// the bell
+{ const before = hand("front"); await press(item("bell").at); await nap(1800); photo("6-bell.png"); say(hand("front") !== before, `the bell opens the notifications of Windows: "${before}" > "${hand("front")}" in ${hand("faces")}`)
+  await press(item("bell").at); await nap(1800); photo("6-bell-off.png"); say(hand("front") !== "Notification Center", `a second click closes them: "${hand("front")}" in ${hand("faces")}`); say(hand("taskbar") === "False", "the Windows taskbar stays away") }
 await press(item("desk").at); await nap(1200); photo("6-desktop.png"); await press(item("desk").at); await nap(800); say(true, "the line at the right end shows the desktop")
 await press(item("clock").at, "right"); await is(now => now.menu, "the clock has a menu"); await press(spot("menu", "Bar settings").at)
 let browser; await until(async () => browser = await chromium.connectOverCDP("http://127.0.0.1:9333"), "the settings start", 40000)

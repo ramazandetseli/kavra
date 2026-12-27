@@ -123,8 +123,7 @@ final class Clips: ObservableObject {
     /// The copy that is there now, for something the person has just pressed. If macOS asks first, Kavra goes on without it.
     static func now<Value>(_ get: @escaping (NSPasteboard) -> Value?) -> Value? {
         guard state == nil else { return nil }
-        final class Box { var value: Value? }
-        let box = Box(), done = DispatchSemaphore(value: 0)
+        let box = Answer<Value>(), done = DispatchSemaphore(value: 0)
         Thread.detachNewThread {
             autoreleasepool {
                 let value = get(NSPasteboard.general)
@@ -204,6 +203,8 @@ final class Clips: ObservableObject {
         return kept + " \(clips.all.count)"
     }
 }
+
+private final class Answer<Value> { var value: Value? }
 
 extension Clips.Hold {
     var reason: String {

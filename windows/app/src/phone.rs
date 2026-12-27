@@ -448,7 +448,7 @@ fn closed(saved: &Saved) {
 
 fn status() -> String {
     watch::rouse();
-    let Facts { snapshot, lefts } = lock(&KAVRA.facts).clone();
+    let Facts { snapshot, lefts, .. } = lock(&KAVRA.facts).clone();
     let mut lines = vec![desk()];
     if let Some((percent, plugged)) = shell::battery() {
         let share = words::percent(percent);

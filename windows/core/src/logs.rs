@@ -16,50 +16,56 @@ struct Usage {
 }
 
 #[derive(Default)]
-struct Mark {
-    offset: u64,
-    rest: Vec<u8>,
-    modified: Option<SystemTime>,
-    codex: Option<u64>,
-    count: u32,
+pub(crate) struct Mark {
+    pub(crate) offset: u64,
+    pub(crate) rest: Vec<u8>,
+    pub(crate) modified: Option<SystemTime>,
+    pub(crate) codex: Option<u64>,
+    pub(crate) count: u32,
 }
 
 /// Follows the logs that AI coding tools keep in the home folder. Each call reads only what is new.
 pub struct Reader {
-    home: PathBuf,
+    pub(crate) home: PathBuf,
     ignored: String,
-    marks: HashMap<PathBuf, Mark>,
+    pub(crate) marks: HashMap<PathBuf, Mark>,
     usage: HashMap<String, Usage>,
-    sessions: HashMap<String, Session>,
-    opened: HashMap<PathBuf, SystemTime>,
+    pub(crate) sessions: HashMap<String, Session>,
+    pub(crate) opened: HashMap<PathBuf, SystemTime>,
     seen: HashSet<String>,
     pub codex: Option<Left>,
     codex_at: i64,
+    /// The last sums of tools that keep no single answers.
+    pub(crate) sums: HashMap<String, Tokens>,
+    /// Where editors keep the tasks of their AI extensions, looked up now and then.
+    pub(crate) tasks: (Option<std::time::Instant>, Vec<(Tool, PathBuf)>),
+    /// The names of the installed programs, in small letters.
+    pub apps: Vec<String>,
 }
 
-fn seconds(time: SystemTime) -> i64 {
+pub(crate) fn seconds(time: SystemTime) -> i64 {
     time.duration_since(UNIX_EPOCH).map_or(0, |past| past.as_secs() as i64)
 }
 
-fn modified(path: &Path) -> Option<SystemTime> {
+pub(crate) fn modified(path: &Path) -> Option<SystemTime> {
     path.metadata().ok()?.modified().ok()
 }
 
-fn beside(path: &Path) -> PathBuf {
+pub(crate) fn beside(path: &Path) -> PathBuf {
     let mut name = path.as_os_str().to_owned();
     name.push("-wal");
     name.into()
 }
 
-fn when(value: &Value) -> i64 {
+pub(crate) fn when(value: &Value) -> i64 {
     value.as_str().and_then(|text| DateTime::parse_from_rfc3339(text).ok()).map_or(0, |date| date.timestamp())
 }
 
-fn count(value: &Value) -> u64 {
+pub(crate) fn count(value: &Value) -> u64 {
     value.as_f64().unwrap_or(0.0).max(0.0) as u64
 }
 
-fn words(content: &Value) -> String {
+pub(crate) fn words(content: &Value) -> String {
     let parts: Vec<&str> = match content {
         Value::String(text) => vec![text],
         Value::Array(all) => all.iter().filter_map(|part| part["text"].as_str()).collect(),
@@ -91,6 +97,9 @@ impl Reader {
             seen: HashSet::new(),
             codex: None,
             codex_at: 0,
+            sums: HashMap::new(),
+            tasks: (None, Vec::new()),
+            apps: Vec::new(),
         }
     }
 
@@ -120,6 +129,7 @@ impl Reader {
         }
         self.antigravity(since);
         self.opencode(since);
+        self.agents(since);
         for session in self.sessions.values_mut().filter(|session| session.tool == Tool::Antigravity) {
             session.done = now.timestamp() - session.at > 45;
         }
@@ -147,16 +157,21 @@ impl Reader {
         let projects = sessions.iter().filter(|session| session.at >= since && !session.cwd.is_empty()).map(|session| session.cwd.to_lowercase().replace('\\', "/")).collect::<HashSet<_>>().len();
         let rows = Tool::ALL
             .into_iter()
-            .filter(|tool| rows.contains_key(tool) || tool.homes().iter().any(|path| self.home.join(path).exists()))
+            .filter(|tool| rows.contains_key(tool) || self.has(*tool))
             .map(|tool| {
                 let (today, week) = rows.get(&tool).copied().unwrap_or_default();
                 Row { tool: tool.title().to_lowercase(), title: tool.title().into(), today, week }
             })
             .collect();
-        Snapshot { rows, days, sessions: recent(sessions, 5), projects, working, now: lately }
+        let others = crate::agents::SILENT.iter().filter(|(name, folder)| self.apps.iter().any(|app| *app == name.to_lowercase()) || !folder.is_empty() && self.home.join(folder).is_dir()).map(|(name, _)| name.to_string()).collect();
+        Snapshot { rows, days, sessions: recent(sessions, 5), projects, working, now: lately, others }
     }
 
-    fn record(&mut self, key: String, tool: Tool, at: i64, tokens: Tokens) {
+    fn has(&self, tool: Tool) -> bool {
+        tool.homes().iter().any(|path| self.home.join(path).exists()) || self.tasks.1.iter().any(|(one, _)| *one == tool) || self.apps.contains(&tool.title().to_lowercase())
+    }
+
+    pub(crate) fn record(&mut self, key: String, tool: Tool, at: i64, tokens: Tokens) {
         let day = Local.timestamp_opt(at, 0).earliest().map(|date| date.date_naive()).unwrap_or_default();
         let old = self.usage.get(&key).map(|usage| usage.day);
         self.usage.insert(key, Usage { tool, day: old.unwrap_or(day), at, tokens });
@@ -192,7 +207,7 @@ impl Reader {
         if seconds(changed) < since || self.opened.get(&path) == Some(&changed) {
             return;
         }
-        let Some((spends, sessions)) = opencode::read(&path, since) else { return };
+        let Some((spends, sessions)) = Base::open(&path).and_then(|base| opencode::pages(&base, since, Tool::OpenCode)) else { return };
         self.opened.insert(path, changed);
         self.take(Tool::OpenCode, spends);
         for session in sessions {
@@ -200,13 +215,13 @@ impl Reader {
         }
     }
 
-    fn take(&mut self, tool: Tool, spends: Vec<Spend>) {
+    pub(crate) fn take(&mut self, tool: Tool, spends: Vec<Spend>) {
         for spend in spends {
             self.record(spend.key, tool, spend.at, spend.tokens);
         }
     }
 
-    fn scan(&mut self, path: &Path, tool: Tool, changed: SystemTime) {
+    pub(crate) fn scan(&mut self, path: &Path, tool: Tool, changed: SystemTime) {
         let mut mark = self.marks.remove(path).unwrap_or_default();
         if mark.modified != Some(changed) {
             mark.modified = Some(changed);
@@ -252,13 +267,13 @@ impl Reader {
                         Some(all) => self.gemini(all, path),
                         None => self.gemini(std::slice::from_ref(&row), path),
                     },
-                    _ => {}
+                    _ => self.line(&row, path, tool, mark),
                 }
             }
         }
     }
 
-    fn session(&mut self, path: &Path, tool: Tool, id: &str) -> &mut Session {
+    pub(crate) fn session(&mut self, path: &Path, tool: Tool, id: &str) -> &mut Session {
         self.sessions.entry(path.to_string_lossy().into_owned()).or_insert_with(|| Session::new(tool, id))
     }
 
@@ -460,7 +475,7 @@ impl Reader {
     }
 }
 
-fn walk(folder: &Path, since: i64, depth: u8, found: &mut Vec<(PathBuf, SystemTime)>) {
+pub(crate) fn walk(folder: &Path, since: i64, depth: u8, found: &mut Vec<(PathBuf, SystemTime)>) {
     let Ok(files) = folder.read_dir() else { return };
     for file in files.flatten() {
         let Ok(kind) = file.file_type() else { continue };

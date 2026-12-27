@@ -516,19 +516,27 @@ impl Bar {
         } else {
             // The tokens need nobody to sign in anywhere. What is left of a limit joins them if it is known.
             let total: u64 = self.facts.snapshot.rows.iter().map(|row| row.today.fresh()).sum();
-            let known: Vec<_> = self.facts.lefts.iter().filter(|_| self.settings.limits).take(3).filter_map(|left| Some((left.tool.clone(), left.least(now)?))).collect();
-            let short = words::short(total);
-            match (total, known.is_empty()) {
-                (0, true) => self.pill.push((String::new(), "Kavra".into(), LIGHT)),
-                (0, false) => {}
-                (_, true) => self.pill.push((String::new(), l(format!("{short} tokens"), format!("{short} token")), LIGHT)),
-                (_, false) => self.pill.push((String::new(), short, LIGHT)),
+            let limits = self.settings.limits;
+            let least = |tool: &str| self.facts.lefts.iter().find(|left| limits && left.tool == tool).and_then(|left| left.least(now));
+            let busy: Vec<_> = self.facts.busy().into_iter().map(|row| (row.tool.clone(), self.facts.today(&row.tool), least(&row.tool))).filter(|(_, (tokens, guess), least)| *tokens > 0 && (limits || !guess) || least.is_some()).take(3).collect();
+            // Every number stands beside the sign of its own tool.
+            for (tool, (tokens, guess), least) in &busy {
+                let some = *tokens > 0 && (limits || !guess);
+                if some {
+                    self.pill.push((tool.clone(), words::about((*tokens, *guess)), LIGHT));
+                }
+                if let Some(least) = least {
+                    self.pill.push((if some { "+".into() } else { tool.clone() }, words::percent(*least), if some && *least > 25 { DIM } else { tint(*least) }));
+                }
             }
-            self.pill.extend(known.into_iter().map(|(tool, least)| (tool, words::percent(least), tint(least))));
+            if self.pill.is_empty() {
+                self.pill.push(if total > 0 { (String::new(), l(format!("{} tokens", words::short(total)), format!("{} token", words::short(total))), LIGHT) } else { (String::new(), "Kavra".into(), LIGHT) });
+            }
         }
-        let mut width = 24.0 + 10.0 * (self.pill.len() - 1) as f32;
+        let mut width = 14.0;
         for (tool, text, _) in self.pill.clone() {
-            width += self.paint.measure(&text, font(12.0, 600), 400.0).0 + if tool.is_empty() { 0.0 } else { self.mark_width(&tool) + 5.0 };
+            // What belongs to the number before it stands closer.
+            width += self.paint.measure(&text, font(12.0, 600), 400.0).0 + match tool.as_str() { "" => 10.0, "+" => 5.0, _ => 10.0 + self.mark_width(&tool) + 5.0 };
         }
         let clock = self.paint.measure(&self.time.0.clone(), font(13.0, 600), 400.0).0.max(self.paint.measure(&self.time.1.clone(), font(11.0, 400), 400.0).0) + 6.0;
         self.widths = (width.ceil().max(54.0), clock.ceil());
@@ -1964,11 +1972,17 @@ impl Bar {
         }
         let mut widths = Vec::new();
         for (tool, text, _) in &parts {
-            widths.push((self.mark_width(tool), self.paint.measure(text, font(12.0, 600), 400.0).0));
+            widths.push((if tool == "+" { 0.0 } else { self.mark_width(tool) }, self.paint.measure(text, font(12.0, 600), 400.0).0));
         }
-        let all: f32 = widths.iter().map(|(mark, text)| mark + 5.0 + text).sum::<f32>() + 10.0 * (parts.len() - 1) as f32;
+        let all: f32 = parts.iter().zip(&widths).map(|((tool, ..), (mark, text))| if tool == "+" { 5.0 + text } else { 10.0 + mark + 5.0 + text }).sum::<f32>() - 10.0;
         let mut at = x + (w - all) / 2.0;
         for ((tool, text, colour), (mark, wide)) in parts.iter().zip(widths) {
+            if tool == "+" {
+                at -= 5.0;
+                self.paint.text(text, Area::new(at, top, wide + 2.0, tall), font(12.0, 600), *colour);
+                at += wide + 10.0;
+                continue;
+            }
             let place = Area::new(at.round(), (top + tall / 2.0 - 8.0).round(), 16.0, 16.0);
             if !self.draw_mark(tool, place) {
                 self.paint.text(&title(&self.facts, tool), Area::new(at, top, mark + 1.0, tall), font(10.0, 600), DIM);
@@ -2060,6 +2074,7 @@ impl Bar {
             "date": self.time.1, "over": over, "saving": crate::tray::saving(), "tray": [self.tray.net.map(i32::from), self.tray.sound.map(i32::from), self.tray.battery.map(|(left, _)| i32::from(left))],
             "ready": lock(&KAVRA.ready).as_ref().map(|release| release.version.clone()), "quick": self.quick.as_ref().map(|quick| spots(&quick.spots)), "items": items.collect::<Vec<_>>(), "icon": self.icon, "grow": self.grow.value, "down": self.down.value, "rise": self.rise.value, "shown": self.shown, "full": KAVRA.full.load(Relaxed),
             "name": self.named.is_some(), "menu": self.menu.as_ref().map(|menu| spots(&menu.spots)), "panel": spots(&self.spots), "pill": self.pill.iter().map(|(tool, text, _)| format!("{tool} {text}")).collect::<Vec<_>>(),
+            "tools": self.facts.busy().iter().map(|row| format!("{} {}", row.title, words::about(self.facts.today(&row.tool)))).collect::<Vec<_>>(), "quiet": self.facts.quiet(), "full": self.facts.full,
             "said": self.said, "ask": self.door.asks.first().map(|ask| &ask.detail), "sure": self.door.sure, "winter": self.winter(), "snows": self.snowing.elapsed() < SNOWS && !crate::tray::saving(), "find": self.launch.as_ref().map(|launch| serde_json::json!({ "text": launch.text, "picked": launch.picked, "spots": spots(&launch.spots) })), "hole": self.hole.as_ref().map(|hole| serde_json::json!({ "working": hole.working, "made": hole.made, "trouble": hole.trouble })), "shelf": self.shelf, "quotes": self.quotes.iter().map(|quote| format!("{} {}", quote.name, quote.price)).collect::<Vec<_>>(), "page": self.door.page, "offer": self.offer.as_ref().map(|offer| serde_json::json!({ "version": offer.release.version, "share": offer.share, "trouble": offer.trouble })), "look": self.settings.look, "small": self.stage.small.is_some(), "welcome": self.settings.welcome, "limits": self.settings.limits, "tour": self.settings.tour, "agreed": self.settings.agreed(), "bottom": self.stage.floor, "days": self.facts.snapshot.days, "works": self.facts.snapshot.sessions.iter().map(|work| work.cwd.clone()).collect::<Vec<_>>(),
             "apps": self.apps.iter().map(|app| serde_json::json!({ "key": app.key, "name": app.name, "pinned": app.pinned, "windows": app.windows.len(), "icon": self.icons.get(&app.key).is_some_and(|icon| icon.is_some()) })).collect::<Vec<_>>(),
             "around": self.menu.as_ref().map(|menu| format!("{:?}", menu.kind)), "origin": self.origin,

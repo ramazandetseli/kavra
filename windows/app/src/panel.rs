@@ -152,7 +152,13 @@ impl Bar {
             return 132.0 + offer.release.news.iter().map(|line| self.news_height(line)).sum::<f32>();
         }
         let snapshot = &self.facts.snapshot;
-        118.0 + self.strips().len() as f32 * STRIP + self.below() + (25.0 + snapshot.sessions.len() as f32 * 45.0).max(131.0 + self.fills().len() as f32 * 19.0 + if self.fills().is_empty() { 0.0 } else { 26.0 } + snapshot.rows.len() as f32 * 23.0).max(170.0)
+        118.0 + self.strips().len() as f32 * STRIP + self.below() + (25.0 + snapshot.sessions.len() as f32 * 45.0).max(131.0 + self.fills().len() as f32 * 19.0 + if self.fills().is_empty() { 0.0 } else { 26.0 } + self.facts.busy().len() as f32 * 23.0 + self.quiet_height()).max(170.0)
+    }
+
+    /// The line with the AI tools that have no number to show.
+    fn quiet_height(&self) -> f32 {
+        let (rest, silent) = self.facts.quiet();
+        if rest.is_empty() && silent.is_empty() { 0.0 } else { 21.0 }
     }
 
     fn hot(&mut self, name: &str, area: Area, act: Option<Act>, hint: String) -> bool {
@@ -247,28 +253,50 @@ impl Bar {
             self.paint.text(text, Area::new(edge - 70.0, y, 70.0, 16.0), SMALL.side(Side::Right), DIM);
         }
         let now = chrono::Local::now().timestamp();
-        for (at, row) in snapshot.rows.iter().enumerate() {
+        let rows = self.facts.busy();
+        for (at, row) in rows.iter().enumerate() {
             let place = Area::new(table, y + 25.0 + at as f32 * 23.0, 262.0, 23.0);
             let limits = self.facts.lefts.iter().find(|left| left.tool == row.tool).cloned();
             let least = limits.as_ref().and_then(|left| left.least(now));
-            if let Some(limits) = &limits {
+            let (today, guess) = self.facts.today(&row.tool);
+            if guess {
+                self.hot("row", place, None, l("≈ is Kavra's guess from how full the limit is. Claude gives no count for chats.", "≈ Kavra'nın limitin dolmasından yaptığı tahmin. Claude sohbetler için sayı vermiyor.").into());
+            } else if let Some(limits) = &limits {
                 self.hot("row", place, None, format!("{}: {}", row.title, words::limits(limits)));
+            } else if row.tool == "ollama" {
+                self.hot("row", place, None, l("Counted from the length of the chats, four letters for one token.", "Sohbetlerin uzunluğundan sayılır, dört harf bir token.").into());
             }
-            let today = row.today.fresh();
             let some = |tokens: u64| if tokens > 0 { words::short(tokens) } else { "–".into() };
             // Claude's tokens are only those of Claude Code. Its chats leave none here; the bars below show them.
-            let name = if row.tool == "claude" { "Claude Code" } else { &row.title };
+            let name = if row.tool == "claude" && !guess { "Claude Code" } else { &row.title };
             self.paint.text(name, Area::new(table, place.y, 90.0, 23.0), font(13.0, 500), if row.week > 0 { LIGHT } else { DIM });
-            let cells = [(some(today), if today > 0 { LIGHT } else { DIM }), (some(row.week), DIM), (least.map_or("–".into(), words::percent), least.map_or(DIM, tint))];
+            let cells = [(if today > 0 { words::about((today, guess)) } else { "–".into() }, if today > 0 { LIGHT } else { DIM }), (some(row.week), DIM), (least.map_or("–".into(), words::percent), least.map_or(DIM, tint))];
             for (edge, (text, colour)) in columns.iter().zip(cells) {
                 self.paint.text(&text, Area::new(edge - 70.0, place.y, 70.0, 23.0), font(13.0, 500).side(Side::Right), colour);
             }
         }
 
-        let mut top = y + 35.0 + snapshot.rows.len() as f32 * 23.0;
+        let mut top = y + 35.0 + rows.len() as f32 * 23.0;
+        let (rest, silent) = self.facts.quiet();
+        if self.quiet_height() > 0.0 {
+            let names = rest.iter().chain(&silent).cloned().collect::<Vec<_>>().join(", ");
+            let place = Area::new(table, top - 8.0, 262.0, 17.0);
+            let mut hint = Vec::new();
+            if !rest.is_empty() {
+                hint.push(l(format!("No tokens this week: {}.", rest.join(", ")), format!("Bu hafta token yok: {}.", rest.join(", "))));
+            }
+            if !silent.is_empty() {
+                hint.push(l(format!("Write no count here: {}.", silent.join(", ")), format!("Sayısını buraya yazmıyor: {}.", silent.join(", "))));
+            }
+            self.hot("quiet", place, None, hint.join(" "));
+            self.paint.text(&l(format!("Also here: {names}"), format!("Ayrıca var: {names}")), place, SMALL, DIM);
+            top += 21.0;
+        }
         let fills = self.fills();
         if !fills.is_empty() {
-            self.paint.text(l("Claude's limit, chats included", "Claude limiti, sohbetler dahil"), Area::new(table, top, 262.0, 16.0), SMALL, DIM);
+            let full = self.facts.full.iter().find(|(tool, _)| tool == "claude").map(|(tool, at)| words::full(tool, *at));
+            let head = full.clone().unwrap_or_else(|| l("Claude's limit, chats included", "Claude limiti, sohbetler dahil").into());
+            self.paint.text(&head, Area::new(table, top, 262.0, 16.0), SMALL, if full.is_some() { AMBER } else { DIM });
             for (at, (name, used, hint)) in fills.iter().enumerate() {
                 let place = Area::new(table, top + 20.0 + at as f32 * 19.0, 262.0, 19.0);
                 self.hot("fill", place, None, hint.clone());

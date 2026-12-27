@@ -1,3 +1,4 @@
+pub mod agents;
 pub mod air;
 pub mod alive;
 pub mod antigravity;
@@ -30,10 +31,25 @@ pub enum Tool {
     OpenCode,
     Copilot,
     Gemini,
+    Kilo,
+    Cline,
+    Roo,
+    Qwen,
+    Kimi,
+    Goose,
+    Droid,
+    OpenClaw,
+    Pi,
+    Hermes,
+    Ollama,
+    LmStudio,
 }
 
 impl Tool {
-    pub const ALL: [Tool; 7] = [Tool::Claude, Tool::Codex, Tool::Antigravity, Tool::Cursor, Tool::OpenCode, Tool::Copilot, Tool::Gemini];
+    pub const ALL: [Tool; 19] = [
+        Tool::Claude, Tool::Codex, Tool::Antigravity, Tool::Cursor, Tool::OpenCode, Tool::Copilot, Tool::Gemini, Tool::Kilo, Tool::Cline, Tool::Roo, Tool::Qwen, Tool::Kimi, Tool::Goose,
+        Tool::Droid, Tool::OpenClaw, Tool::Pi, Tool::Hermes, Tool::Ollama, Tool::LmStudio,
+    ];
 
     pub fn title(self) -> &'static str {
         match self {
@@ -44,6 +60,18 @@ impl Tool {
             Tool::OpenCode => "OpenCode",
             Tool::Copilot => "Copilot",
             Tool::Gemini => "Gemini",
+            Tool::Kilo => "Kilo",
+            Tool::Cline => "Cline",
+            Tool::Roo => "Roo Code",
+            Tool::Qwen => "Qwen",
+            Tool::Kimi => "Kimi",
+            Tool::Goose => "Goose",
+            Tool::Droid => "Droid",
+            Tool::OpenClaw => "OpenClaw",
+            Tool::Pi => "Pi",
+            Tool::Hermes => "Hermes",
+            Tool::Ollama => "Ollama",
+            Tool::LmStudio => "LM Studio",
         }
     }
 
@@ -56,6 +84,18 @@ impl Tool {
             Tool::OpenCode => &[".local/share/opencode/opencode.db"],
             Tool::Copilot => &[".copilot/session-state"],
             Tool::Gemini => &[".gemini/tmp"],
+            Tool::Kilo => &[".local/share/kilo"],
+            Tool::Cline => &[".cline/data"],
+            Tool::Roo => &[],
+            Tool::Qwen => &[".qwen"],
+            Tool::Kimi => &[".kimi", ".kimi-code"],
+            Tool::Goose => &[".local/share/goose", "AppData/Roaming/Block/goose"],
+            Tool::Droid => &[".factory"],
+            Tool::OpenClaw => &[".openclaw"],
+            Tool::Pi => &[".pi/agent"],
+            Tool::Hermes => &[".hermes/state.db"],
+            Tool::Ollama => &[".ollama"],
+            Tool::LmStudio => &[".lmstudio"],
         }
     }
 }
@@ -130,6 +170,8 @@ pub struct Snapshot {
     pub working: bool,
     /// The tokens of the last five minutes.
     pub now: u64,
+    /// AI tools that are on this computer and write no tokens anywhere.
+    pub others: Vec<String>,
 }
 
 /// A name that Windows takes and that cannot lead out of the folder.

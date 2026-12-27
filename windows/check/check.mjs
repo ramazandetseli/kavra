@@ -23,6 +23,9 @@ mkdirSync(join(home, ".claude/projects/magaza"), { recursive: true }); mkdirSync
 const line = (type, time, message) => JSON.stringify({ type, timestamp: ago(time), sessionId: "a", cwd: project, requestId: String(time), message }) + "\n"
 const answer = (time, input, output) => line("assistant", time, { id: "m" + time, stop_reason: "end_turn", content: [], usage: { input_tokens: input, output_tokens: output } })
 writeFileSync(join(home, ".claude/projects/magaza/a.jsonl"), [6, 5, 3, 2, 1].map((day, at) => line("user", day * 86400, { content: "Add a discount code box to the cart" }) + answer(day * 86400 - 9, [400, 900, 200, 650, 1200][at] * 1000, 40000)).join("") + line("user", 900, { content: "Add a discount code box to the cart" }) + answer(840, 1_500_000, 90_000))
+// Kilo with a free model of Ollama, and tools that write no count.
+{ const task = join(home, "AppData/Roaming/Code/User/globalStorage/kilocode.kilo-code/tasks/k1"), at = Date.now(); mkdirSync(task, { recursive: true }); mkdirSync(join(home, ".ollama"), { recursive: true }); mkdirSync(join(home, ".kiro"), { recursive: true })
+  writeFileSync(join(task, "ui_messages.json"), JSON.stringify([{ type: "say", say: "text", ts: at, text: "Explain this error" }, { type: "say", say: "api_req_started", ts: at, text: JSON.stringify({ tokensIn: 21_000, tokensOut: 400, cacheReads: 1000 }) }, { type: "ask", ask: "completion_result", ts: at }])) }
 writeFileSync(join(home, "bin/claude.cmd"), "@echo Current session: 12%% used, resets 11pm (UTC)\r\n@echo Current week (all models): 31%% used, resets 11pm (UTC)\r\n")
 
 const claude = join(home, ".claude/settings.json"); writeFileSync(claude, '{"model":"opus"}')
@@ -115,6 +118,7 @@ const before = hand("front"); hand("click"); await nap(1200); const after = hand
 say(before !== after || after !== again, `a click brings the window up and down: "${before}" > "${after}" > "${again}"`)
 await press(item("island").at); await is(now => now.rise === 1, "the island opens")
 await is(now => now.pill.join().includes("69"), "Claude's limit is read", 15000); await nap(800); photo("4-island.png")
+say(state().tools.includes("Kilo 20 K") && state().quiet[0].includes("Ollama") && state().quiet[1].includes("Kiro"), "Kilo is found and counted, Ollama and Kiro are found: " + JSON.stringify([state().tools, state().quiet])); say(/claude 1\.\d M/.test(state().pill.join()) && state().pill.join().includes("kilo 20 K"), "each number stands beside its own tool: " + state().pill.join(", "))
 { const file = join(home, ".claude/projects/magaza/a.jsonl"), before = state().days[6], start = Date.now(); appendFileSync(file, answer(1, 40_000, 2_000)); await is(now => now.days[6] === before + 42_000, "new tokens are counted at once", 6000); const took = Date.now() - start; say(took < 3500 && state().pill.join().includes("1.6 M"), `after ${took} ms, and the total stands on the island: ${state().pill.join(", ")}`) }
 say(state().panel.filter(spot => spot.name === "fill").length === 2, "two bars show how full Claude's limits are, also beside tokens")
 say(state().works.some(work => work.includes("magaza")) && state().days.filter(Boolean).length === 6, "work and tokens are read: " + JSON.stringify(state().days))
@@ -242,7 +246,7 @@ newer = false; await nap(1500)
 const small = spawn(program, { env: { ...env, PATH: process.env.PATH, KAVRA_SCALE: "1.25", KAVRA_BATTERY: "22" }, stdio: "ignore" })
 await is(now => now.saving && now.tray?.[2] === 22 && now.items.some(item => item.key === "tray"), "a laptop without its cable", 40000); await nap(1500); photo("13-laptop.png")
 const fits = async (what, open) => { await is(open, what); await nap(700); say(state().over <= 0, `${what} fits a small screen (${state().over})`); photo(`13-laptop-${what.split(" ").at(-1)}.png`) }
-await press(item("island").at); await fits("the panel", now => now.rise === 1); await nap(1500); say(/tokens?/.test(state().pill.join()) && !state().panel.some(spot => ["claude", "fill"].includes(spot.name)), "without Claude Code there are the tokens, and nobody is asked to install it or to sign in: " + state().pill.join()); await press(item("island").at); await is(now => now.rise === 0, "closed")
+await press(item("island").at); await fits("the panel", now => now.rise === 1); await nap(1500); say(/\d [KM]/.test(state().pill.join()) && !state().panel.some(spot => ["claude", "fill"].includes(spot.name)), "without Claude Code there are the tokens, and nobody is asked to install it or to sign in: " + state().pill.join()); await press(item("island").at); await is(now => now.rise === 0, "closed")
 await press(item("start").at); await fits("the search", now => now.find); hand("type", 0, 0, "{ESC}"); await is(now => !now.find, "closed")
 await press(item("island").at, "right"); await fits("the menu", now => now.menu); await press(spot("menu", "Show me around").at); await is(now => now.tour === 1 && now.rise === 1, "the tour"); let widest = 0
 for (let page = 2; page <= 4; page++) { await press(spot("panel", "next").at); await is(now => now.tour === page, "page " + page); await nap(400); widest = Math.max(widest, state().over) } say(widest <= 0, "the tour fits too")

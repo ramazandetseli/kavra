@@ -75,6 +75,35 @@ pub struct App {
 pub struct Facts {
     pub snapshot: Snapshot,
     pub lefts: Vec<Left>,
+    /// About how many tokens Claude took today with the chats that leave no count here.
+    pub guess: Option<u64>,
+    /// When a five hour limit will be full if it goes on like this, by tool.
+    pub full: Vec<(String, i64)>,
+}
+
+impl Facts {
+    /// The tokens of a tool today, and whether they are only a guess.
+    pub fn today(&self, tool: &str) -> (u64, bool) {
+        let counted = self.snapshot.rows.iter().find(|row| row.tool == tool).map_or(0, |row| row.today.fresh());
+        match self.guess {
+            Some(guess) if tool == "claude" && guess > counted => (guess, true),
+            _ => (counted, false),
+        }
+    }
+
+    /// The rows worth a line: tools with tokens this week or with a known limit, the busiest first.
+    pub fn busy(&self) -> Vec<kavra_core::Row> {
+        let mut rows: Vec<_> = self.snapshot.rows.iter().filter(|row| row.week > 0 || self.today(&row.tool).0 > 0 || self.lefts.iter().any(|left| left.tool == row.tool)).cloned().collect();
+        rows.sort_by_key(|row| std::cmp::Reverse((self.today(&row.tool).0, row.week)));
+        rows.truncate(8);
+        rows
+    }
+
+    /// The names of the other AI tools on this computer: those that rest, and those that never write a count.
+    pub fn quiet(&self) -> (Vec<String>, Vec<String>) {
+        let busy = self.busy();
+        (self.snapshot.rows.iter().filter(|row| !busy.iter().any(|one| one.tool == row.tool)).map(|row| row.title.clone()).collect(), self.snapshot.others.clone())
+    }
 }
 
 /// The screen the bar stands on.

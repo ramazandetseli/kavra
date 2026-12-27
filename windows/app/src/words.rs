@@ -161,6 +161,18 @@ pub fn limits(left: &Left) -> String {
     [part(l("5 hours", "5 saat"), &left.five), part(l("Week", "Hafta"), &left.week)].into_iter().flatten().collect::<Vec<_>>().join("   ")
 }
 
+/// "At this pace Claude's limit is full at 14:35"
+pub fn full(tool: &str, at: i64) -> String {
+    let name = if tool == "claude" { "Claude" } else { "Codex" };
+    let time = Local.timestamp_opt(at, 0).earliest().map(clock).unwrap_or_default();
+    l(format!("At this pace {name}'s limit is full at {time}"), format!("Bu hızla {name} limiti {time} gibi dolar"))
+}
+
+/// Tokens, with a sign in front when they are only a guess.
+pub fn about((tokens, guess): (u64, bool)) -> String {
+    format!("{}{}", if guess { "≈" } else { "" }, short(tokens))
+}
+
 /// How much of Claude's five hour limit is gone. It moves soonest, so it shows that a chat was counted.
 pub fn five() -> u8 {
     let left = crate::lock(&crate::KAVRA.claude).clone();

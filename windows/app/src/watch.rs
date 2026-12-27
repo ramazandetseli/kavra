@@ -241,11 +241,14 @@ fn facts() {
     shell::com();
     let mut reader = Reader::new(home(), &std::env::temp_dir().to_string_lossy());
     let mut looked: Option<Instant> = None;
+    let mut paces: std::collections::HashMap<String, kavra_core::limits::Pace> = Default::default();
+    let mut warned: std::collections::HashMap<String, i64> = Default::default();
     loop {
         if looked.is_none_or(|time| time.elapsed() > Duration::from_secs(3600)) {
             looked = Some(Instant::now());
             let installed = shell::installed();
             *lock(&KAVRA.known) = installed.clone();
+            reader.apps = installed.iter().map(|app| app.name.to_lowercase()).collect();
             news();
             for tool in Tool::ALL {
                 let name = tool.title().to_lowercase();
@@ -257,7 +260,24 @@ fn facts() {
         let snapshot = reader.read(chrono::Local::now());
         let busy = snapshot.working || KAVRA.looked_at.load(Relaxed);
         let lefts: Vec<Left> = lock(&KAVRA.claude).clone().into_iter().chain(reader.codex.clone()).collect();
-        let next = Facts { snapshot, lefts };
+        let now = chrono::Local::now();
+        let mut full = Vec::new();
+        for left in &lefts {
+            let Some(five) = &left.five else { continue };
+            let pace = paces.entry(left.tool.clone()).or_default();
+            pace.read(five, now.timestamp());
+            let Some(at) = pace.full() else { continue };
+            full.push((left.tool.clone(), at));
+            // Said once for each five hours, while there is still time to do something about it.
+            let renews = five.renews.unwrap_or(0);
+            if at - now.timestamp() < 1800 && warned.get(&left.tool) != Some(&renews) && lock(&KAVRA.settings).limits {
+                warned.insert(left.tool.clone(), renews);
+                *lock(&KAVRA.notice) = Some(crate::words::full(&left.tool, at));
+            }
+        }
+        let counted = snapshot.rows.iter().find(|row| row.tool == "claude").map_or(0, |row| row.today.fresh());
+        let guess = lock(&KAVRA.share).guess(counted, now);
+        let next = Facts { snapshot, lefts, guess, full };
         let old = std::mem::replace(&mut *lock(&KAVRA.facts), next.clone());
         if old != next {
             news();
@@ -285,7 +305,9 @@ fn logs() {
     let mut open: Vec<(std::path::PathBuf, windows::Win32::Foundation::HANDLE)> = Vec::new();
     loop {
         // A tool that was installed a minute ago has its folder only now.
-        for place in [".claude/projects", ".codex/sessions", ".gemini/tmp", ".copilot/session-state", ".local/share/opencode"].map(|part| home().join(part)) {
+        let first = [".claude/projects", ".codex/sessions", ".gemini/tmp", ".copilot/session-state", ".local/share/opencode"].map(|part| home().join(part));
+        // Windows waits for at most 64 of them at once.
+        for place in first.into_iter().chain(kavra_core::agents::places(&home())).take(60) {
             if place.is_dir() && !open.iter().any(|(known, _)| *known == place) {
                 let what = FILE_NOTIFY_CHANGE_FILE_NAME | FILE_NOTIFY_CHANGE_SIZE | FILE_NOTIFY_CHANGE_LAST_WRITE;
                 if let Ok(handle) = unsafe { FindFirstChangeNotificationW(&windows::core::HSTRING::from(place.as_os_str()), true, what) } {
@@ -314,6 +336,14 @@ fn logs() {
 }
 
 /// Asks Claude Code how much of the limits is used, if it is here and somebody has signed in anyway. Kavra never asks anybody to. This does not call a model. It only asks again after Claude did something.
+/// Looks at the numbers again now.
+fn stir_facts() {
+    WRITTEN.store(true, Relaxed);
+    if let Some(thread) = FACTS.get() {
+        thread.unpark();
+    }
+}
+
 fn claude() {
     let place = crate::config::folder().join("share.json");
     if let Some(kept) = std::fs::read(&place).ok().and_then(|data| serde_json::from_slice(&data).ok()) {
@@ -342,7 +372,8 @@ fn claude() {
             let found = usage().and_then(|text| Left::from_usage(&text, chrono::Local::now()));
             if let Some(found) = found {
                 *lock(&KAVRA.claude) = Some(found.clone());
-                if lock(&KAVRA.share).read(&found, chrono::Local::now()) {
+                let counted = lock(&KAVRA.facts).snapshot.rows.iter().find(|row| row.tool == "claude").map_or(0, |row| row.today.fresh());
+                if lock(&KAVRA.share).read(&found, counted, chrono::Local::now()) {
                     let _ = std::fs::write(&place, serde_json::to_vec(&*lock(&KAVRA.share)).unwrap_or_default());
                 }
                 let old = lock(&KAVRA.facts).clone();
@@ -350,7 +381,8 @@ fn claude() {
                 lefts.retain(|left| left.tool != found.tool);
                 lefts.insert(0, found.clone());
                 news();
-                phone::saw(&old, &Facts { snapshot: Default::default(), lefts: vec![found] });
+                stir_facts();
+                phone::saw(&old, &Facts { lefts: vec![found], ..Default::default() });
             }
         }
         chatted |= chatting;

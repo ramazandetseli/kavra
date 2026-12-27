@@ -109,6 +109,8 @@ final class Clips: ObservableObject {
     private static func read(_ count: Int, then: @escaping (String?, Bool) -> Void) {
         Thread.detachNewThread {
             autoreleasepool {
+                // Here macOS may ask the person.
+                if let rule, rule != 2 { _ = Icons.ready }
                 let board = NSPasteboard.general
                 let start = Date()
                 var text = open(board.types ?? []) ? board.string(forType: .string) : nil
@@ -126,6 +128,7 @@ final class Clips: ObservableObject {
         let box = Answer<Value>(), done = DispatchSemaphore(value: 0)
         Thread.detachNewThread {
             autoreleasepool {
+                if let rule, rule != 2 { _ = Icons.ready }
                 let value = get(NSPasteboard.general)
                 box.value = value
                 done.signal()

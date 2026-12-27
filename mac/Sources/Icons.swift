@@ -18,6 +18,17 @@ final class Icons: ObservableObject {
         return NSImage(cgImage: image, size: NSSize(width: 64, height: 64))
     }()
 
+    /// macOS shows questions of its own inside Kavra, with a warning sign and Kavra's icon in them. Fetched beforehand, they hold nothing up.
+    /// Only for threads that may wait.
+    static let ready: Void = autoreleasepool {
+        for name in [NSImage.cautionName, NSImage.applicationIconName] {
+            for size in [32, 64, 128] {
+                var place = NSRect(x: 0, y: 0, width: size, height: size)
+                _ = NSImage(named: name)?.cgImage(forProposedRect: &place, context: nil, hints: nil)
+            }
+        }
+    }
+
     func icon(_ path: String) -> NSImage? {
         lock.lock()
         defer { lock.unlock() }

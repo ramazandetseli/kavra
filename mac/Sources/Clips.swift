@@ -26,7 +26,7 @@ final class Clips: ObservableObject {
 
     /// Why nothing new arrives: macOS asks at every single copy, or it never hands them over.
     enum Hold { case asks, never }
-    @Published private(set) var hold: Hold?
+    @Published var hold: Hold?
     /// A read is on its way. While macOS asks the person, it waits for the answer.
     private var reading = false
     private var turn = 0

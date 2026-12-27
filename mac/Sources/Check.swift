@@ -306,6 +306,10 @@ import SwiftUI
                 for text in [L("Hi Ayşe, the meeting is moved to Tuesday at 14:00.", "Selam Ayşe, toplantı salı 14:00'e alındı."), "https://github.com/ramazandetseli/mac-island", "npm run build && npm test", "let total = price - discount"] { store.clips.add(text) }
                 store.mode = .clips
             }),
+            ("clips-asks", {
+                store.clips.hold = .asks
+                store.mode = .clips
+            }),
             ("changes", {
                 var work = sample.sessions[0]
                 work.files = ["src/cart.js", "src/cart.test.js"]

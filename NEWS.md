@@ -1,3 +1,21 @@
+# 0.33.1
+
+## English
+
+- Mac: Kavra no longer freezes when you switch on the list of copied texts. macOS asks for a permission there, and Kavra used to stand still until you answered.
+- If macOS wants to ask at every copy, Kavra stops reading, says so, and a button opens the right place in System Settings.
+- Kavra's own questions about permissions no longer hold up the notch and the settings either.
+- Since 0.33: Kavra finds your AI tools by itself, among them Kilo, Cline, Roo Code, Qwen, Kimi, Goose, Ollama and LM Studio.
+- Since 0.33: every number stands beside its own tool. A guess has ≈ in front, and Kavra says when your 5 hour limit would be full.
+
+## Türkçe
+
+- Mac: pano geçmişini açınca Kavra artık donmuyor. macOS orada izin soruyor, Kavra da sen cevap verene kadar duruyordu.
+- macOS her kopyada sormak isterse Kavra okumayı durdurup bunu söylüyor, bir düğme de Sistem Ayarları'nda doğru yeri açıyor.
+- Kavra'nın kendi izin soruları da artık çentiği ve ayarları bekletmiyor.
+- 0.33'ten beri: Kavra yapay zeka araçlarını kendisi buluyor. Kilo, Cline, Roo Code, Qwen, Kimi, Goose, Ollama ve LM Studio da var.
+- 0.33'ten beri: her sayı kendi aracının yanında. Tahminin önünde ≈ var, 5 saatlik limitin ne zaman dolacağını da söylüyor.
+
 # 0.33.0
 
 ## English

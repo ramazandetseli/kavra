@@ -203,7 +203,6 @@ final class TownWindow: NSObject, NSWindowDelegate, WKScriptMessageHandlerWithRe
     private var window: NSWindow?
     private var leaving: DispatchWorkItem?
     private(set) var page: WKWebView?
-    static let scripts = ["three.js", "city-parts.js", "city-3d.js"]
 
     init(_ store: Store) { self.store = store }
 
@@ -273,20 +272,12 @@ final class TownWindow: NSObject, NSWindowDelegate, WKScriptMessageHandlerWithRe
         switch body["name"] as? String {
         case "town":
             if let key = (body["wish"] as? JSON)?["open"] as? String { store.goOn(key) }
-            let asking = store.asks.map(\.project), keeper = store.town, snow = store.winter
+            let asking = store.asks.map(\.project), keeper = store.town
             store.queue.async {
-                let about = Reply(houses: keeper.told(asking), settled: keeper.settled, snow: snow)
+                let about = Reply(houses: keeper.told(asking), settled: keeper.settled)
                 let answer = (try? JSONEncoder().encode(about)).flatMap { try? JSONSerialization.jsonObject(with: $0) }
                 DispatchQueue.main.async { replyHandler(answer, nil) }
             }
-        case "town_deep":
-            if let on = body["on"] as? Bool { store.deep = on }
-            replyHandler(store.deep, nil)
-        case "town_script":
-            // The three dimensions are big, so they are only read when they are needed.
-            let file = body["file"] as? String ?? ""
-            let text = Self.scripts.contains(file) ? Bundle.main.resourceURL.flatMap { try? String(contentsOf: $0.appendingPathComponent(file), encoding: .utf8) } : nil
-            replyHandler(text, text == nil ? "?" : nil)
         case "town_looks":
             replyHandler((try? Data(contentsOf: looks)).flatMap { try? JSONSerialization.jsonObject(with: $0) } ?? NSNull(), nil)
         case "town_keep":
@@ -298,7 +289,7 @@ final class TownWindow: NSObject, NSWindowDelegate, WKScriptMessageHandlerWithRe
         }
     }
 
-    private struct Reply: Encodable { var houses: [Town.Told], settled: Bool, snow: Bool }
+    private struct Reply: Encodable { var houses: [Town.Told], settled: Bool }
 
     /// The picture of the city, drawn by the page.
     private func picture(_ text: String) -> Bool {

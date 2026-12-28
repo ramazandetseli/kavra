@@ -2,7 +2,7 @@
 use crate::config::{folder, home, note};
 use crate::words::l;
 use crate::{lock, shell, watch, KAVRA};
-use chrono::{DateTime, Datelike, Local, NaiveDate};
+use chrono::{DateTime, Local, NaiveDate};
 use kavra_core::doctor::Doctor;
 use kavra_core::logs::Reader;
 use kavra_core::town::{onward, Town};
@@ -81,7 +81,7 @@ impl Watch {
             }
             let asking: Vec<String> = lock(&KAVRA.asks).iter().map(|ask| ask.project.clone()).collect();
             let houses = town.told(sessions, &asking, now.timestamp(), now.date_naive(), &home, &ignored);
-            write("town", &json!({ "houses": houses, "settled": self.settled, "snow": lock(&KAVRA.settings).season && kavra_core::season::snows(now.month(), now.day()), "at": now.timestamp_millis() }).to_string());
+            write("town", &json!({ "houses": houses, "settled": self.settled, "at": now.timestamp_millis() }).to_string());
         }
     }
 }

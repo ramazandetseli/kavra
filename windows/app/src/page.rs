@@ -198,15 +198,6 @@ fn town_picture(data: String) -> bool {
     crate::town::picture(&data)
 }
 
-/// Whether the city is seen in 3D, after a change if there is one.
-#[tauri::command]
-fn town_deep(on: Option<bool>) -> bool {
-    if let Some(on) = on {
-        change(|settings| settings.deep = on);
-    }
-    Settings::load().deep
-}
-
 /// The city has a window of its own.
 #[tauri::command]
 fn town_open() {
@@ -276,7 +267,7 @@ pub fn run() {
     let port = std::env::var("KAVRA_CHECK_PORT").ok().and_then(|port| port.parse::<u16>().ok()).map(|port| format!(" --remote-debugging-port={port}")).unwrap_or_default();
     let build = tauri::Builder::default()
         .manage(Known::default())
-        .invoke_handler(tauri::generate_handler![begin, save, tongue, all_apps, icon, pin, site, terms, look, door, assets, save_assets, phone_now, phone_connect, phone_allow, phone_forget, telegram, log, word, jobs, doctor, town, town_looks, town_keep, town_picture, town_deep, town_open, quit])
+        .invoke_handler(tauri::generate_handler![begin, save, tongue, all_apps, icon, pin, site, terms, look, door, assets, save_assets, phone_now, phone_connect, phone_allow, phone_forget, telegram, log, word, jobs, doctor, town, town_looks, town_keep, town_picture, town_open, quit])
         .setup(move |app| {
             // A small laptop with big letters has less room than the window would like.
             let room = app.primary_monitor()?.map_or(620.0, |screen| screen.size().height as f64 / screen.scale_factor() - 90.0);

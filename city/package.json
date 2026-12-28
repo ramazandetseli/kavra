@@ -1,8 +1,0 @@
-{
-  "name": "kavra-city",
-  "private": true,
-  "type": "module",
-  "description": "Builds windows/ui/three.js: the few parts of three.js that the city needs, in one file.",
-  "scripts": { "build": "esbuild three.mjs --bundle --minify --format=iife --global-name=THREE --target=safari17,chrome111 --legal-comments=inline --outfile=../windows/ui/three.js" },
-  "devDependencies": { "esbuild": "0.25.12", "three": "0.188.0" }
-}

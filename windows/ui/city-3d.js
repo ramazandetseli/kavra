@@ -410,7 +410,7 @@ function tick(time) {
   run = 0; if (!awake()) return; run = requestAnimationFrame(tick)
   const gap = time - before; if (gap < 31) return; before = time
   // A weak computer gets less: first a coarser picture, then one that stands still.
-  if (gap < 5000) { slow = mix(slow, Math.min(gap, 400), .08); clock += Math.min(gap, 100) / 1000; if (slow > 58) { quality -= 1; slow = 30; fitting() } }
+  if (gap < 5000) { slow = mix(slow, Math.min(gap, 150), .08); clock += Math.min(gap, 100) / 1000; if (slow > 58) { quality -= 1; slow = 30; fitting() } }
   beat++; frame(quality > 1 || beat % 3 === 0); told()
 }
 let beat = 0

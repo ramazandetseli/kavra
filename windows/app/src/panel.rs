@@ -170,8 +170,32 @@ impl Bar {
 
     /// The line with the AI tools that have no number to show.
     fn quiet_height(&self) -> f32 {
+        match self.also().len() {
+            0 => 0.0,
+            lines => lines as f32 * 16.0 + 5.0,
+        }
+    }
+
+    /// The tools without a number, in at most two lines. Whatever does not fit is counted.
+    fn also(&self) -> Vec<String> {
         let (rest, silent) = self.facts.quiet();
-        if rest.is_empty() && silent.is_empty() { 0.0 } else { 21.0 }
+        let names: Vec<_> = rest.iter().chain(&silent).collect();
+        let mut lines = if names.is_empty() { vec![] } else { vec![String::from(l("Also here:", "Ayrıca var:"))] };
+        for (at, name) in names.iter().enumerate() {
+            let last = at + 1 == names.len();
+            let word = format!(" {name}{}", if last { "" } else { "," });
+            let (count, room) = (lines.len(), if lines.len() == 1 || last { 40 } else { 35 });
+            let line = &mut lines[count - 1];
+            if line.chars().count() + word.chars().count() <= room {
+                line.push_str(&word);
+            } else if count == 1 {
+                lines.push(word.trim_start().into());
+            } else {
+                line.push_str(&format!(" +{}", names.len() - at));
+                break;
+            }
+        }
+        lines
     }
 
     fn hot(&mut self, name: &str, area: Area, act: Option<Act>, hint: String) -> bool {
@@ -296,8 +320,8 @@ impl Bar {
         let mut top = y + 35.0 + rows.len() as f32 * 23.0;
         let (rest, silent) = self.facts.quiet();
         if self.quiet_height() > 0.0 {
-            let names = rest.iter().chain(&silent).cloned().collect::<Vec<_>>().join(", ");
-            let place = Area::new(table, top - 8.0, 262.0, 17.0);
+            let lines = self.also();
+            let place = Area::new(table, top - 8.0, 262.0, lines.len() as f32 * 16.0 + 1.0);
             let mut hint = Vec::new();
             if !rest.is_empty() {
                 hint.push(l(format!("No tokens this week: {}.", rest.join(", ")), format!("Bu hafta token yok: {}.", rest.join(", "))));
@@ -306,8 +330,10 @@ impl Bar {
                 hint.push(l(format!("Write no count here: {}.", silent.join(", ")), format!("Sayısını buraya yazmıyor: {}.", silent.join(", "))));
             }
             self.hot("quiet", place, None, hint.join(" "));
-            self.paint.text(&l(format!("Also here: {names}"), format!("Ayrıca var: {names}")), place, SMALL, DIM);
-            top += 21.0;
+            for (at, line) in lines.iter().enumerate() {
+                self.paint.text(line, Area::new(table, place.y + at as f32 * 16.0, 262.0, 17.0), SMALL, DIM);
+            }
+            top += self.quiet_height();
         }
         let fills = self.fills();
         if !fills.is_empty() {

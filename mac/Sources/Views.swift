@@ -521,15 +521,18 @@ struct TokenView: View {
             }
             let quiet = store.quiet
             if !quiet.rest.isEmpty || !quiet.silent.isEmpty {
-                let names = (quiet.rest + quiet.silent).joined(separator: ", ")
-                Text(L("Also here: ", "Ayrıca var: ") + names).font(.system(size: 12)).foregroundStyle(Color.dim).lineLimit(1).frame(height: 16)
+                let lines = store.also
+                VStack(alignment: .leading, spacing: 0) { ForEach(lines, id: \.self) { Text($0).lineLimit(1).minimumScaleFactor(0.85).frame(height: 16) } }
+                    .font(.system(size: 12)).foregroundStyle(Color.dim)
                     .help([quiet.rest.isEmpty ? nil : L("No tokens this week: ", "Bu hafta token yok: ") + quiet.rest.joined(separator: ", "),
                            quiet.silent.isEmpty ? nil : L("Write no count on this Mac: ", "Sayısını bu Mac'e yazmıyor: ") + quiet.silent.joined(separator: ", ")].compactMap { $0 }.joined(separator: "\n"))
             }
             Spacer(minLength: 0)
+            if claude != nil, let full = store.full[.claude] {
+                Text(Forecast.text("Claude", full)).font(.system(size: 12)).foregroundStyle(Color.amber).lineLimit(1).minimumScaleFactor(0.85).frame(height: 16)
+            }
             HStack(spacing: 0) {
-                let full = store.full[.claude].map { Forecast.text("Claude", $0) }
-                Text(claude == nil ? "" : full ?? L("Claude's limit, chats included", "Claude limiti, sohbetler dahil")).font(.system(size: 12)).foregroundStyle(full == nil ? Color.dim : Color.amber).lineLimit(1).minimumScaleFactor(0.85)
+                Text(claude == nil ? "" : L("Claude's limit", "Claude limiti")).font(.system(size: 12)).foregroundStyle(Color.dim).lineLimit(1).fixedSize()
                 Spacer(minLength: 6)
                 Button(action: share) { Image(systemName: "square.and.arrow.up").font(.system(size: 12, weight: .semibold)).foregroundStyle(Color.light).frame(width: 26, height: 20).contentShape(Rectangle()) }
                     .buttonStyle(.plain)

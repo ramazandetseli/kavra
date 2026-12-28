@@ -196,6 +196,21 @@ final class Store: ObservableObject {
         return (snapshot.found.filter { !busy.contains($0) }.map(\.title), snapshot.others)
     }
 
+    /// The tools without a number, in at most two lines. Whatever does not fit is counted.
+    var also: [String] {
+        let names = quiet.rest + quiet.silent
+        guard !names.isEmpty else { return [] }
+        var lines = [L("Also here:", "Ayrıca var:")]
+        for (at, name) in names.enumerated() {
+            let last = at == names.count - 1, word = " " + name + (last ? "" : ","), room = lines.count == 1 ? 38 : last ? 38 : 33
+            if lines[lines.count - 1].count + word.count <= room { lines[lines.count - 1] += word; continue }
+            if lines.count == 1 { lines.append(String(word.dropFirst())); continue }
+            lines[1] += " +\(names.count - at)"
+            break
+        }
+        return lines
+    }
+
     /// Every number stands beside the sign of its own tool.
     var badges: [Badge] {
         Array(busy.compactMap { tool -> Badge? in
@@ -209,7 +224,7 @@ final class Store: ObservableObject {
 
     private var paces: [Tool: Forecast] = [:]
     private var warned: [Tool: Date] = [:]
-    @Published private(set) var full: [Tool: Date] = [:]
+    @Published var full: [Tool: Date] = [:]
 
     private func pace() {
         var next: [Tool: Date] = [:]
@@ -404,7 +419,7 @@ final class Store: ObservableObject {
         case .closed: return CGSize(width: notch.width + side * 2, height: notch.height + 3)
         case .peek: return CGSize(width: notch.width + wing * 2 + 40, height: notch.height + 40)
         case .home:
-let rowsOfWork = max(CGFloat(snapshot.recent(Self.jobs).count) * 40 + 24, CGFloat(max(1, busy.count)) * 23 + (quiet.rest.isEmpty && quiet.silent.isEmpty ? 0 : 23) + (plan == nil ? 120 : 154), 120)
+let rowsOfWork = max(CGFloat(snapshot.recent(Self.jobs).count) * 40 + 24, CGFloat(max(1, busy.count)) * 23 + (also.isEmpty ? 0 : CGFloat(also.count) * 16 + 7) + (plan == nil ? 120 : 154) + (plan == nil || full[.claude] == nil ? 0 : 23), 120)
             let rows = CGFloat(max(1, (quotes.count + 3) / 4))
             let prices: CGFloat = marketOn ? rows * 40 + 30 : 0
             let rest: CGFloat = (showsSong == nil ? 0 : 50) + (shelf.isEmpty ? 0 : 68)

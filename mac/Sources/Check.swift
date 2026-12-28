@@ -375,6 +375,7 @@ import SwiftUI
             }),
             ("grown", { store.posing = true; store.swollen = Doctor.Line(id: "claude:x", tool: .claude, name: "shop", title: "", context: 146_000, tokens: 0, date: Date()) }),
             ("rest", { store.posing = false; store.swollen = nil }),
+            ("many", { store.snapshot.others = ["Cursor", "OpenCode", "Copilot", "Hermes", "Gemini CLI", "Cline", "Kilo Code", "Goose", "Ollama"]; store.full[.claude] = Date().addingTimeInterval(4000) }),
         ] + TourView.Page.allCases.map { page in
             ("tour-\(page)", {
                 store.mode = .tour
@@ -382,16 +383,22 @@ import SwiftUI
             })
         }
         var lines: [String] = []
-        for (name, pose) in poses {
-            pose()
-            lines.append("\(name) \(Int(store.size.width)) \(Int(store.size.height))")
+        func draw(_ name: String) {
             let renderer = ImageRenderer(content: RootView(store: store).frame(width: 700, height: 460))
             renderer.scale = 2
             if let image = renderer.cgImage { try? NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:])?.write(to: folder.appendingPathComponent(name + ".png")) }
         }
+        for (name, pose) in poses {
+            pose()
+            lines.append("\(name) \(Int(store.size.width)) \(Int(store.size.height))")
+            draw(name)
+        }
         let spoken = Tongue.app
         for language in [Tongue.en, .tr] {
             Tongue.app = language
+            // The words of the other language have another length, so each picture is taken again.
+            if language == .tr { for (name, pose) in poses { pose(); draw("tr-" + name) } }
+            store.full = [:]
             pages(store, to: folder, "settings-" + language.rawValue)
         }
         Tongue.app = spoken

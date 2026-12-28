@@ -57,13 +57,14 @@ pub struct Top {
     pub busy: bool,
     pub dirty: bool,
     shown: bool,
-    /// What was drawn last.
+    /// What was drawn last, and where the island stood.
     was: Option<View>,
+    stood: (f32, f32),
 }
 
 impl Top {
     pub fn new(window: HWND) -> Top {
-        Top { window, wide: Spring::new(420.0, 34.0), tall: Spring::new(420.0, 34.0), word: None, open: false, armed: None, left: None, blocked: false, through: false, song: None, spots: vec![], busy: false, dirty: true, shown: false, was: None }
+        Top { window, wide: Spring::new(420.0, 34.0), tall: Spring::new(420.0, 34.0), word: None, open: false, armed: None, left: None, blocked: false, through: false, song: None, spots: vec![], busy: false, dirty: true, shown: false, was: None, stood: (0.0, 0.0) }
     }
 
     pub fn step(&mut self, time: f32) -> bool {
@@ -166,7 +167,9 @@ impl Bar {
         }
         // The bar hears many news that change nothing up here.
         let view = self.top_view();
-        if self.top.was != Some(view) || matches!(view, View::Open | View::Note) {
+        let stands = (self.top_left(STRIP), self.stage.scale);
+        if self.top.was != Some(view) || self.top.stood != stands || matches!(view, View::Open | View::Note) {
+            self.top.stood = stands;
             self.top.dirty = true;
         }
         if self.top.word.is_some() || self.top.open {

@@ -1353,7 +1353,6 @@ impl Bar {
                 ("music", l("Show music", "Müziği göster")),
                 ("market", l("Show prices", "Piyasayı göster")),
                 ("done", l("Tell me when a job is done", "İş bitince haber ver")),
-                ("greet", l("Greet me when I come back", "Bilgisayara dönünce karşıla")),
                 ("season", l("Snow around New Year", "Yılbaşında kar yağsın")),
                 ("updates", l("Tell me about new versions", "Yeni sürüm çıkınca haber ver")),
                 ("autostart", l("Open when Windows starts", "Windows açılınca başlat")),

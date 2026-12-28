@@ -311,7 +311,7 @@ await page.evaluate(() => save({ hide: "always" })); await nap(300); hand("move"
 hand("move", 512, full - 1); await is(now => now.down === 0 && now.shown, "the bar comes back at the edge")
 await page.evaluate(() => save({ hide: "never" })); await nap(1500); hand("move", 300, 200)
 hand("close", 0, 0, "Kavra settings"); await until(() => !hand("windows").includes("Kavra settings"), "the settings close"); await nap(6000)
-say(true, "cost of the Kavra bar: " + hand("cost", kavra.pid, 30))
+say(true, `cost of the Kavra bar${state().snows ? " while it snows" : ""}: ` + hand("cost", kavra.pid, 20)); await is(now => !now.snows, "the snow has stopped", 40000); await nap(3000); say(true, "cost of the Kavra bar at rest: " + hand("cost", kavra.pid, 30))
 const game = spawn("powershell", ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", join(here, "hand.ps1"), "full", "60"], { stdio: "ignore" })
 await nap(5000); hand("move", 300, 200)
 // On a slow machine the first click can come before the game is there.

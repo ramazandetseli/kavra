@@ -62,6 +62,14 @@ pub const EMBER: Colour = Colour(0xff6b5c, 1.0);
 pub const DIM: Colour = Colour(0x949eb0, 1.0);
 
 impl Colour {
+    fn grey(self) -> Colour {
+        let [_, red, green, blue] = self.0.to_be_bytes().map(u32::from);
+        if blue < red {
+            return self;
+        }
+        Colour((red * 54 + green * 183 + blue * 19) / 256 * 0x010101, self.1)
+    }
+
     pub fn solid(self, share: f32) -> Colour {
         Colour(self.0, self.1 * share)
     }
@@ -192,6 +200,8 @@ pub struct Paint {
     scale: f32,
     /// How solid everything is that comes next.
     pub fade: f32,
+    /// The island at the top has no blue in it, only greys. Warnings keep their colour.
+    pub grey: bool,
     family: HSTRING,
     signs: HSTRING,
     formats: HashMap<(u32, i32, Side, bool, bool, bool), IDWriteTextFormat>,
@@ -220,6 +230,7 @@ impl Paint {
                 used: SIZE::default(),
                 scale: 1.0,
                 fade: 1.0,
+                grey: false,
                 family: HSTRING::from(if has("Segoe UI Variable Text") { "Segoe UI Variable Text" } else { "Segoe UI" }),
                 // Windows 10 has the same signs under an older name.
                 signs: HSTRING::from(if has("Segoe Fluent Icons") { "Segoe Fluent Icons" } else { "Segoe MDL2 Assets" }),
@@ -294,13 +305,17 @@ impl Paint {
         self.target.as_ref().ok_or_else(windows::core::Error::empty)
     }
 
+    fn tone(&self, colour: Colour) -> Colour {
+        if self.grey { colour.grey() } else { colour }.solid(self.fade)
+    }
+
     fn brush(&self, ink: &Ink) -> Option<ID2D1Brush> {
         let target = self.target.as_ref()?;
         unsafe {
             match ink {
-                Ink::Flat(colour) => target.CreateSolidColorBrush(&colour.solid(self.fade).raw(), None).ok()?.cast().ok(),
+                Ink::Flat(colour) => target.CreateSolidColorBrush(&self.tone(*colour).raw(), None).ok()?.cast().ok(),
                 Ink::Blend(from, to, stops) => {
-                    let stops: Vec<D2D1_GRADIENT_STOP> = stops.iter().map(|(position, colour)| D2D1_GRADIENT_STOP { position: *position, color: colour.solid(self.fade).raw() }).collect();
+                    let stops: Vec<D2D1_GRADIENT_STOP> = stops.iter().map(|(position, colour)| D2D1_GRADIENT_STOP { position: *position, color: self.tone(*colour).raw() }).collect();
                     let stops = target.CreateGradientStopCollection(&stops, D2D1_GAMMA_2_2, D2D1_EXTEND_MODE_CLAMP).ok()?;
                     let line = D2D1_LINEAR_GRADIENT_BRUSH_PROPERTIES { startPoint: Vector2 { X: from.0, Y: from.1 }, endPoint: Vector2 { X: to.0, Y: to.1 } };
                     target.CreateLinearGradientBrush(&line, None, &stops).ok()?.cast().ok()

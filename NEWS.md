@@ -1,3 +1,15 @@
+# 0.40.1
+
+## English
+
+- Windows: the island at the top is grey now and floats below the edge. Move the mouse to the top edge and a small one appears with the time and the song.
+- Put the mouse on it and it opens. Click it and it stays open until you click somewhere else.
+
+## Türkçe
+
+- Windows: üstteki ada artık gri tonlarda ve kenara yapışık değil, havada duruyor. Fareyi üst kenara götürünce saati ve şarkıyı gösteren küçük bir ada çıkar.
+- Fareyi üstüne getirince açılır. Tıklarsan açık kalır, başka yere tıklayınca kapanır.
+
 # 0.40.0
 
 ## English

@@ -1255,11 +1255,12 @@ impl Bar {
             Under::Cloud => aside(crate::weekly::open),
             Under::Top(Some(at)) => {
                 if let Some(act) = self.top.spots.get(at).and_then(|spot| spot.act.clone()) {
+                    self.top_pin();
                     self.act(act);
                 }
             }
-            // A click on a song or a device opens the rest.
-            Under::Top(None) => self.top_open(true),
+            // A click opens it too, and then it stays until somebody clicks elsewhere.
+            Under::Top(None) => self.top_pin(),
             Under::Island => {
                 self.menu = None;
                 self.open_panel(!self.panel_open);

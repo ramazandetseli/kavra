@@ -457,8 +457,12 @@ impl Bar {
         quick.spots.clear();
         self.paint.fill(Area::new(area.x, area.y + area.h, area.w, 14.0), 0.0, Colour(0, 0.0042));
         self.paint.shadow(area, 18.0, 16.0, 0.42);
-        self.paint.fill(area, 18.0, Colour(0x0b0d13, 1.0));
-        self.paint.frame(area, 18.0, 1.0, Colour(0xffffff, 0.09));
+        if quick.high {
+            self.paint.fill(area, 18.0, crate::top::steel(area));
+        } else {
+            self.paint.fill(area, 18.0, Colour(0x0b0d13, 1.0));
+        }
+        self.paint.frame(area, 18.0, 1.0, Colour(0xffffff, if quick.high { 0.14 } else { 0.09 }));
         self.paint.clip(area);
         let (left, right) = (area.x + 18.0, area.x + area.w - 18.0);
         if quick.part == Part::Time {

@@ -1,13 +1,17 @@
 html, body { height: 100% }
 body { display: grid; grid-template-columns: minmax(0, 1fr) 316px; background: #0d1017; overflow: hidden; user-select: none; font-size: 14px }
-main { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr) auto; padding: 18px 0 12px 22px; min-width: 0 }
+main { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr) auto auto; padding: 18px 0 12px 22px; min-width: 0 }
 header { display: flex; align-items: center; gap: 14px; margin-bottom: 14px }
 header p { flex: 1; color: var(--dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
 input { font: inherit; color: inherit; min-width: 0; padding: 7px 11px; border-radius: 9px; border: 1px solid transparent; background: none; user-select: text } input:hover { border-color: #2a303d } input:focus { border-color: var(--ice); outline: 0; background: #141822 }
 #town { flex: 0 1 230px; margin-left: -11px; font-size: 21px; font-weight: 600; letter-spacing: -.3px }
-#place { min-height: 0; border-radius: 16px; overflow: hidden; background: #111a30 } #map { display: block; width: 100%; height: 100% }
+#place { position: relative; min-height: 0; border-radius: 16px; overflow: hidden; background: #111a30 } #map { display: block; width: 100%; height: 100% }
 #map [data-house], #map [data-lot] { cursor: pointer } #map [data-lot]:hover { filter: brightness(1.18) } #map g:focus { outline: none } #map g:focus-visible .ring { stroke: var(--ice) }
-#told { min-height: 21px; margin-top: 9px; color: #c3cad6 }
+#world { display: block; width: 100%; height: 100%; cursor: grab; touch-action: none } #world.held { cursor: grabbing } #world.over { cursor: pointer } #world:focus { outline: 0 } #world:focus-visible { outline: 2px solid var(--ice); outline-offset: -3px } #place [hidden] { display: none }
+#signs { position: absolute; inset: 0; overflow: hidden; pointer-events: none } #signs span { position: absolute; left: 0; top: 0; max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 4px 13px; border-radius: 15px; background: #fff; color: #1b1633; font-size: 13px; font-weight: 600 } #signs .asks { padding: 2px 9px; border-radius: 10px 10px 10px 2px; background: var(--amber); font-size: 14px; font-weight: 700 }
+#list { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%) }
+#told { min-height: 21px; margin: 8px 0; color: #c3cad6 }
+#note { padding: 8px 13px; border-radius: 10px; background: rgb(255 179 87 / .13); color: #ffd3a0; font-size: 13px; line-height: 1.4 }
 aside { overflow-y: auto; padding: 18px 22px 24px; display: grid; gap: 14px; align-content: start } aside::-webkit-scrollbar { width: 10px } aside::-webkit-scrollbar-thumb { background: #2a303d; border-radius: 5px; border: 3px solid #0d1017 }
 #name { width: calc(100% + 11px); margin-left: -11px; font-size: 18px; font-weight: 600 }
 .story { color: #c3cad6; line-height: 1.55; overflow-wrap: anywhere } .story b { color: var(--light); font-weight: 600 } .story q { color: var(--light); quotes: "“" "”" }

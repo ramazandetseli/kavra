@@ -13,9 +13,9 @@ const date = time => new Date(time * 1000).toLocaleDateString(L("en-GB", "tr-TR"
 
 const shapes = { house: L("House", "Ev"), block: L("Block", "Blok"), tower: L("Tower", "Kule"), steps: L("Steps", "Teras"), round: L("Round", "Yuvarlak") }
 const roofs = { none: L("Plain", "Düz"), garden: L("Garden", "Bahçe"), mast: L("Mast", "Anten"), pool: L("Pool", "Havuz"), sign: L("Sign", "Tabela") }
-const walls = ["#6d5fa8", "#c46a6a", "#d9b48f", "#4f86a8", "#5b9a86", "#e6e2ef"], lights = ["#ffd58a", "#9fd0ff", "#ffa3c4", "#b6f0c0"]
+const walls = ["#7d73a8", "#b9614f", "#d9b48c", "#6b93ab", "#7fa38d", "#ebe6e0"], lights = ["#ffc871", "#86c2ff", "#ff93bd", "#9df0ac"]
 
-let houses = [], looks = { town: "", all: {} }, at = "", past = [], settled = true, ready = false
+let houses = [], looks = { town: "", all: {} }, at = "", past = [], settled = true, ready = false, snow = false, world = null, choosing = true
 const own = house => house.key === ""
 const look = house => looks.all[house.key]
 const title = house => look(house)?.name || (own(house) ? L("My home", "Benim evim") : house.name)
@@ -148,7 +148,21 @@ function paint(picture = null) {
   if (!picture && chosen) { const one = look(chosen), [px, py] = point(one.x + .5, one.y + 1.02), words = title(chosen), size = Math.min(220, words.length * 9.6 + 28); art += node("g", { "pointer-events": "none" }, node("rect", { x: px - size / 2 - 28, y: py - 2, width: size, height: 29, rx: 14.5, fill: "#fff" }) + node("text", { x: px - 28, y: py + 18, "text-anchor": "middle", "font-size": 16, "font-weight": 600, fill: "#1b1633" }, safe(words))) }
   return { art, width, height }
 }
+/// Everything that the three dimensions need to know.
+const scene = (more = {}) => ({ size: side(), hour: hour(), snow, chosen: picked()?.key, houses: shown().map(house => ({ ...look(house), key: house.key, name: title(house), levels: floors(house), live: house.live, crane: house.live === "work" || house.today > 0, asleep: !own(house) && !look(house).flag && Date.now() / 1000 - house.last > 14 * 86400, ...more })) })
+/// The names and questions above the houses follow them when the camera moves.
+function hang() {
+  for (const sign of $("signs").children) { const at = world.spot(sign.dataset.of, sign.className === "asks"); if (at) sign.style.transform = `translate(${at[0].toFixed(1)}px, ${at[1].toFixed(1)}px) translate(-50%, ${sign.className === "asks" ? -100 : 20}%)` }
+}
 function draw() {
+  if (choosing) return
+  if (world) {
+    const chosen = picked(), held = document.activeElement?.dataset?.house, sign = (house, words, kind) => { const one = make("span", { "data-of": house.key, ...(kind && { class: kind }) }, words); return one }
+    world.set(scene()); $("signs").replaceChildren(...(chosen ? [sign(chosen, title(chosen))] : []), ...shown().filter(house => house.live === "wait").map(house => sign(house, "?", "asks"))); hang()
+    $("list").replaceChildren(...shown().map(house => make("button", { "data-house": house.key, "aria-pressed": house === chosen }, title(house))))
+    if (held !== undefined) $("list").querySelector(`[data-house="${CSS.escape(held)}"]`)?.focus({ preventScroll: true })
+    return
+  }
   const held = document.activeElement?.closest?.("[data-house]")?.dataset.house, { art, width, height } = paint()
   $("map").setAttribute("viewBox", `0 40 ${width} ${height - 40}`); $("map").setAttribute("preserveAspectRatio", "xMidYMid meet"); $("map").innerHTML = art
   if (held !== undefined) $("map").querySelector(`[data-house="${CSS.escape(held)}"]`)?.focus({ preventScroll: true })
@@ -201,7 +215,7 @@ function all() {
 }
 async function consult(wish = null) {
   const now = await invoke("town", { wish }); if (!now?.houses) return
-  const same = JSON.stringify([now.houses, now.settled]) === JSON.stringify([houses, settled]); houses = now.houses; settled = now.settled
+  const same = JSON.stringify([now.houses, now.settled]) === JSON.stringify([houses, settled]); houses = now.houses; settled = now.settled; snow = !!now.snow
   if (settle()) keep(); else if (same && ready) return
   ready = true; all()
 }
@@ -209,15 +223,67 @@ async function consult(wish = null) {
 $("town").value = ""; $("town").setAttribute("aria-label", L("Name of the city", "Şehrin adı")); $("town").placeholder = L("My city", "Şehrim")
 $("town").oninput = () => { looks.town = $("town").value.trim() }; $("town").onblur = keep; $("town").onkeydown = event => { if (event.key === "Enter") $("town").blur() }
 $("map").setAttribute("aria-label", L("Map of your city", "Şehrinin haritası")); $("share").textContent = L("Share a picture", "Resmini paylaş")
+const choose = key => { at = key; $("side").scrollTop = 0; tell(""); all() }
+const settleAt = (x, y) => { const house = picked(); change(() => Object.assign(look(house), { x, y }), L(`${title(house)} has moved.`, `${title(house)} taşındı.`)) }
 const press = event => {
   const spot = event.target.closest("[data-house], [data-lot]"); if (!spot) return
-  if (spot.dataset.house !== undefined) { at = spot.dataset.house; $("side").scrollTop = 0; tell(""); return all() }
-  const house = picked(), [x, y] = spot.dataset.lot.split(",").map(Number); change(() => Object.assign(look(house), { x, y }), L(`${title(house)} has moved.`, `${title(house)} taşındı.`))
+  if (spot.dataset.house !== undefined) choose(spot.dataset.house); else settleAt(...spot.dataset.lot.split(",").map(Number))
 }
-$("map").onclick = press; $("map").onkeydown = event => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); press(event) } }
+$("place").onclick = event => { if (event.target !== $("world")) press(event) }; $("map").onkeydown = event => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); press(event) } }
+
+// Drag to go around, turn the wheel to come closer.
+{ const canvas = $("world"); let from = null
+  canvas.onpointerdown = event => { if (event.button) return; from = [event.clientX, event.clientY, false]; try { canvas.setPointerCapture(event.pointerId) } catch { /* It has been let go already. */ } }
+  canvas.onpointermove = event => {
+    if (!world) return
+    if (!from) { canvas.className = world.at(event.clientX, event.clientY) ? "over" : ""; return }
+    const dx = event.clientX - from[0], dy = event.clientY - from[1]; if (!from[2] && Math.hypot(dx, dy) < 5) return
+    from = [event.clientX, event.clientY, true]; canvas.className = "held"; world.turn(dx, dy); hang()
+  }
+  canvas.onpointerup = event => {
+    const moved = from?.[2]; from = null; canvas.className = ""; if (moved || !world) return
+    const hit = world.at(event.clientX, event.clientY); if (hit?.house !== undefined) choose(hit.house); else if (hit?.lot && !road(...hit.lot) && !park(...hit.lot)) settleAt(...hit.lot)
+  }
+  canvas.onpointercancel = () => { from = null; canvas.className = "" }
+  canvas.onwheel = event => { event.preventDefault(); world?.zoom(Math.exp(event.deltaY * (event.ctrlKey ? .008 : .0012))); hang() }
+  canvas.onkeydown = event => { const way = { ArrowLeft: [-30, 0], ArrowRight: [30, 0], ArrowUp: [0, 24], ArrowDown: [0, -24] }[event.key], near = { "+": .88, "=": .88, "-": 1.14 }[event.key]; if (!world || !way && !near) return; event.preventDefault(); if (way) world.turn(...way); else world.zoom(near); hang() }
+}
+
+/// Brings in the three dimensions. Without a graphics card, or if the person likes it better, the city stays a drawing.
+const script = async file => { const one = document.createElement("script"); if (mac) one.textContent = await invoke("town_script", { file }); else { one.src = file; one.async = false } const there = mac ? null : new Promise((good, bad) => { one.onload = good; one.onerror = () => bad(new Error(file)) }); document.head.append(one); await there }
+async function rise(soft) {
+  choosing = true; $("view").disabled = true; tell(L("The city is being built…", "Şehir kuruluyor…"))
+  try {
+    if (!window.CityWorld) for (const file of ["three.js", "city-parts.js", "city-3d.js"]) await script(file)
+    $("world").hidden = false; world = await window.CityWorld($("world"), { soft }); world?.follow(hang)
+  } catch (trouble) { console.error(trouble); world = null }
+  if (!world) renew()
+  choosing = false; $("view").disabled = false; dress(); tell(world || !soft ? "" : L("This computer cannot draw it in 3D.", "Bu bilgisayar şehri 3D çizemiyor.")); if (ready) all()
+}
+function dress() {
+  $("map").toggleAttribute("hidden", !!world); $("world").hidden = !world; if (world) $("map").replaceChildren(); else { $("signs").replaceChildren(); $("list").replaceChildren() }
+  $("note").textContent = L(`This window needs about ${world ? 400 : 150} MB of memory. When you go to another window it stops at once, and closes by itself after 20 seconds.`, `Bu pencere yaklaşık ${world ? 400 : 150} MB bellek kullanır. Başka pencereye geçince hemen durur, 20 saniye sonra kendiliğinden kapanır.`)
+  $("view").textContent = world ? L("Simple view", "Sade görünüm") : L("3D view", "3D görünüm")
+}
+/// A canvas that has been drawn on once is of no use for a new start.
+function renew() {
+  const old = $("world"), next = old.cloneNode(); for (const name of ["pointerdown", "pointermove", "pointerup", "pointercancel", "wheel", "keydown"]) next["on" + name] = old["on" + name]
+  next.addEventListener("webglcontextlost", lost); old.replaceWith(next)
+}
+function flatten() { world?.end(); world = null; renew(); dress(); if (ready) all() }
+const lost = () => { if (world) flatten() }
+$("world").addEventListener("webglcontextlost", lost); $("world").setAttribute("aria-label", L("Your city. Drag or use the arrow keys to go around it, plus and minus to come closer.", "Şehrin. Sürükleyerek ya da ok tuşlarıyla etrafında dönersin, artı ve eksiyle yaklaşırsın."))
+$("view").onclick = () => { if (world) { looks.plain = true; keep(); flatten() } else { delete looks.plain; keep(); rise(true) } }
 
 /// A picture to share. The names of projects can be nobody's business, so they stay out unless the person wants them in.
 async function share(names) {
+  if (world) {
+    const canvas = world.picture({ ...scene({ secret: !names, live: "" }), chosen: null }, 1600, 1100), sheet = make("canvas", { width: 1600, height: 1250 }), pen = sheet.getContext("2d")
+    pen.drawImage(canvas, 0, 0); pen.fillStyle = "#0d1017"; pen.fillRect(0, 1100, 1600, 150)
+    const write = (words, x, y, size, tint, weight = 400, side = "left") => { pen.font = `${weight} ${size}px "Segoe UI", system-ui, sans-serif`; pen.fillStyle = tint; pen.textAlign = side; pen.fillText(words, x, y) }
+    write(looks.town || L("My city", "Şehrim"), 54, 1174, 46, "#edf2fa", 600); write($("sum").textContent, 54, 1217, 26, "#aab4c6"); write("Kavra", 1546, 1194, 36, "#edf2fa", 600, "right"); hang()
+    return invoke("town_picture", { data: sheet.toDataURL("image/png") })
+  }
   const { art, width, height } = paint({ names }), high = height + 96, words = looks.town || L("My city", "Şehrim")
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${width} ${high}" width="${width * 1.6}" height="${high * 1.6}" font-family="Segoe UI, system-ui, sans-serif">${art}<rect x="0" y="${height}" width="${width}" height="96" fill="#0d1017"/><text x="34" y="${height + 47}" font-size="30" font-weight="600" fill="#edf2fa">${safe(words)}</text><text x="34" y="${height + 75}" font-size="17" fill="#aab4c6">${safe($("sum").textContent)}</text><text x="${width - 34}" y="${height + 60}" text-anchor="end" font-size="22" font-weight="600" fill="#edf2fa">Kavra</text></svg>`
   const image = new Image(); image.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg); await image.decode()
@@ -231,7 +297,7 @@ $("share").onclick = () => {
   document.body.append(dialog); dialog.showModal()
 }
 document.oncontextmenu = event => event.preventDefault()
-invoke("town_looks").then(kept => { if (kept?.all) looks = { town: "", ...kept }; $("town").value = looks.town; panel(); consult() })
+invoke("town_looks").then(kept => { if (kept?.all) looks = { town: "", ...kept }; $("town").value = looks.town; dress(); panel(); if (looks.plain) choosing = false; else rise(false); consult() })
 setInterval(() => { if (document.visibilityState === "visible") consult() }, 4000)
 setInterval(() => { if (ready && document.visibilityState === "visible") draw() }, 300000)
 }

@@ -3,8 +3,9 @@ use crate::config::{note, Pin, Settings};
 use crate::{phone, shell, update, words::l, DOCTOR, JOBS, LOOK, PHONE, SETTINGS, TOWN};
 use serde::Serialize;
 use serde_json::{json, Value};
+use std::sync::atomic::{AtomicU64, Ordering::Relaxed};
 use std::sync::Mutex;
-use tauri::{State, WebviewUrl, WebviewWindowBuilder};
+use tauri::{Manager, State, WebviewUrl, WebviewWindowBuilder};
 use windows::core::{w, HSTRING, PCWSTR};
 use windows::Win32::Foundation::{LPARAM, WPARAM};
 use windows::Win32::UI::WindowsAndMessaging::{FindWindowW, PostMessageW, WM_CLOSE};
@@ -235,6 +236,27 @@ fn quit(app: tauri::AppHandle) {
     app.exit(0);
 }
 
+/// The city takes much memory. Whoever goes on to something else gets it back: the window closes by itself after a while.
+fn leave(window: &tauri::WebviewWindow) {
+    static AWAY: AtomicU64 = AtomicU64::new(0);
+    let wait = std::env::var("KAVRA_CITY_WAIT").ok().and_then(|wait| wait.parse().ok()).unwrap_or(20);
+    let app = window.app_handle().clone();
+    window.on_window_event(move |event| {
+        let tauri::WindowEvent::Focused(here) = event else { return };
+        let this = AWAY.fetch_add(1, Relaxed) + 1;
+        if *here {
+            return;
+        }
+        let app = app.clone();
+        std::thread::spawn(move || {
+            std::thread::sleep(std::time::Duration::from_secs(wait));
+            if AWAY.load(Relaxed) == this {
+                app.exit(0);
+            }
+        });
+    });
+}
+
 pub fn run() {
     let city = std::env::args().nth(2).as_deref() == Some("city");
     let title = if city { l("My city, Kavra", "Şehrim, Kavra") } else { l("Kavra settings", "Kavra ayarları") };
@@ -259,6 +281,9 @@ pub fn run() {
                 .background_color(tauri::webview::Color(13, 16, 23, 255))
                 .build()?;
             shell::focus(window.hwnd()?.0 as isize);
+            if city {
+                leave(&window);
+            }
             Ok(())
         })
         .run(tauri::generate_context!());

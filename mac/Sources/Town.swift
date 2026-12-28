@@ -201,7 +201,9 @@ final class TownKeeper {
 final class TownWindow: NSObject, NSWindowDelegate, WKScriptMessageHandlerWithReply, WKNavigationDelegate {
     private unowned let store: Store
     private var window: NSWindow?
+    private var leaving: DispatchWorkItem?
     private(set) var page: WKWebView?
+    static let scripts = ["three.js", "city-parts.js", "city-3d.js"]
 
     init(_ store: Store) { self.store = store }
 
@@ -242,7 +244,18 @@ final class TownWindow: NSObject, NSWindowDelegate, WKScriptMessageHandlerWithRe
         Dock.show(window)
     }
 
+    /// The city takes much memory. Whoever goes on to something else gets it back: the window closes by itself after a while.
+    func windowDidResignKey(_ notification: Notification) {
+        let work = DispatchWorkItem { [weak self] in self?.window?.close() }
+        leaving?.cancel()
+        leaving = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + (UserDefaults.standard.string(forKey: "cityWait").flatMap(Double.init) ?? 20), execute: work)
+    }
+
+    func windowDidBecomeKey(_ notification: Notification) { leaving?.cancel() }
+
     func windowWillClose(_ notification: Notification) {
+        leaving?.cancel()
         page?.configuration.userContentController.removeAllScriptMessageHandlers()
         Dock.hide(window)
         window?.contentView = nil
@@ -260,12 +273,17 @@ final class TownWindow: NSObject, NSWindowDelegate, WKScriptMessageHandlerWithRe
         switch body["name"] as? String {
         case "town":
             if let key = (body["wish"] as? JSON)?["open"] as? String { store.goOn(key) }
-            let asking = store.asks.map(\.project), keeper = store.town
+            let asking = store.asks.map(\.project), keeper = store.town, snow = store.winter
             store.queue.async {
-                let about = Reply(houses: keeper.told(asking), settled: keeper.settled)
+                let about = Reply(houses: keeper.told(asking), settled: keeper.settled, snow: snow)
                 let answer = (try? JSONEncoder().encode(about)).flatMap { try? JSONSerialization.jsonObject(with: $0) }
                 DispatchQueue.main.async { replyHandler(answer, nil) }
             }
+        case "town_script":
+            // The three dimensions are big, so they are only read when they are needed.
+            let file = body["file"] as? String ?? ""
+            let text = Self.scripts.contains(file) ? Bundle.main.resourceURL.flatMap { try? String(contentsOf: $0.appendingPathComponent(file), encoding: .utf8) } : nil
+            replyHandler(text, text == nil ? "?" : nil)
         case "town_looks":
             replyHandler((try? Data(contentsOf: looks)).flatMap { try? JSONSerialization.jsonObject(with: $0) } ?? NSNull(), nil)
         case "town_keep":
@@ -277,7 +295,7 @@ final class TownWindow: NSObject, NSWindowDelegate, WKScriptMessageHandlerWithRe
         }
     }
 
-    private struct Reply: Encodable { var houses: [Town.Told], settled: Bool }
+    private struct Reply: Encodable { var houses: [Town.Told], settled: Bool, snow: Bool }
 
     /// The picture of the city, drawn by the page.
     private func picture(_ text: String) -> Bool {

@@ -182,7 +182,8 @@ usage = {"input_tokens": 420000, "output_tokens": 9000}
 for name in ["city.json", "city-look.json"]: (door.parent / name).unlink(missing_ok=True)
 fake = pathlib.Path.home() / "kavra-bin"; fake.mkdir(exist_ok=True); (fake / "claude").write_text('#!/bin/sh\n{ pwd; printf "%s\\n" "$@"; } > "$HOME/kavra-bin/said.txt"\n'); (fake / "claude").chmod(0o755)
 zshrc = pathlib.Path.home() / ".zshrc"; kept = zshrc.read_text() if zshrc.exists() else None; zshrc.write_text((kept or "") + '\npath=("$HOME/kavra-bin" $path)\n')
-app = start("--live", str(out), "--try-city")
+app = start("--live", str(out), "--try-city", "-cityWait", "60")
+web = lambda: sum(int(line.split()[0]) for line in subprocess.run("ps -axo rss,comm | grep -i -e Kavra.app -e WebKit | grep -v grep", shell=True, capture_output=True, text=True).stdout.splitlines()) // 1024
 def page(script):
     (out / "city.txt").unlink(missing_ok=True); (out / "city.new").write_text(script); (out / "city.new").rename(out / "city.js")
     return read("city.txt") if until(lambda: (out / "city.txt").exists(), 15) else "no answer"
@@ -190,13 +191,16 @@ house = f"[data-house='{shop}']"
 say(until(lambda: page(f"document.querySelectorAll(\"{house}\").length") == "1", 60), "the project is a house in the city: " + page("[...document.querySelectorAll('[data-house]')].map(one => one.dataset.house).join()"))
 page(f"document.querySelector(\"{house}\").dispatchEvent(new MouseEvent('click', {{ bubbles: true }})), 1"); story = page("document.querySelector('.story').innerText"); say("4 days" in story and "4 jobs" in story and "Build a shop <b>with</b> a cart" in story, "its story goes back to before Kavra was there: " + story.replace("\n", " "))
 looks = lambda: json.loads((door.parent / "city-look.json").read_text())["all"].get(str(shop), {})
-time.sleep(1); photo("city.png"); page("document.querySelector('[data-set=shaperound]').click(), document.querySelector('[data-set=roofgarden]').click(), document.querySelector('#flag').click(), 1"); say(until(lambda: looks().get("shape") == "round" and looks().get("flag")), f"what the person chooses is kept: {looks()}"); time.sleep(1); photo("city-made.png")
+time.sleep(1); print("the city takes", web(), "MB,", page("document.querySelector('#view').textContent")); photo("city-first.png")
+if page("document.querySelector('#view').textContent") == "3D view": page("document.querySelector('#view').click(), 1")
+say(until(lambda: page("document.querySelector('#view').textContent + document.querySelectorAll('#signs span').length") == "Simple view1", 60), "the city can be seen in 3D"); time.sleep(4); print("in 3D", web(), "MB"); photo("city.png"); page("document.querySelector('[data-set=shaperound]').click(), document.querySelector('[data-set=roofgarden]').click(), document.querySelector('#flag').click(), 1"); say(until(lambda: looks().get("shape") == "round" and looks().get("flag")), f"what the person chooses is kept: {looks()}"); time.sleep(1); photo("city-made.png")
 page("document.querySelector('#share').click(), document.querySelector('#make').click(), 1"); picture = lambda: list((pathlib.Path.home() / "Pictures").glob("Kavra city *.png")); say(until(lambda: picture(), 15), "its picture is in Pictures"); time.sleep(3)
 for one in picture(): shutil.copy(one, out / "city-shared.png"); one.unlink()
 subprocess.run(["killall", "Preview"], capture_output=True)
 answer = page("window.webkit.messageHandlers.kavra.postMessage({ name: 'town', wish: { open: '/etc' } }), fetch('https://example.com').then(() => document.title = 'out', () => document.title = 'shut'), location.href = 'https://example.com', 1"); time.sleep(3); shut = page("document.title + ' ' + location.href"); say(shut == "shut about:blank" and not (fake / "said.txt").exists(), "the page cannot leave, load anything, or open a folder that is no house: " + shut)
 page("document.querySelector('#open').click(), 1"); say(until(lambda: (fake / "said.txt").exists(), 30), "one click goes on where the work stopped"); time.sleep(1); said = (fake / "said.txt").read_text().split("\n") if (fake / "said.txt").exists() else []; say(said[:3] == [str(shop / "web"), "--resume", "c1ty-0001"], f"with the same chat, in the same folder: {said}"); photo("city-on.png")
 print("cost of the city:", subprocess.run("ps -axo rss,comm | grep -i -e Kavra.app -e WebKit | grep -v grep", shell=True, capture_output=True, text=True).stdout.strip())
+subprocess.run(["open", "-a", "Finder"]); say(until(lambda: page("1") == "no answer", 100), "when somebody goes on elsewhere, the city closes by itself"); time.sleep(3); print("without the city", web(), "MB")
 app.kill(); app.wait(); subprocess.run(["killall", "Terminal"], capture_output=True); shutil.rmtree(logs); shutil.rmtree(shop); shutil.rmtree(fake); zshrc.write_text(kept) if kept is not None else zshrc.unlink()
 for name in ["city.json", "city-look.json"]: (door.parent / name).unlink(missing_ok=True)
 # Nothing new when it starts, and a while later there is.

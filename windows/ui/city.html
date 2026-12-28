@@ -8,9 +8,10 @@
 </head>
 <body>
 <main>
-<header><input id="town" maxlength="24" autocomplete="off" spellcheck="false"><p id="sum"></p><button class="soft" id="share"></button></header>
-<div id="place"><svg id="map" role="group"></svg></div>
+<header><input id="town" maxlength="24" autocomplete="off" spellcheck="false"><p id="sum"></p><button class="soft" id="view"></button><button class="soft" id="share"></button></header>
+<div id="place"><svg id="map" role="group"></svg><canvas id="world" tabindex="0" hidden></canvas><div id="signs" aria-hidden="true"></div><div id="list" role="group"></div></div>
 <p id="told" role="status"></p>
+<p id="note"></p>
 </main>
 <aside id="side"></aside>
 <script src="city.js"></script>

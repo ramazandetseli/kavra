@@ -93,7 +93,7 @@ async function downloads(env) {
 
 export async function statistics(env, board, language) {
   const [now, got] = [await board.numbers(), await downloads(env)]
-  const os = one => one.all ? ` (${Object.entries(one.os).map(([name, count]) => `${systems[name]} ${count}`).join(", ")})` : ""
+  const os = one => one.all ? ` (${Object.entries(one.os).sort().map(([name, count]) => `${systems[name]} ${count}`).join(", ")})` : ""
   const versions = Object.entries(now.week.versions).sort(([, a], [, b]) => b - a).slice(0, 6).map(([version, count]) => `${version}: ${count}`).join(", ")
   return [
     say(language, "People who use Kavra", "Kavra'yı kullananlar"), "",

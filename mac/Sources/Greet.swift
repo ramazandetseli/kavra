@@ -126,7 +126,7 @@ struct GreetView: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .padding(.horizontal, 30)
-        .padding(.top, store.notch.height + 8)
+        .padding(.top, 8)
         .padding(.bottom, 14)
     }
 }

@@ -540,6 +540,9 @@ struct TokenView: View {
                         .buttonStyle(.plain)
                         .help(L("What I copied (⌃⌘V)", "Pano geçmişi (⌃⌘V)"))
                 }
+                Button(action: store.showTown) { Image(systemName: "building.2").font(.system(size: 12, weight: .semibold)).foregroundStyle(Color.light).frame(width: 28, height: 20).contentShape(Rectangle()) }
+                    .buttonStyle(.plain)
+                    .help(L("My city: every project is a house", "Şehrim: her projen bir ev"))
                 Button(action: settings) { Image(systemName: "gearshape").font(.system(size: 12, weight: .semibold)).foregroundStyle(Color.light).frame(width: 26, height: 20).contentShape(Rectangle()) }
                     .buttonStyle(.plain)
                     .help(L("Settings", "Ayarlar"))

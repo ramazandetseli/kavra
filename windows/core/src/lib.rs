@@ -21,6 +21,7 @@ pub mod risk;
 pub mod search;
 pub mod season;
 pub mod store;
+pub mod town;
 pub mod week;
 pub mod wire;
 

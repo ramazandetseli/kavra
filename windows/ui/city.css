@@ -1,0 +1,27 @@
+html, body { height: 100% }
+body { display: grid; grid-template-columns: minmax(0, 1fr) 316px; background: #0d1017; overflow: hidden; user-select: none; font-size: 14px }
+main { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr) auto; padding: 18px 0 12px 22px; min-width: 0 }
+header { display: flex; align-items: center; gap: 14px; margin-bottom: 14px }
+header p { flex: 1; color: var(--dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
+input { font: inherit; color: inherit; min-width: 0; padding: 7px 11px; border-radius: 9px; border: 1px solid transparent; background: none; user-select: text } input:hover { border-color: #2a303d } input:focus { border-color: var(--ice); outline: 0; background: #141822 }
+#town { flex: 0 1 230px; margin-left: -11px; font-size: 21px; font-weight: 600; letter-spacing: -.3px }
+#place { min-height: 0; border-radius: 16px; overflow: hidden; background: #111a30 } #map { display: block; width: 100%; height: 100% }
+#map [data-house], #map [data-lot] { cursor: pointer } #map [data-lot]:hover { filter: brightness(1.18) } #map g:focus { outline: none } #map g:focus-visible .ring { stroke: var(--ice) }
+#told { min-height: 21px; margin-top: 9px; color: #c3cad6 }
+aside { overflow-y: auto; padding: 18px 22px 24px; display: grid; gap: 14px; align-content: start } aside::-webkit-scrollbar { width: 10px } aside::-webkit-scrollbar-thumb { background: #2a303d; border-radius: 5px; border: 3px solid #0d1017 }
+#name { width: calc(100% + 11px); margin-left: -11px; font-size: 18px; font-weight: 600 }
+.story { color: #c3cad6; line-height: 1.55; overflow-wrap: anywhere } .story b { color: var(--light); font-weight: 600 } .story q { color: var(--light); quotes: "“" "”" }
+.live { color: var(--amber); font-weight: 600 }
+h2 { font-size: 12.5px; font-weight: 500; color: var(--dim); margin-bottom: 7px }
+.pick { display: flex; flex-wrap: wrap; gap: 6px }
+.soft, .pick button { padding: 7px 13px; border-radius: 9px; background: #1d222d } .soft:hover, .pick button:hover { background: #282f3d } .soft:disabled { opacity: .45 }
+.pick button[aria-pressed="true"] { background: var(--light); color: #0b0d13; font-weight: 600 }
+.strong { padding: 10px 16px; border-radius: 10px; background: var(--light); color: #0b0d13; font-weight: 600 } .strong:hover { background: #fff }
+.shapes { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)) } .shapes button { padding: 3px 0 6px; font-size: 11.5px; display: grid; justify-items: center } .shapes svg { width: 48px; height: 50px }
+.pick .dot { width: 30px; height: 30px; padding: 0; border-radius: 50%; background: var(--c); border: 3px solid #0d1017; box-shadow: 0 0 0 1px #2a303d } .pick .dot:hover { background: var(--c) } .pick .dot[aria-pressed="true"] { background: var(--c); box-shadow: 0 0 0 2px var(--light) }
+.end { display: flex; flex-wrap: wrap; gap: 6px } .end .soft { font-size: 13px }
+dialog { margin: auto; width: 380px; padding: 24px; border: 0; border-radius: 16px; background: #171b24; color: var(--light) } dialog::backdrop { background: rgb(0 0 0 / .6) } dialog h1 { font-size: 17px; margin-bottom: 8px } dialog p { color: #c3cad6; line-height: 1.5; margin-bottom: 14px } dialog label { display: flex; gap: 10px; align-items: center; margin-bottom: 18px } dialog .end { justify-content: end }
+@keyframes hook { 50% { transform: translateY(16px) } } .hook { animation: hook 2.6s ease-in-out infinite }
+@keyframes wave { 50% { transform: rotate(-38deg) } } .wave { animation: wave .7s ease-in-out infinite; transform-box: fill-box; transform-origin: 0 100% }
+@media (prefers-reduced-motion: reduce) { .hook, .wave { animation: none } }
+@media (max-width: 760px) { body { grid-template-columns: minmax(0, 1fr) 270px } header p { display: none } }

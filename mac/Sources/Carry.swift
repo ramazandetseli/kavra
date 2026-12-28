@@ -21,6 +21,16 @@ enum Carry {
         return command
     }
 
+    /// A small file for Terminal in a folder of its own, that nobody else may read.
+    static func command(_ text: String, in notes: URL) throws -> URL {
+        tidy(notes)
+        let place = notes.appendingPathComponent(UUID().uuidString), command = place.appendingPathComponent("Kavra.command")
+        try FileManager.default.createDirectory(at: place, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
+        try Data(text.utf8).write(to: command)
+        try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: command.path)
+        return command
+    }
+
     /// Notes are thrown away after a day.
     static func tidy(_ notes: URL) {
         for old in (try? FileManager.default.contentsOfDirectory(at: notes, includingPropertiesForKeys: [.contentModificationDateKey])) ?? [] {

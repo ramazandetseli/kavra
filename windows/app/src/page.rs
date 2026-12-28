@@ -1,6 +1,6 @@
 //! The settings window. It is a web page in a process of its own, so its browser is in memory only while the window is open.
 use crate::config::{note, Pin, Settings};
-use crate::{phone, shell, update, words::l, DOCTOR, JOBS, LOOK, PHONE, SETTINGS};
+use crate::{phone, shell, update, words::l, DOCTOR, JOBS, LOOK, PHONE, SETTINGS, TOWN};
 use serde::Serialize;
 use serde_json::{json, Value};
 use std::sync::Mutex;
@@ -176,6 +176,35 @@ fn doctor(wish: Value) -> Value {
     ask(DOCTOR, "doctor", wish)
 }
 
+/// The houses, or a wish: to go on in one of them.
+#[tauri::command(async)]
+fn town(wish: Value) -> Value {
+    ask(TOWN, "town", wish)
+}
+
+#[tauri::command]
+fn town_looks() -> Value {
+    crate::town::looks()
+}
+
+#[tauri::command]
+fn town_keep(looks: Value) -> bool {
+    crate::town::keep(&looks)
+}
+
+#[tauri::command(async)]
+fn town_picture(data: String) -> bool {
+    crate::town::picture(&data)
+}
+
+/// The city has a window of its own.
+#[tauri::command]
+fn town_open() {
+    if let Err(trouble) = std::env::current_exe().and_then(|program| std::process::Command::new(program).args(["--settings", "city"]).spawn()) {
+        note(&format!("city: {trouble}"));
+    }
+}
+
 /// Asks the bar how the jobs stand, or leaves a wish there first.
 #[tauri::command(async)]
 fn jobs(wish: Value) -> Value {
@@ -207,7 +236,8 @@ fn quit(app: tauri::AppHandle) {
 }
 
 pub fn run() {
-    let title = l("Kavra settings", "Kavra ayarları");
+    let city = std::env::args().nth(2).as_deref() == Some("city");
+    let title = if city { l("My city, Kavra", "Şehrim, Kavra") } else { l("Kavra settings", "Kavra ayarları") };
     if let Ok(open) = unsafe { FindWindowW(PCWSTR::null(), &HSTRING::from(title)) } {
         return shell::focus(open.0 as isize);
     }
@@ -215,14 +245,14 @@ pub fn run() {
     let port = std::env::var("KAVRA_CHECK_PORT").ok().and_then(|port| port.parse::<u16>().ok()).map(|port| format!(" --remote-debugging-port={port}")).unwrap_or_default();
     let build = tauri::Builder::default()
         .manage(Known::default())
-        .invoke_handler(tauri::generate_handler![begin, save, tongue, all_apps, icon, pin, site, terms, look, door, assets, save_assets, phone_now, phone_connect, phone_allow, phone_forget, telegram, log, word, jobs, doctor, quit])
+        .invoke_handler(tauri::generate_handler![begin, save, tongue, all_apps, icon, pin, site, terms, look, door, assets, save_assets, phone_now, phone_connect, phone_allow, phone_forget, telegram, log, word, jobs, doctor, town, town_looks, town_keep, town_picture, town_open, quit])
         .setup(move |app| {
             // A small laptop with big letters has less room than the window would like.
             let room = app.primary_monitor()?.map_or(620.0, |screen| screen.size().height as f64 / screen.scale_factor() - 90.0);
-            let window = WebviewWindowBuilder::new(app, "settings", WebviewUrl::App(format!("settings.html?lang={}", l("en", "tr")).into()))
+            let window = WebviewWindowBuilder::new(app, "settings", WebviewUrl::App(format!("{}.html?lang={}", if city { "city" } else { "settings" }, l("en", "tr")).into()))
                 .title(title)
                 .additional_browser_args(&format!("--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection{port}"))
-                .inner_size(780.0, room.clamp(440.0, 620.0))
+                .inner_size(if city { 1080.0 } else { 780.0 }, room.clamp(440.0, if city { 720.0 } else { 620.0 }))
                 .min_inner_size(640.0, 440.0)
                 .center()
                 .theme(Some(tauri::Theme::Dark))

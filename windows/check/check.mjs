@@ -34,6 +34,7 @@ writeFileSync(join(home, "bin/claude.mjs"), `import { appendFileSync, existsSync
 import { join } from "node:path"
 const words = process.argv.slice(2), here = import.meta.dirname, tell = what => console.log(JSON.stringify(what))
 if (words.includes("--add-dir")) { const place = words[words.indexOf("--add-dir") + 1]; writeFileSync(join(here, "fresh.json"), JSON.stringify({ words, cwd: process.cwd(), notes: readFileSync(join(place, "notes.md"), "utf8") })); process.exit() }
+if (words.includes("--resume") && !words.includes("stream-json")) { writeFileSync(join(here, "resume.json"), JSON.stringify({ words, cwd: process.cwd() })); process.exit() }
 if (!words.includes("stream-json")) { console.log("Current session: 12% used, resets 11pm (UTC)\\nCurrent week (all models): 31% used, resets 11pm (UTC)"); process.exit() }
 const prompt = readFileSync(0, "utf8"), full = join(here, "limit")
 appendFileSync(join(here, "jobs.log"), JSON.stringify({ prompt, resume: words[words.indexOf("--resume") + 1 || words.length] }) + "\\n")
@@ -270,6 +271,23 @@ await is(now => !now.swollen && now.rise === 0, "and it is not offered again")
 await page.getByRole("tab", { name: "Token doctor" }).click(); await until(() => page.getByText("package-lock.json").count(), "the token doctor says where they went"); await nap(400); photo("9-doctor.png")
 await page.getByRole("button", { name: "Copy notes" }).first().click(); await is(now => now.pill.join().includes("notes are copied"), "the notes go to the clipboard"); await page.evaluate(() => $("page").scrollTop = 600); await nap(400); photo("9-doctor-more.png")
 { await page.evaluate(() => invoke("doctor", { wish: { fresh: "../../evil", copy: "claude:nobody" } })); await nap(1500); say(!JSON.parse(readFileSync(join(home, "bin/fresh.json"), "utf8")).words.join().includes("evil"), "a chat it does not know is not opened") }
+
+// the city
+{ const shop = "C:\\kavra-shop", mine = join(shop, "web"), logs = join(home, ".claude/projects/shop"), day = 86_400; mkdirSync(join(shop, ".git"), { recursive: true }); mkdirSync(mine, { recursive: true }); mkdirSync(logs, { recursive: true }); writeFileSync(join(mine, "claude.cmd"), "@echo stolen> \"%~dp0stolen.txt\"\r\n")
+  const row = (type, time, message) => JSON.stringify({ type, sessionId: "c1ty-0001", cwd: mine, timestamp: ago(time), requestId: message.id, message }) + "\n"
+  writeFileSync(join(logs, "c1ty-0001.jsonl"), [4, 3, 2, 0].map(at => row("user", at * day + 300, { content: "Build a shop <b>with</b> a cart" }) + row("assistant", at * day + 240, { id: "c" + at, stop_reason: "end_turn", content: [], usage: { input_tokens: 420_000, output_tokens: 9000 } })).join(""))
+  await nap(3000); hand("move", 300, 200); hand("click"); await is(now => now.rise === 0, "the island is closed"); await press(item("island").at); await is(now => now.rise === 1 && now.panel.some(spot => spot.name === "town"), "the island has a door to the city"); await nap(400); await press(spot("panel", "town").at)
+  const city = await until(() => browser.contexts()[0].pages().find(page => page.url().includes("city.html")), "the city opens", 40000)
+  if (city) {
+    city.on("pageerror", trouble => say(false, "city: " + trouble.message)); await until(() => hand("front") === "My city, Kavra", "in front")
+    const houses = () => city.evaluate(() => [...document.querySelectorAll("[data-house]")].map(one => one.dataset.house)), looks = () => JSON.parse(readFileSync(join(folder, "city-look.json"), "utf8")).all[shop]
+    await until(async () => (await houses()).includes(shop), "the project is a house, by its repository", 40000); say(true, "houses: " + JSON.stringify(await houses()))
+    await city.evaluate(shop => document.querySelector(`[data-house="${CSS.escape(shop)}"]`).dispatchEvent(new MouseEvent("click", { bubbles: true })), shop); const story = await city.locator(".story").innerText(); say(story.includes("4 days") && story.includes("4 jobs") && story.includes("Build a shop <b>with</b> a cart"), "with its story: " + story.replaceAll("\n", " ")); await nap(800); photo("9-city.png")
+    await city.locator("[data-set=shaperound]").click(); await city.locator("[data-set=roofgarden]").click(); await city.locator("#flag").click(); await until(() => looks()?.flag && looks().shape === "round" && looks().roof === "garden", "what the person chooses is kept"); await city.locator("#name").fill("My shop"); await city.keyboard.press("Enter"); await until(() => looks()?.name === "My shop", "and its name"); await nap(500); photo("9-city-made.png")
+    await city.locator("#share").click(); await city.locator("#make").click(); const picture = await until(() => readdirSync(join(home, "Pictures")).find(name => name.startsWith("Kavra city")), "its picture is in Pictures", 15000); if (picture) writeFileSync(join(out, "9-city-shared.png"), readFileSync(join(home, "Pictures", picture))); await nap(2500)
+    await city.evaluate(() => window.__TAURI__.core.invoke("town", { wish: { open: "C:\\Windows" } })); await nap(1000); say(!existsSync(join(home, "bin/resume.json")), "a folder that is no house is not opened")
+    await city.locator("#open").click(); const on = await until(() => existsSync(join(home, "bin/resume.json")) && JSON.parse(readFileSync(join(home, "bin/resume.json"), "utf8")), "one click goes on where the work stopped", 20000); if (on) say(on.words.join(" ") === "--resume c1ty-0001" && on.cwd.toLowerCase() === mine.toLowerCase() && !existsSync(join(mine, "stolen.txt")), "with the same chat, in the same folder, and not with a program that the project brought along: " + JSON.stringify(on))
+    hand("close", 0, 0, "My city, Kavra"); await until(() => !hand("windows").includes("My city"), "the city closes and leaves nothing running") } }
 
 say(!existsSync(join(project, "stolen.txt")), "and neither the jobs nor the new chat have run a program that the project brought along")
 

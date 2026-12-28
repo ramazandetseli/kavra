@@ -79,6 +79,10 @@ mine, theirs = doctor(), (shared / "doctor.txt").read_text(); say(mine == theirs
 home = pathlib.Path(tempfile.mkdtemp())
 for name, rows in json.loads((shared / "week.json").read_text()).items(): (home / name).parent.mkdir(parents=True, exist_ok=True); (home / name).write_text("".join(json.dumps(row) + "\n" for row in rows))
 told = subprocess.run([program, "--week", str(home)], capture_output=True, text=True, timeout=60).stdout.strip(); say(told == (shared / "week.txt").read_text().strip() + "\n2026-12-14 2026-12-21 2026-12-21 2026-12-21", "a week goes from Monday to Sunday, as on Windows: " + told)
+home = pathlib.Path(tempfile.mkdtemp())
+for name, rows in json.loads((shared / "town.json").read_text()).items(): (home / name).parent.mkdir(parents=True, exist_ok=True); (home / name).write_text("".join(json.dumps(row) + "\n" for row in rows))
+told, wanted = subprocess.run([program, "--town", str(home)], capture_output=True, text=True, timeout=60).stdout.strip(), (shared / "town.txt").read_text().strip() + "\n---\n--resume 0a-1|||resume 01234567-89ab-cdef-0123-456789abcdef|"
+say(told == wanted, "the houses of the city are the same as on Windows" + ("" if told == wanted else ": " + told))
 place = pathlib.Path(tempfile.mkdtemp()) / "It's $HOME `x`"; (place / "bin").mkdir(parents=True); fake = place / "bin/claude"; fake.write_text('#!/bin/sh\npwd; printf "%s\\n" "$@"; cat "$3/notes.md"\n'); fake.chmod(0o755)
 (place / ".zshrc").write_text('path=("$HOME/bin" $path)\n')
 carried = subprocess.run([program, "--carry", str(place)], capture_output=True, text=True, timeout=60).stdout.strip(); run = subprocess.run([carried], capture_output=True, text=True, timeout=30, env={**os.environ, "HOME": str(place), "ZDOTDIR": str(place), "TERM": "xterm"})
@@ -170,6 +174,31 @@ app.kill(); app.wait(); (out / "live.txt").unlink(missing_ok=True); app = start(
 click = "ObjC.import('CoreGraphics'); const at = $.CGPointMake($.CGDisplayBounds($.CGMainDisplayID()).size.width / 2, 105); for (const kind of [5, 1, 2]) { $.CGEventPost(0, $.CGEventCreateMouseEvent(null, kind, at, 0)); delay(0.2) }"
 pressed = subprocess.run(["osascript", "-l", "JavaScript", "-e", click], capture_output=True, text=True, timeout=30); print("click", pressed.returncode, pressed.stderr.strip())
 say(until(lambda: cloud() == "none", 30), "a click opens it, and only then it is gone"); time.sleep(4); photo("cloud-open.png"); app.kill(); app.wait(); shutil.rmtree(logs); subprocess.run(["killall", "Preview"], capture_output=True)
+# The city: a project that somebody works on is a house, and the window is used like a person does it.
+shop = pathlib.Path.home() / "kavra-shop"; (shop / ".git").mkdir(parents=True, exist_ok=True); (shop / "web").mkdir(exist_ok=True); logs.mkdir(parents=True, exist_ok=True); noon = datetime.datetime.now().astimezone()
+def line(kind, ago, message): return json.dumps({"type": kind, "sessionId": "c1ty-0001", "cwd": str(shop / "web"), "timestamp": (noon - ago).isoformat(), "requestId": message.get("id", ""), "message": message}) + "\n"
+usage = {"input_tokens": 420000, "output_tokens": 9000}
+(logs / "c1ty-0001.jsonl").write_text("".join(line("user", datetime.timedelta(days=day, minutes=5), {"content": "Build a shop <b>with</b> a cart"}) + line("assistant", datetime.timedelta(days=day, minutes=4), {"id": f"c{day}", "stop_reason": "end_turn", "content": [], "usage": usage}) for day in [40, 9, 2, 0]))
+for name in ["city.json", "city-look.json"]: (door.parent / name).unlink(missing_ok=True)
+fake = pathlib.Path.home() / "kavra-bin"; fake.mkdir(exist_ok=True); (fake / "claude").write_text('#!/bin/sh\n{ pwd; printf "%s\\n" "$@"; } > "$HOME/kavra-bin/said.txt"\n'); (fake / "claude").chmod(0o755)
+zshrc = pathlib.Path.home() / ".zshrc"; kept = zshrc.read_text() if zshrc.exists() else None; zshrc.write_text((kept or "") + '\npath=("$HOME/kavra-bin" $path)\n')
+app = start("--live", str(out), "--try-city")
+def page(script):
+    (out / "city.txt").unlink(missing_ok=True); (out / "city.new").write_text(script); (out / "city.new").rename(out / "city.js")
+    return read("city.txt") if until(lambda: (out / "city.txt").exists(), 15) else "no answer"
+house = f"[data-house='{shop}']"
+say(until(lambda: page(f"document.querySelectorAll(\"{house}\").length") == "1", 60), "the project is a house in the city: " + page("[...document.querySelectorAll('[data-house]')].map(one => one.dataset.house).join()"))
+page(f"document.querySelector(\"{house}\").dispatchEvent(new MouseEvent('click', {{ bubbles: true }})), 1"); story = page("document.querySelector('.story').innerText"); say("4 days" in story and "4 jobs" in story and "Build a shop <b>with</b> a cart" in story, "its story goes back to before Kavra was there: " + story.replace("\n", " "))
+looks = lambda: json.loads((door.parent / "city-look.json").read_text())["all"].get(str(shop), {})
+time.sleep(1); photo("city.png"); page("document.querySelector('[data-set=shaperound]').click(), document.querySelector('[data-set=roofgarden]').click(), document.querySelector('#flag').click(), 1"); say(until(lambda: looks().get("shape") == "round" and looks().get("flag")), f"what the person chooses is kept: {looks()}"); time.sleep(1); photo("city-made.png")
+page("document.querySelector('#share').click(), document.querySelector('#make').click(), 1"); picture = lambda: list((pathlib.Path.home() / "Pictures").glob("Kavra city *.png")); say(until(lambda: picture(), 15), "its picture is in Pictures"); time.sleep(3)
+for one in picture(): shutil.copy(one, out / "city-shared.png"); one.unlink()
+subprocess.run(["killall", "Preview"], capture_output=True)
+answer = page("window.webkit.messageHandlers.kavra.postMessage({ name: 'town', wish: { open: '/etc' } }), fetch('https://example.com').then(() => document.title = 'out', () => document.title = 'shut'), location.href = 'https://example.com', 1"); time.sleep(3); shut = page("document.title + ' ' + location.href"); say(shut == "shut about:blank" and not (fake / "said.txt").exists(), "the page cannot leave, load anything, or open a folder that is no house: " + shut)
+page("document.querySelector('#open').click(), 1"); say(until(lambda: (fake / "said.txt").exists(), 30), "one click goes on where the work stopped"); time.sleep(1); said = (fake / "said.txt").read_text().split("\n") if (fake / "said.txt").exists() else []; say(said[:3] == [str(shop / "web"), "--resume", "c1ty-0001"], f"with the same chat, in the same folder: {said}"); photo("city-on.png")
+print("cost of the city:", subprocess.run("ps -axo rss,comm | grep -i -e Kavra.app -e WebKit | grep -v grep", shell=True, capture_output=True, text=True).stdout.strip())
+app.kill(); app.wait(); subprocess.run(["killall", "Terminal"], capture_output=True); shutil.rmtree(logs); shutil.rmtree(shop); shutil.rmtree(fake); zshrc.write_text(kept) if kept is not None else zshrc.unlink()
+for name in ["city.json", "city-look.json"]: (door.parent / name).unlink(missing_ok=True)
 # Nothing new when it starts, and a while later there is.
 def mode():
     try: return (out / "live.txt").read_text().strip().splitlines()[-1].split()[2].strip(",")

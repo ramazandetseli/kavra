@@ -252,6 +252,7 @@ fn facts() {
     let mut paces: std::collections::HashMap<String, kavra_core::limits::Pace> = Default::default();
     let mut warned: std::collections::HashMap<String, i64> = Default::default();
     let mut doctor = crate::doctor::Watch::default();
+    let mut town = crate::town::Watch::default();
     loop {
         if looked.is_none_or(|time| time.elapsed() > Duration::from_secs(3600)) {
             looked = Some(Instant::now());
@@ -288,6 +289,7 @@ fn facts() {
         let guess = lock(&KAVRA.share).guess(counted, now);
         let big = doctor.look(&reader, now);
         crate::weekly::tend(now);
+        town.look(&reader, &snapshot.sessions, now);
         let next = Facts { snapshot, lefts, guess, full, big };
         let old = std::mem::replace(&mut *lock(&KAVRA.facts), next.clone());
         if old != next {

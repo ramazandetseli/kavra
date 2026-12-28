@@ -114,6 +114,13 @@ impl Reader {
         }
     }
 
+    /// What the logs say since this day. For the time before Kavra was there.
+    pub fn weeks(home: PathBuf, from: NaiveDate, now: DateTime<Local>) -> Doctor {
+        let mut reader = Reader { week: Some(from), ..Reader::new(home, "") };
+        reader.read(now);
+        reader.doctor
+    }
+
     /// One week, maybe one that is over. A reader of its own looks at everything once and is gone again.
     pub fn past(home: PathBuf, ignored: &str, monday: NaiveDate, now: DateTime<Local>) -> Snapshot {
         Reader { week: Some(monday), ..Reader::new(home, ignored) }.read(now)
@@ -384,8 +391,14 @@ impl Reader {
             }
             session.at = session.at.max(at);
             if let Some(reason) = message["stop_reason"].as_str() {
-                session.done = reason == "end_turn";
-                self.doctor.chat(Tool::Claude, &talk).rest(reason == "end_turn", at);
+                let done = reason == "end_turn";
+                session.done = done;
+                let chat = self.doctor.chat(Tool::Claude, &talk);
+                if done {
+                    chat.finish(date, at);
+                } else {
+                    chat.rest(false, at);
+                }
             }
         }
     }
@@ -407,7 +420,8 @@ impl Reader {
                 let text = body["message"].as_str().unwrap_or("");
                 chat.begin(text.rsplit("## My request for Codex:").next().unwrap_or(text), at);
             }
-            Some("task_complete" | "turn_complete" | "turn_aborted") => chat.rest(true, at),
+            Some("task_complete" | "turn_complete") => chat.finish(day(at), at),
+            Some("turn_aborted") => chat.rest(true, at),
             Some("function_call") => {
                 let input = body["arguments"].as_str().and_then(|text| serde_json::from_str::<Value>(text).ok()).unwrap_or(Value::Null);
                 chat.call(body["call_id"].as_str().unwrap_or(""), body["name"].as_str().unwrap_or(""), &input);

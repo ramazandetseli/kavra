@@ -227,6 +227,14 @@ final class LogReader {
         return reader.read(now: now)
     }
 
+    /// What the logs say since this day. For the time before Kavra was there.
+    static func weeks(_ home: URL, since day: Date, ignored: String, now: Date = Date()) -> Doctor {
+        let reader = LogReader(home: home, ignored: ignored)
+        reader.week = day
+        _ = reader.read(now: now)
+        return reader.doctor
+    }
+
     func read(now: Date = Date()) -> Snapshot {
         let today = calendar.startOfDay(for: now), from = week ?? Week.monday(now)
         let oldest = min(from, calendar.date(byAdding: .day, value: -6, to: today) ?? today)
@@ -527,7 +535,7 @@ final class LogReader {
             }
             if let reason = message["stop_reason"] as? String {
                 session.done = reason == "end_turn"
-                doctor.with(.claude, id) { $0.rest(reason == "end_turn", time) }
+                doctor.with(.claude, id) { if reason == "end_turn" { $0.finish(day, time) } else { $0.rest(false, time) } }
             }
             session.date = max(session.date, time)
         }
@@ -546,7 +554,8 @@ final class LogReader {
             case "user_message":
                 let text = body["message"] as? String ?? ""
                 chat.begin(text.components(separatedBy: "## My request for Codex:").last ?? text, time)
-            case "task_complete", "turn_complete", "turn_aborted": chat.rest(true, time)
+            case "task_complete", "turn_complete": chat.finish(calendar.startOfDay(for: time), time)
+            case "turn_aborted": chat.rest(true, time)
             case "function_call":
                 let input = (body["arguments"] as? String).flatMap { try? JSONSerialization.jsonObject(with: Data($0.utf8)) } as? JSON
                 chat.call(body["call_id"] as? String ?? "", body["name"] as? String ?? "", input ?? [:])

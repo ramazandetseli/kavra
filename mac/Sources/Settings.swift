@@ -620,6 +620,9 @@ private struct GeneralPage: View {
         Setting(title: L("Language", "Dil"), note: L("Only for this Mac. In Telegram, /language changes the bot's.", "Sadece bu Mac için. Telegram'da botun dilini /dil ile değiştirirsin.")) {
             Pick(all: Tongue.allCases.map { language in (language.title, Tongue.app == language, { store.speak(language) }) })
         }
+        Setting(title: L("My city", "Şehrim"), note: L("Every project you work on with Claude Code or Codex becomes a house. It grows with the jobs you finish. You choose how it looks.", "Claude Code ya da Codex ile çalıştığın her proje bir ev olur. İş bitirdikçe büyür. Nasıl görüneceğini sen seçersin.")) {
+            Button(L("Open", "Aç"), action: store.showTown).buttonStyle(Pill(strong: false))
+        }
         Setting(title: L("Open when the Mac starts", "Mac açılınca başlat"), note: nil) {
             Flip(title: L("Open when the Mac starts", "Mac açılınca başlat"), on: atLogin) {
                 if atLogin { try? SMAppService.mainApp.unregister() } else { try? SMAppService.mainApp.register() }
@@ -644,7 +647,23 @@ private struct GeneralPage: View {
     }
 }
 
-/// Kavra has no icon in the Dock, except while this window is open, so that it can be found again.
+/// Kavra has no icon in the Dock, except while a window of its own is open, so that it can be found again.
+enum Dock {
+    private static var open: Set<ObjectIdentifier> = []
+
+    static func show(_ window: NSWindow) {
+        open.insert(ObjectIdentifier(window))
+        NSApp.setActivationPolicy(.regular)
+        NSApp.activate(ignoringOtherApps: true)
+        window.makeKeyAndOrderFront(nil)
+    }
+
+    static func hide(_ window: NSWindow?) {
+        if let window { open.remove(ObjectIdentifier(window)) }
+        if open.isEmpty { NSApp.setActivationPolicy(.accessory) }
+    }
+}
+
 final class SettingsWindow: NSObject, NSWindowDelegate {
     private var window: NSWindow?
 
@@ -666,13 +685,11 @@ final class SettingsWindow: NSObject, NSWindowDelegate {
             window = new
         }
         window?.title = L("Kavra settings", "Kavra ayarları")
-        NSApp.setActivationPolicy(.regular)
-        NSApp.activate(ignoringOtherApps: true)
-        window?.makeKeyAndOrderFront(nil)
+        if let window { Dock.show(window) }
     }
 
     func windowWillClose(_ notification: Notification) {
+        Dock.hide(window)
         window = nil
-        NSApp.setActivationPolicy(.accessory)
     }
 }

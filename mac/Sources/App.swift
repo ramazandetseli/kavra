@@ -24,6 +24,10 @@ enum Main {
             print(Week.trial(URL(fileURLWithPath: home)))
             return
         }
+        if CommandLine.arguments.contains("--town"), let home = CommandLine.arguments.last {
+            print(Town.trial(URL(fileURLWithPath: home)))
+            return
+        }
         if CommandLine.arguments.contains("--carry"), let place = CommandLine.arguments.last {
             print((try? Carry.write("It's a note", cwd: place, in: URL(fileURLWithPath: place).appendingPathComponent("notes"), turkish: false).path) ?? "failed")
             return
@@ -179,6 +183,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             Check.shoot(to: folder)
             Check.pulse(store, to: folder)
             Check.hear(store, in: folder)
+            Check.city(store, in: folder)
         }
     }
 
@@ -282,12 +287,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
         if store.live.state != .off { add(L("Stop showing my screen to the phone", "Ekranı telefona göstermeyi kes"), #selector(closeLive)) }
         if !store.remote.paired { add(L("Connect my phone…", "Telefonumu bağla…"), #selector(showPhone)) }
+        add(L("My city…", "Şehrim…"), #selector(showTown))
         add(L("Settings…", "Ayarlar…"), #selector(showSettings), ",")
         menu.addItem(.separator())
         menu.addItem(NSMenuItem(title: L("Quit Kavra", "Kavra'dan çık"), action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q"))
     }
 
     @objc private func showSettings() { store.showSettings() }
+    @objc private func showTown() { store.showTown() }
     @objc private func showNews() { store.showNews() }
     @objc private func closeLive() { store.closeLive() }
     @objc private func showPhone() { store.showPhone() }

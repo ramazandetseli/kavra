@@ -26,6 +26,7 @@ pub fn sign(paint: &Paint, name: &str, area: Area, colour: Colour) {
     };
     match name {
         "share" => lines(&[(12.0, 15.0, 12.0, 4.0), (8.0, 7.5, 12.0, 3.5), (12.0, 3.5, 16.0, 7.5), (8.0, 11.0, 5.0, 11.0), (5.0, 10.2, 5.0, 20.8), (5.0, 20.0, 19.0, 20.0), (19.0, 20.8, 19.0, 10.2), (19.0, 11.0, 16.0, 11.0)]),
+        "town" => lines(&[(3.5, 20.0, 20.5, 20.0), (5.5, 20.0, 5.5, 10.0), (5.5, 10.0, 12.0, 10.0), (12.0, 20.0, 12.0, 4.5), (12.0, 4.5, 18.5, 4.5), (18.5, 4.5, 18.5, 20.0), (8.7, 13.0, 8.7, 13.8), (8.7, 16.4, 8.7, 17.2), (15.2, 8.0, 15.2, 8.8), (15.2, 12.0, 15.2, 12.8), (15.2, 16.0, 15.2, 16.8)]),
         "gear" => lines(&[(4.0, 7.0, 13.0, 7.0), (17.0, 7.0, 20.0, 7.0), (4.0, 17.0, 7.0, 17.0), (11.0, 17.0, 20.0, 17.0), (15.0, 4.5, 15.0, 9.5), (9.0, 14.5, 9.0, 19.5)]),
         "pause" => lines(&[(8.5, 5.5, 8.5, 18.5), (15.5, 5.5, 15.5, 18.5)]),
         "find" => {
@@ -218,6 +219,7 @@ impl Bar {
         let mut edge = right;
         self.tool("gear", &mut edge, y, Some(Act::Settings), l("Settings", "Ayarlar"));
         self.tool("share", &mut edge, y, snapshot.days.iter().any(|day| *day > 0).then_some(Act::Share), l("Make a picture of my week", "Haftamın karnesini hazırla"));
+        self.tool("town", &mut edge, y, Some(Act::Town), l("My city: every project is a house", "Şehrim: her projen bir ev"));
         let head = snapshot.sessions.first().map(|work| folder(&work.cwd)).filter(|name| !name.is_empty()).unwrap_or("Kavra").to_string();
         self.paint.text(&head, Area::new(left, y, edge - left, 28.0), font(13.0, 600), LIGHT);
 

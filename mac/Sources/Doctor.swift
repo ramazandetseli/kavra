@@ -19,6 +19,8 @@ struct Doctor {
         /// What the first question of a chat carried with it: rules, tools, notes.
         var start = 0
         var helpers = 0, answers = 0
+        /// Questions that were worked on to the end.
+        var jobs = 0
         var heavy: [Sum] = []
 
         var all: Int { input + output + again + start + helpers }
@@ -35,6 +37,8 @@ struct Doctor {
         var tool: Tool, id: String
         var path = "", cwd = "", title = ""
         var date = Date.distantPast
+        /// When its first question was asked.
+        var born: Date?
         var done = false
         /// How much the last question carried with it, with the answer.
         var context = 0
@@ -71,8 +75,15 @@ struct Doctor {
                 let line = text.trimmingCharacters(in: .whitespacesAndNewlines).split(whereSeparator: \.isNewline).first ?? ""
                 title = String(Doctor.mask(String(line.prefix(400))).prefix(80))
             }
+            born = min(born ?? time, time)
             done = false
             date = max(date, time)
+        }
+
+        /// The question is answered. Counted once, however many lines say so.
+        mutating func finish(_ day: Date, _ time: Date) {
+            if !done { days[day, default: Day()].jobs += 1 }
+            rest(true, time)
         }
 
         mutating func rest(_ ended: Bool, _ time: Date) {

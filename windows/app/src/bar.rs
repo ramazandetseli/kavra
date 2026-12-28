@@ -4,7 +4,7 @@ use crate::launch::Launch;
 use crate::quick::Part;
 use crate::paint::{font, Area, Colour, Font, Ink, Paint, Pixels, Side, Step, AMBER, DIM, EMBER, ICE, LIGHT};
 use crate::words::{self, l};
-use crate::{city, lock, media, news, phone, files, shell, taskbar, update, watch, App, Facts, Stage, Window, DOCTOR, JOBS, KAVRA, LAUNCH, LOOK, NEWS, PHONE, SETTINGS};
+use crate::{city, lock, media, news, phone, files, shell, taskbar, update, watch, App, Facts, Stage, Window, DOCTOR, JOBS, KAVRA, LAUNCH, LOOK, NEWS, PHONE, SETTINGS, TOWN};
 use kavra_core::choices::Target;
 use kavra_core::door::{Answer, Ask};
 use kavra_core::market::Quote;
@@ -111,6 +111,10 @@ unsafe extern "system" fn hear(window: HWND, message: u32, first: WPARAM, second
             }
             return LRESULT(1);
         }
+        TOWN => {
+            crate::town::ask();
+            return LRESULT(0);
+        }
         DOCTOR => {
             crate::doctor::ask();
             return LRESULT(0);
@@ -216,6 +220,8 @@ pub enum Act {
     Fresh,
     Carry,
     Hush,
+    /// The window of the city.
+    Town,
     /// The doctor's page of the settings.
     Doctor,
     /// Never offer this version again.
@@ -1675,6 +1681,10 @@ impl Bar {
                 self.wake();
             }
             Act::Doctor => settings_window(Some("doctor")),
+            Act::Town => {
+                self.open_panel(false);
+                settings_window(Some("city"));
+            }
             Act::Dark => crate::live::dark(),
             Act::Slide(_) => {}
             Act::Ready(now) => {

@@ -76,6 +76,20 @@ import SwiftUI
         }
     }
 
+    /// Uses the city like a person does: steps come in as files with script for its page, and what the page says goes into another file.
+    static func city(_ store: Store, in folder: URL) {
+        guard CommandLine.arguments.contains("--try-city") else { return }
+        store.showTown()
+        let step = folder.appendingPathComponent("city.js")
+        Timer.scheduledTimer(withTimeInterval: 0.3, repeats: true) { _ in
+            guard let script = try? String(contentsOf: step, encoding: .utf8), let page = store.townWindow.page else { return }
+            try? FileManager.default.removeItem(at: step)
+            page.evaluateJavaScript(script) { value, trouble in
+                try? (value.map { "\($0)" } ?? "trouble \(trouble.map { "\($0)" } ?? "-")").write(to: folder.appendingPathComponent("city.txt"), atomically: true, encoding: .utf8)
+            }
+        }
+    }
+
     static func hear(_ store: Store, in folder: URL) {
         guard let voice = try? Data(contentsOf: folder.appendingPathComponent("voice.ogg")) else { return }
         let recognizer = SFSpeechRecognizer(locale: Locale(identifier: turkish ? "tr-TR" : "en-US"))

@@ -311,6 +311,8 @@ final class Store: ObservableObject {
     let folder = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent("Kavra")
     let queue = DispatchQueue(label: "kavra.logs", qos: .utility)
     lazy var reader = LogReader(home: FileManager.default.homeDirectoryForCurrentUser, ignored: folder.path)
+    lazy var town = TownKeeper(folder)
+    lazy var townWindow = TownWindow(self)
     private var finished: [String: Int] = [:]
     private var ready = false
     private var step = 0
@@ -457,9 +459,11 @@ let rowsOfWork = max(CGFloat(snapshot.recent(Self.jobs).count) * 40 + 24, CGFloa
             self.coming = .distantFuture
             let next = self.reader.read()
             let big = self.reader.swollen()
+            let house = self.town.look(self.reader, next, self.queue)
             DispatchQueue.main.async {
                 self.receive(next)
                 self.grown(big)
+                if let house { self.tell(L("\(house) has a house in your city", "\(house) için şehrine ev kuruldu")) }
                 self.tendWeek()
             }
             self.look(in: next.now > 0 ? 5 : 30)

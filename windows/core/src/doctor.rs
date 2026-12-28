@@ -24,6 +24,8 @@ struct Day {
     /// What helpers of the chat took.
     helpers: u64,
     answers: u64,
+    /// Questions that were worked on to the end.
+    jobs: u64,
     heavy: Vec<(String, u64)>,
 }
 
@@ -35,12 +37,14 @@ impl Day {
 
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) struct Chat {
-    tool: Tool,
+    pub(crate) tool: Tool,
     pub(crate) id: String,
     pub(crate) path: String,
     pub(crate) cwd: String,
-    title: String,
-    at: i64,
+    pub(crate) title: String,
+    pub(crate) at: i64,
+    /// When its first question was asked.
+    pub(crate) born: i64,
     done: bool,
     /// How much the last question carried with it, with the answer.
     context: u64,
@@ -153,7 +157,7 @@ fn sort(list: &mut Vec<(String, u64)>, most: usize) {
 impl Doctor {
     pub(crate) fn chat(&mut self, tool: Tool, id: &str) -> &mut Chat {
         let key = format!("{}:{id}", tool.title().to_lowercase());
-        self.chats.entry(key).or_insert_with(|| Chat { tool, id: id.into(), path: String::new(), cwd: String::new(), title: String::new(), at: 0, done: false, context: 0, first: 0, days: BTreeMap::new(), calls: VecDeque::new() })
+        self.chats.entry(key).or_insert_with(|| Chat { tool, id: id.into(), path: String::new(), cwd: String::new(), title: String::new(), at: 0, born: 0, done: false, context: 0, first: 0, days: BTreeMap::new(), calls: VecDeque::new() })
     }
 
     /// Chats from before the oldest day are forgotten.
@@ -266,8 +270,24 @@ impl Chat {
             let line: String = text.trim().lines().next().unwrap_or("").chars().take(400).collect();
             self.title = mask(&line).chars().take(80).collect();
         }
+        if self.born == 0 || at < self.born {
+            self.born = at;
+        }
         self.done = false;
         self.at = self.at.max(at);
+    }
+
+    /// The question is answered. Counted once, however many lines say so.
+    pub(crate) fn finish(&mut self, day: NaiveDate, at: i64) {
+        if !self.done {
+            self.days.entry(day).or_default().jobs += 1;
+        }
+        self.rest(true, at);
+    }
+
+    /// For each day the finished jobs and the tokens.
+    pub(crate) fn work(&self) -> impl Iterator<Item = (NaiveDate, u64, u64)> + '_ {
+        self.days.iter().map(|(day, sum)| (*day, sum.jobs, sum.all()))
     }
 
     pub(crate) fn rest(&mut self, done: bool, at: i64) {

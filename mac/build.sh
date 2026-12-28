@@ -9,7 +9,7 @@ app=build/Kavra.app
 rm -rf "$app"
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
 cp "$tool" "$app/Contents/MacOS/Kavra"
-cp Kavra.icns "$app/Contents/Resources/"
+cp Kavra.icns ../windows/ui/{city.html,city.css,city.js,base.css} "$app/Contents/Resources/"
 cat > "$app/Contents/Info.plist" <<'PLIST'
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -20,8 +20,8 @@ cat > "$app/Contents/Info.plist" <<'PLIST'
     <key>CFBundleIdentifier</key><string>com.ramazan.kavra</string>
     <key>CFBundleName</key><string>Kavra</string>
     <key>CFBundlePackageType</key><string>APPL</string>
-    <key>CFBundleShortVersionString</key><string>0.38.0</string>
-    <key>CFBundleVersion</key><string>53</string>
+    <key>CFBundleShortVersionString</key><string>0.39.0</string>
+    <key>CFBundleVersion</key><string>54</string>
     <key>LSMinimumSystemVersion</key><string>14.0</string>
     <key>LSUIElement</key><true/>
     <key>NSAppTransportSecurity</key><dict><key>NSAllowsLocalNetworking</key><true/></dict>

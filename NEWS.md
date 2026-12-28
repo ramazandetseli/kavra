@@ -1,3 +1,23 @@
+# 0.39.0
+
+## English
+
+- New: your city. Every project you work on with Claude Code or Codex becomes a house by itself. It grows with the jobs you finish and the days you work, not with tokens.
+- Each house tells its story: when it began, with which words, how many days and jobs. One click goes on where you stopped.
+- You design it: shape, roof, colours, name and place, or let Kavra do it. When a project is finished, put up a flag.
+- A crane turns while an AI works there, somebody waves at the door when it waits for your answer, and the sky follows your clock.
+- Make a picture of your city to share. The names of your projects stay out of it unless you want them in.
+- You find it beside the gear in the open notch or island, and in the settings. It reads only the logs on this computer and sends nothing.
+
+## Türkçe
+
+- Yeni: şehrin. Claude Code ya da Codex ile çalıştığın her proje kendiliğinden bir ev olur. Token'la değil, bitirdiğin işler ve çalıştığın günlerle büyür.
+- Her evin bir hikayesi var: ne zaman, hangi sözle başladı, kaç gün, kaç iş. Tek tıkla kaldığın yerden devam edersin.
+- Tasarımı senin: biçim, çatı, renk, ad ve yer. İstersen Kavra tasarlar. Proje bitince bayrağını dik.
+- Yapay zeka çalışırken vinç döner, senden cevap beklerken kapıda biri el sallar, gökyüzü saatine uyar.
+- Şehrinin resmini hazırlayıp paylaşabilirsin. Projelerinin adı, sen istemedikçe resimde görünmez.
+- Açık çentikte ve adada dişlinin yanında, bir de ayarlarda. Sadece bu bilgisayardaki kayıtları okur, hiçbir yere bir şey göndermez.
+
 # 0.38.0
 
 ## English

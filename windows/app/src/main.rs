@@ -25,6 +25,7 @@ mod shell;
 mod taskbar;
 mod touch;
 mod tunnel;
+mod town;
 mod tray;
 mod air;
 mod alive;
@@ -60,6 +61,8 @@ pub const PHONE: u32 = WM_APP + 4;
 pub const JOBS: u32 = WM_APP + 6;
 /// It wants to know where the tokens went.
 pub const DOCTOR: u32 = WM_APP + 7;
+/// The window of the city wants to know how the houses stand.
+pub const TOWN: u32 = WM_APP + 8;
 /// The Windows key was pressed alone.
 pub const LAUNCH: u32 = WM_APP + 5;
 

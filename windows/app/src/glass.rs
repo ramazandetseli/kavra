@@ -56,7 +56,7 @@ fn frost(mut data: Vec<u8>, width: usize, height: usize) -> Vec<u8> {
     for pixel in data.chunks_exact_mut(4) {
         let grey = (u32::from(pixel[0]) * 54 + u32::from(pixel[1]) * 183 + u32::from(pixel[2]) * 19) / 256;
         for part in &mut pixel[..3] {
-            *part = (24 + (grey * 2 + u32::from(*part)) / 3 * 5 / 8) as u8;
+            *part = (10 + (grey * 2 + u32::from(*part)) / 3 * 3 / 8) as u8;
         }
         pixel[3] = 255;
     }

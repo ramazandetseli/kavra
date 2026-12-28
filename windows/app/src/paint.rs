@@ -364,7 +364,7 @@ impl Paint {
             self.fill(area, round, Colour(0x3a3b3e, 1.0));
         }
         let down = |top: Colour, foot: Colour| Ink::Blend((0.0, area.y), (0.0, area.y + area.h), vec![(0.0, top), (1.0, foot)]);
-        self.fill(area, round, down(Colour(0x5a5b5e, 0.42), Colour(0x202123, 0.52)));
+        self.fill(area, round, down(Colour(0x4c4d50, 0.42), Colour(0x1c1d1f, 0.52)));
         self.frame(area, round, 1.0, down(Colour(0xffffff, 0.36), Colour(0xffffff, 0.1)));
     }
 

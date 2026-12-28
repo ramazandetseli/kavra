@@ -1258,7 +1258,10 @@ impl Bar {
             Under::Cloud => aside(crate::weekly::open),
             Under::Top(Some(at)) => {
                 if let Some(act) = self.top.spots.get(at).and_then(|spot| spot.act.clone()) {
-                    self.top_pin();
+                    // Only the song stays open under a click, a sign opens something else.
+                    if matches!(act, Act::Play(_)) {
+                        self.top_pin();
+                    }
                     self.act(act);
                 }
             }

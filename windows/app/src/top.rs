@@ -136,7 +136,11 @@ impl Bar {
             View::Away | View::Rest => (90.0, 0.0),
             View::Line => (56.0, 4.0),
             View::Open => match self.top_song() {
-                Some(_) => (400.0, 78.0),
+                Some(_) => {
+                    // On a narrow screen it leaves the pill on the right alone.
+                    let room = (self.top_flanks()[1].x - self.wide() / 2.0 - 10.0) * 2.0;
+                    (room.clamp(300.0, 400.0).round(), 78.0)
+                }
                 None => {
                     let word = self.top_hello();
                     self.greeting_size(&word)

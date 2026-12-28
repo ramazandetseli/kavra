@@ -12,7 +12,7 @@ use std::time::Duration;
 use windows::Win32::Security::Cryptography::{BCryptGenRandom, BCRYPT_USE_SYSTEM_PREFERRED_RNG};
 
 /// The server of the shared bot, from the relay folder.
-const SHARED: &str = "https://mac-island.ndjdjdkddnndjdkd.workers.dev";
+pub const SHARED: &str = "https://mac-island.ndjdjdkddnndjdkd.workers.dev";
 
 pub fn relay() -> Option<String> {
     let place = std::env::var("KAVRA_RELAY").unwrap_or(SHARED.into());

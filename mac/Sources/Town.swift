@@ -272,9 +272,9 @@ final class TownWindow: NSObject, NSWindowDelegate, WKScriptMessageHandlerWithRe
         switch body["name"] as? String {
         case "town":
             if let key = (body["wish"] as? JSON)?["open"] as? String { store.goOn(key) }
-            let asking = store.asks.map(\.project), keeper = store.town
+            let asking = store.asks.map(\.project), keeper = store.town, snow = store.winter
             store.queue.async {
-                let about = Reply(houses: keeper.told(asking), settled: keeper.settled)
+                let about = Reply(houses: keeper.told(asking), settled: keeper.settled, snow: snow)
                 let answer = (try? JSONEncoder().encode(about)).flatMap { try? JSONSerialization.jsonObject(with: $0) }
                 DispatchQueue.main.async { replyHandler(answer, nil) }
             }
@@ -283,13 +283,17 @@ final class TownWindow: NSObject, NSWindowDelegate, WKScriptMessageHandlerWithRe
         case "town_keep":
             guard let all = body["looks"] as? JSON, let data = try? JSONSerialization.data(withJSONObject: all), data.count < 2_000_000 else { return replyHandler(false, nil) }
             replyHandler((try? data.write(to: looks, options: .atomic)) != nil, nil)
+        case "town_web":
+            // What the page in the browser shows stands behind the # of its address, and that part never leaves the browser.
+            let data = body["data"] as? String ?? "", plain = (4..<2000).contains(data.utf8.count) && data.range(of: "^[A-Za-z0-9_-]+$", options: .regularExpression) != nil
+            replyHandler(plain && URL(string: "\(Relay.shared)/city/#\(data)").map { NSWorkspace.shared.open($0) } == true, nil)
         case "town_picture":
             replyHandler(picture(body["data"] as? String ?? ""), nil)
         default: replyHandler(nil, "?")
         }
     }
 
-    private struct Reply: Encodable { var houses: [Town.Told], settled: Bool }
+    private struct Reply: Encodable { var houses: [Town.Told], settled: Bool, snow: Bool }
 
     /// The picture of the city, drawn by the page.
     private func picture(_ text: String) -> Bool {

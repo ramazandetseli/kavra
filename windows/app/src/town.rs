@@ -2,7 +2,7 @@
 use crate::config::{folder, home, note};
 use crate::words::l;
 use crate::{lock, shell, watch, KAVRA};
-use chrono::{DateTime, Local, NaiveDate};
+use chrono::{DateTime, Datelike, Local, NaiveDate};
 use kavra_core::doctor::Doctor;
 use kavra_core::logs::Reader;
 use kavra_core::town::{onward, Town};
@@ -81,7 +81,7 @@ impl Watch {
             }
             let asking: Vec<String> = lock(&KAVRA.asks).iter().map(|ask| ask.project.clone()).collect();
             let houses = town.told(sessions, &asking, now.timestamp(), now.date_naive(), &home, &ignored);
-            write("town", &json!({ "houses": houses, "settled": self.settled, "at": now.timestamp_millis() }).to_string());
+            write("town", &json!({ "houses": houses, "settled": self.settled, "snow": lock(&KAVRA.settings).season && kavra_core::season::snows(now.month(), now.day()), "at": now.timestamp_millis() }).to_string());
         }
     }
 }
@@ -111,6 +111,12 @@ pub fn looks() -> Value {
 pub fn keep(looks: &Value) -> bool {
     let text = looks.to_string();
     looks.is_object() && text.len() < 2_000_000 && write("city-look", &text)
+}
+
+/// The city in 3D is a page in the browser. What it shows stands behind the # of the address, and that part never leaves the browser.
+pub fn web(data: &str) -> bool {
+    let plain = (4..2000).contains(&data.len()) && data.bytes().all(|sign| sign.is_ascii_alphanumeric() || sign == b'-' || sign == b'_');
+    plain && shell::open(&format!("{}/city/#{data}", crate::phone::SHARED))
 }
 
 /// The picture of the city, drawn by the page.

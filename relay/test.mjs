@@ -118,4 +118,7 @@ const about2 = stage.message - 1; await tell(boss, { text: "Good idea", reply_to
 await tell(eve, { text: "Good idea", reply_to_message: { message_id: about2, text: "x" } }); say(!said.some(one => one.body.chat_id !== 33), "nobody else can write to people")
 await tell(eve, { text: "/bug It crashed" }); say(said.some(one => one.body.chat_id === 77 && one.body.text.includes("Hata bildirimi")), "a bug in one line"); say((await post("word", { text: "x" })).status === 400, "an empty word goes nowhere")
 
+// the city in 3D: plain files, with no way out of the page, and nothing else of this folder
+{ const city = await fetch(new URL("/city/", base)), heads = city.headers.get("Content-Security-Policy") ?? ""; say(city.status === 200 && (await city.text()).includes("page.js") && heads.includes("default-src 'none'") && !heads.includes("connect-src") && city.headers.get("Referrer-Policy") === "no-referrer", "the page of the city is there and may talk to nobody"); say((await fetch(new URL("/city/world.js", base))).status === 200 && !(await (await fetch(new URL("/relay.js", base))).text()).includes("BOT_KEY"), "with its files, and only those") }
+
 await end()

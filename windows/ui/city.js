@@ -15,7 +15,7 @@ const shapes = { house: L("House", "Ev"), block: L("Block", "Blok"), tower: L("T
 const roofs = { none: L("Plain", "Düz"), garden: L("Garden", "Bahçe"), mast: L("Mast", "Anten"), pool: L("Pool", "Havuz"), sign: L("Sign", "Tabela") }
 const walls = ["#6d5fa8", "#c46a6a", "#d9b48f", "#4f86a8", "#5b9a86", "#e6e2ef"], lights = ["#ffd58a", "#9fd0ff", "#ffa3c4", "#b6f0c0"]
 
-let houses = [], looks = { town: "", all: {} }, at = "", past = [], settled = true, ready = false
+let houses = [], looks = { town: "", all: {} }, at = "", past = [], settled = true, ready = false, snow = false
 const own = house => house.key === ""
 const look = house => looks.all[house.key]
 const title = house => look(house)?.name || (own(house) ? L("My home", "Benim evim") : house.name)
@@ -201,7 +201,7 @@ function all() {
 }
 async function consult(wish = null) {
   const now = await invoke("town", { wish }); if (!now?.houses) return
-  const same = JSON.stringify([now.houses, now.settled]) === JSON.stringify([houses, settled]); houses = now.houses; settled = now.settled
+  const same = JSON.stringify([now.houses, now.settled]) === JSON.stringify([houses, settled]); houses = now.houses; settled = now.settled; snow = !!now.snow
   if (settle()) keep(); else if (same && ready) return
   ready = true; all()
 }
@@ -216,6 +216,20 @@ const press = event => {
   const house = picked(), [x, y] = spot.dataset.lot.split(",").map(Number); change(() => Object.assign(look(house), { x, y }), L(`${title(house)} has moved.`, `${title(house)} taşındı.`))
 }
 $("map").onclick = press; $("map").onkeydown = event => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); press(event) } }
+
+/// The city in a few bytes, for its page in the browser: relay/web/city/page.js reads it. An address may not be too long for Windows, so names give way first.
+function pack(most = 24) {
+  const letters = new TextEncoder(), all = [1, (snow ? 1 : 0) | (turkish ? 2 : 0)], add = (text, most) => { let part = letters.encode(text); while (part.length > most) part = letters.encode(text = [...text].slice(0, -1).join("")); all.push(part.length, ...part) }
+  add(looks.town, 60); const seen = shown(), jobs = Math.min(65535, seen.reduce((sum, house) => sum + house.jobs, 0)); all.push(jobs & 255, jobs >> 8)
+  for (const house of seen.slice(0, 180)) {
+    const one = look(house), idle = !own(house) && !one.flag && Date.now() / 1000 - house.last > 14 * 86400, kind = (list, name) => Math.max(0, Object.keys(list).indexOf(name))
+    all.push(one.x << 4 | one.y, kind(shapes, one.shape) << 5 | kind(roofs, one.roof) << 2 | one.light & 3, (one.wall & 7) << 5 | Math.max(1, floors(house)) & 31, (one.flag ? 1 : 0) | (house.live === "work" || house.today > 0 ? 2 : 0) | (idle ? 4 : 0) | (own(house) ? 8 : 0) | ["", "work", "wait"].indexOf(house.live) << 4)
+    add(most ? title(house) : "", most)
+  }
+  const text = btoa(String.fromCharCode(...all)).replaceAll("+", "-").replaceAll("/", "_").replaceAll("=", ""); return text.length > 1900 && most ? pack(most > 8 ? 8 : 0) : text
+}
+$("deep").textContent = L("See it in 3D", "3D aç"); $("deep").title = L("Opens in your browser, which needs up to 400 MB for it", "Tarayıcında açılır, tarayıcı 400 MB'a kadar bellek kullanır")
+$("deep").onclick = async () => tell(await invoke("town_web", { data: pack() }) ? L("Your city opens in the browser.", "Şehrin tarayıcıda açılıyor.") : L("The browser did not open.", "Tarayıcı açılmadı."))
 
 /// A picture to share. The names of projects can be nobody's business, so they stay out unless the person wants them in.
 async function share(names) {

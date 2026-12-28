@@ -12,7 +12,7 @@ final class Relay: NSObject, URLSessionWebSocketDelegate {
     }
 
     /// Someone who runs a bot like it can put its address here: defaults write com.ramazan.kavra relay https://…
-    private static let shared = "https://mac-island.ndjdjdkddnndjdkd.workers.dev"
+    static let shared = "https://mac-island.ndjdjdkddnndjdkd.workers.dev"
 
     static var home: String? {
         let place = UserDefaults.standard.string(forKey: "relay") ?? shared

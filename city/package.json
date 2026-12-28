@@ -1,0 +1,8 @@
+{
+  "name": "kavra-city",
+  "private": true,
+  "type": "module",
+  "description": "Builds relay/web/city/three.js: the few parts of three.js that the city in 3D needs, in one file.",
+  "scripts": { "build": "esbuild three.mjs --bundle --minify --format=iife --global-name=THREE --target=safari17,chrome111 --legal-comments=inline --outfile=../relay/web/city/three.js" },
+  "devDependencies": { "esbuild": "0.25.12", "three": "0.188.0" }
+}

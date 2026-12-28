@@ -57,4 +57,4 @@ As far as the law allows, the developer is not liable for damage that comes from
 
 If these terms change in a way that matters, Kavra shows them again and asks you again. If you do not agree, quit Kavra and remove it. Disconnect your phone first, so that our server forgets it too.
 
-Questions: write `/feedback` to the bot or open an [issue](https://github.com/ramazandetseli/mac-island/issues).
+Questions: write `/feedback` to the bot or open an [issue](https://github.com/ramazandetseli/kavra/issues).

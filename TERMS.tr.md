@@ -57,4 +57,4 @@ Yasanın izin verdiği ölçüde, geliştiricisi Kavra'yı kullanmaktan doğan z
 
 Bu şartlar önemli bir şekilde değişirse Kavra onları yeniden gösterir ve yeniden sorar. Kabul etmiyorsan Kavra'yı kapat ve kaldır. Önce telefon bağlantısını kaldır ki sunucumuz da seni unutsun.
 
-Sorun varsa bota `/oneri` yaz ya da [issue](https://github.com/ramazandetseli/mac-island/issues) aç.
+Sorun varsa bota `/oneri` yaz ya da [issue](https://github.com/ramazandetseli/kavra/issues) aç.

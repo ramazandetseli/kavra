@@ -166,8 +166,8 @@ Kavra'da hesap yok. İnternete çıkan ya da özel bir şeye bakan her özellik 
 ## Kendin derlemek
 
 ```bash
-git clone https://github.com/ramazandetseli/mac-island
-cd mac-island/mac
+git clone https://github.com/ramazandetseli/kavra
+cd kavra/mac
 bash build.sh
 ```
 

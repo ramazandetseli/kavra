@@ -6,7 +6,7 @@
 
 **Yapay zeka araçların tek bakışta: MacBook'unun çentiğinde, Windows'unun çubuğunda ve telefonunda.**
 
-[Windows için indir](https://github.com/ramazandetseli/mac-island/releases/latest/download/Kavra-windows.exe) | [Mac için indir](https://github.com/ramazandetseli/mac-island/releases/latest/download/Kavra-mac.dmg)
+[Windows için indir](https://github.com/ramazandetseli/kavra/releases/latest/download/Kavra-windows.exe) | [Mac için indir](https://github.com/ramazandetseli/kavra/releases/latest/download/Kavra-mac.dmg)
 
 Ücretsiz, açık kaynak, hesap açmak yok.
 
@@ -65,17 +65,17 @@ Claude Code, Codex, Antigravity, Cursor gibi kod yazan bir yapay zeka mı kullan
 
 ### Windows'ta
 
-1. [Kavra-windows.exe](https://github.com/ramazandetseli/mac-island/releases/latest/download/Kavra-windows.exe) dosyasını indir ve aç.
+1. [Kavra-windows.exe](https://github.com/ramazandetseli/kavra/releases/latest/download/Kavra-windows.exe) dosyasını indir ve aç.
 2. Mavi bir pencere çıkar: "Windows kişisel bilgisayarınızı korudu". **Ek bilgi**'ye, sonra **Yine de çalıştır**'a bas.
 3. Kavra açılır, kısaca [şartlarını](TERMS.tr.md) gösterir ve nasıl duracağını sorar. Bunu sonra istediğin an değiştirirsin.
 
 ### Mac'te
 
-1. [Kavra-mac.dmg](https://github.com/ramazandetseli/mac-island/releases/latest/download/Kavra-mac.dmg) dosyasını indir ve aç.
+1. [Kavra-mac.dmg](https://github.com/ramazandetseli/kavra/releases/latest/download/Kavra-mac.dmg) dosyasını indir ve aç.
 2. Kavra'yı Uygulamalar klasörüne sürükle, oradan aç. Mac, uygulamayı doğrulayamadığını söyler.
 3. **Sistem Ayarları**, **Gizlilik ve Güvenlik** bölümünü aç. Aşağı in, **Yine de Aç**'a bas.
 
-**Neden uyarı çıkıyor?** O uyarıyı kaldıran sertifika her yıl para istiyor, Kavra ise ücretsiz. Sözümüze güvenmek zorunda değilsin: dosyalar bu sayfadaki koddan, [GitHub'da herkesin gözü önünde](https://github.com/ramazandetseli/mac-island/actions) hazırlanıyor.
+**Neden uyarı çıkıyor?** O uyarıyı kaldıran sertifika her yıl para istiyor, Kavra ise ücretsiz. Sözümüze güvenmek zorunda değilsin: dosyalar bu sayfadaki koddan, [GitHub'da herkesin gözü önünde](https://github.com/ramazandetseli/kavra/actions) hazırlanıyor.
 
 **Güncelleme.** Kavra saatte bir bakar. Yeni sürüm varsa en üstünde "Güncelleme var" yazar. Basarsın, gerisi kendiliğinden olur.
 
@@ -223,7 +223,7 @@ Seni neyin koruduğu, dürüstçe neyin korumadığı da [SECURITY.md](SECURITY.
 | **Windows çubuğu kayboldu** | Adaya sağ tıkla, **Windows çubuğuna dön**'e bas ya da Kavra'yı kapat. |
 | **Kavra'yı kaldırmak istiyorum** | Windows: **Ayarlar**, **Uygulamalar**, **Kavra**, **Kaldır**. Mac: **Claude Code'a çentikten cevap ver**'i kapat, Kavra'dan çık, Çöp Sepeti'ne sürükle. |
 
-Başka bir şey mi var? Bota `/oneri` yaz, ayarlardaki **Bize yaz** bölümünü kullan ya da [issue](https://github.com/ramazandetseli/mac-island/issues) aç.
+Başka bir şey mi var? Bota `/oneri` yaz, ayarlardaki **Bize yaz** bölümünü kullan ya da [issue](https://github.com/ramazandetseli/kavra/issues) aç.
 
 ## Geliştiriciler için
 

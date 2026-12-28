@@ -343,7 +343,7 @@ import SwiftUI
             }),
             ("clips", {
                 store.posing = true
-                for text in [L("Hi Ayşe, the meeting is moved to Tuesday at 14:00.", "Selam Ayşe, toplantı salı 14:00'e alındı."), "https://github.com/ramazandetseli/mac-island", "npm run build && npm test", "let total = price - discount"] { store.clips.add(text) }
+                for text in [L("Hi Ayşe, the meeting is moved to Tuesday at 14:00.", "Selam Ayşe, toplantı salı 14:00'e alındı."), "https://github.com/ramazandetseli/kavra", "npm run build && npm test", "let total = price - discount"] { store.clips.add(text) }
                 store.mode = .clips
             }),
             ("clips-asks", {

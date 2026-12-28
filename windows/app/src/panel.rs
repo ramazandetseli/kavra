@@ -415,7 +415,7 @@ impl Bar {
             self.paint.text(line, Area::new(left + 15.0, y, 530.0, tall), font(13.0, 400).wrap(), HINT);
             y += tall;
         }
-        let page = PathBuf::from(l("https://github.com/ramazandetseli/mac-island/blob/main/TERMS.md", "https://github.com/ramazandetseli/mac-island/blob/main/TERMS.tr.md"));
+        let page = PathBuf::from(l("https://github.com/ramazandetseli/kavra/blob/main/TERMS.md", "https://github.com/ramazandetseli/kavra/blob/main/TERMS.tr.md"));
         self.pills(left, area.y + area.h - 52.0, vec![("agree", l("I have read this and agree", "Okudum, kabul ediyorum"), Act::Agree), ("terms", l("Read all of it", "Tamamını oku"), Act::Open(page)), ("quit", l("Quit Kavra", "Kavra'yı kapat"), Act::Quit)]);
     }
 

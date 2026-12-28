@@ -641,7 +641,7 @@ private struct GeneralPage: View {
         Setting(title: L("Tour", "Tur"), note: nil) { Button(L("Show me around", "Tekrar göster"), action: store.startTour).buttonStyle(Pill(strong: false)) }
         Setting(title: L("Terms", "Şartlar"), note: nil) { Button(L("Read", "Oku"), action: store.readTerms).buttonStyle(Pill(strong: false)) }
         Setting(title: L("Kavra on GitHub", "GitHub'da Kavra"), note: nil) {
-            Button(L("Open", "Aç")) { NSWorkspace.shared.open(URL(string: "https://github.com/ramazandetseli/mac-island")!) }.buttonStyle(Pill(strong: false))
+            Button(L("Open", "Aç")) { NSWorkspace.shared.open(URL(string: "https://github.com/ramazandetseli/kavra")!) }.buttonStyle(Pill(strong: false))
         }
         Setting(title: L("Quit Kavra", "Kavra'yı kapat"), note: nil) { Button(L("Quit", "Kapat")) { NSApp.terminate(nil) }.buttonStyle(Pill(strong: false)) }
     }

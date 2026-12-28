@@ -18,14 +18,15 @@ struct Release: Equatable {
         (version, self.news, file, digest, forgets) = ("9.9.9", news, Self.place, "", true)
     }
 
-    private static let home = "https://github.com/ramazandetseli/mac-island/releases/download/"
-    static let place = URL(string: "https://api.github.com/repos/ramazandetseli/mac-island/releases/latest")!
+    /// The second is its name until December 2026.
+    private static let homes = ["kavra", "mac-island"].map { "https://github.com/ramazandetseli/\($0)/releases/download/" }
+    static let place = URL(string: "https://api.github.com/repos/ramazandetseli/kavra/releases/latest")!
 
     /// Only what lies in Kavra's own place on GitHub counts.
     init?(_ data: Data, turkish: Bool, near: Bool = false) {
         guard let raw = try? JSONSerialization.jsonObject(with: data) as? [String: Any], let tag = raw["tag_name"] as? String,
               let asset = (raw["assets"] as? [[String: Any]])?.first(where: { $0["name"] as? String == "Kavra-mac.dmg" }),
-              let link = (asset["browser_download_url"] as? String).flatMap({ $0.hasPrefix(Self.home) || near && $0.hasPrefix("http://127.0.0.1:") ? URL(string: $0) : nil }),
+              let link = (asset["browser_download_url"] as? String).flatMap({ link in Self.homes.contains(where: link.hasPrefix) || near && link.hasPrefix("http://127.0.0.1:") ? URL(string: link) : nil }),
               tag.range(of: "^v?[0-9]+\\.[0-9]+\\.[0-9]+$", options: .regularExpression) != nil,
               let digest = asset["digest"] as? String, digest.hasPrefix("sha256:"), digest.count == 71 else { return nil }
         version = tag.hasPrefix("v") ? String(tag.dropFirst()) : tag
@@ -297,7 +298,7 @@ extension Store {
             self.loading = nil
             self.change(.closed)
             switch trouble {
-            case .place: NSWorkspace.shared.open(URL(string: "https://github.com/ramazandetseli/mac-island/releases/latest")!)
+            case .place: NSWorkspace.shared.open(URL(string: "https://github.com/ramazandetseli/kavra/releases/latest")!)
             case .offline: self.show(.note(L("The download stopped. Try again later.", "İndirme yarıda kaldı. Sonra yeniden dene.")), for: 8)
             case .broken: self.show(.note(L("The new version did not pass the check, so I kept this one.", "Yeni sürüm kontrolden geçmedi, eskisini bıraktım.")), for: 8)
             }

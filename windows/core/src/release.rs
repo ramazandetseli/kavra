@@ -1,7 +1,9 @@
 //! A newer version on GitHub, with what is new in it.
 use serde_json::Value;
 
-const HOME: &str = "https://github.com/ramazandetseli/mac-island/releases/download/";
+const HOME: &str = "https://github.com/ramazandetseli/kavra/releases/download/";
+/// Its name until December 2026.
+const OLD: &str = "https://github.com/ramazandetseli/mac-island/releases/download/";
 
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Release {
@@ -18,7 +20,7 @@ impl Release {
         let raw: Value = serde_json::from_str(text).ok()?;
         let asset = raw["assets"].as_array()?.iter().find(|asset| asset["name"] == "Kavra-windows.exe")?;
         let digest = asset["digest"].as_str()?.strip_prefix("sha256:").filter(|digest| digest.len() == 64 && digest.chars().all(|one| one.is_ascii_hexdigit()))?;
-        let link = asset["browser_download_url"].as_str().filter(|link| link.starts_with(HOME) || near && link.starts_with("http://127.0.0.1:"))?;
+        let link = asset["browser_download_url"].as_str().filter(|link| link.starts_with(HOME) || link.starts_with(OLD) || near && link.starts_with("http://127.0.0.1:"))?;
         Some(Release {
             version: raw["tag_name"].as_str().map(|tag| tag.trim_start_matches('v')).filter(|version| numbers(version).is_some())?.into(),
             news: news(raw["body"].as_str().unwrap_or(""), turkish),
@@ -61,6 +63,7 @@ mod tests {
         assert!(english.newer("1.9.9") && !english.newer("1.10.0") && !english.newer("2.0.0") && !english.newer("odd"));
         assert!(Release::read(&text.replace(HOME, "https://github.com/somebody/else/"), false, true).is_none() && Release::read(&text.replace(HOME, "http://127.0.0.1:9/"), false, false).is_none());
         assert!(Release::read(&text.replace(HOME, "http://127.0.0.1:9/"), false, true).is_some() && Release::read(&text.replace("v1.10.0", "v1.10.0/../x"), false, false).is_none());
+        assert!(Release::read(&text.replace(HOME, OLD), false, false).is_some());
         assert!(Release::read("{}", false, false).is_none());
         assert!(Release::read(&text.replace("sha256:", ""), false, false).is_none());
         assert!(Release::read(&text.replace("sha256:AAAA", "sha256:..\\\\"), false, false).is_none() && Release::read(&text.replace(HOME, "-o "), false, false).is_none());

@@ -6,7 +6,7 @@
 
 **Your AI tools at a glance: in the notch of your MacBook, on the taskbar of your Windows PC, and on your phone.**
 
-[Download for Windows](https://github.com/ramazandetseli/mac-island/releases/latest/download/Kavra-windows.exe) | [Download for Mac](https://github.com/ramazandetseli/mac-island/releases/latest/download/Kavra-mac.dmg)
+[Download for Windows](https://github.com/ramazandetseli/kavra/releases/latest/download/Kavra-windows.exe) | [Download for Mac](https://github.com/ramazandetseli/kavra/releases/latest/download/Kavra-mac.dmg)
 
 Free, open source, no account.
 
@@ -65,17 +65,17 @@ Do you use Claude Code, Codex, Antigravity, Cursor or another AI tool that write
 
 ### On Windows
 
-1. Download [Kavra-windows.exe](https://github.com/ramazandetseli/mac-island/releases/latest/download/Kavra-windows.exe) and open it.
+1. Download [Kavra-windows.exe](https://github.com/ramazandetseli/kavra/releases/latest/download/Kavra-windows.exe) and open it.
 2. A blue window says "Windows protected your PC". Press **More info**, then **Run anyway**.
 3. Kavra opens, shows its [terms](TERMS.md) in short and asks how you want it. You can change that at any time.
 
 ### On a Mac
 
-1. Download [Kavra-mac.dmg](https://github.com/ramazandetseli/mac-island/releases/latest/download/Kavra-mac.dmg) and open it.
+1. Download [Kavra-mac.dmg](https://github.com/ramazandetseli/kavra/releases/latest/download/Kavra-mac.dmg) and open it.
 2. Drag Kavra onto the Applications folder, then open it from there. The Mac says that it cannot check it.
 3. Open **System Settings**, **Privacy & Security**. Scroll down and press **Open Anyway**.
 
-**Why the warning?** A certificate that makes it go away costs money every year, and Kavra is free. You do not have to take our word: the files are built [on GitHub, in the open](https://github.com/ramazandetseli/mac-island/actions), from the code on this page.
+**Why the warning?** A certificate that makes it go away costs money every year, and Kavra is free. You do not have to take our word: the files are built [on GitHub, in the open](https://github.com/ramazandetseli/kavra/actions), from the code on this page.
 
 **Updates.** Kavra looks every hour. When there is a new version, "Update" stands at its top. Press it and the rest happens by itself.
 
@@ -223,7 +223,7 @@ What protects you, and honestly also what does not, is in [SECURITY.md](SECURITY
 | **The Windows taskbar is gone** | Right-click the island and press **Go back to the Windows taskbar**, or close Kavra. |
 | **I want to remove Kavra** | Windows: **Settings**, **Apps**, **Kavra**, **Uninstall**. Mac: turn off **Answer Claude Code from the notch**, quit Kavra and drag it to the Trash. |
 
-Something else? Write `/feedback` to the bot, use **Write to us** in the settings, or open an [issue](https://github.com/ramazandetseli/mac-island/issues).
+Something else? Write `/feedback` to the bot, use **Write to us** in the settings, or open an [issue](https://github.com/ramazandetseli/kavra/issues).
 
 ## For developers
 

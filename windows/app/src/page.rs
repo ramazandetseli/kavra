@@ -83,13 +83,13 @@ fn pin(known: State<Known>, key: String, on: bool) {
 #[tauri::command(async)]
 fn site() {
     shell::com();
-    shell::open("https://github.com/ramazandetseli/mac-island");
+    shell::open("https://github.com/ramazandetseli/kavra");
 }
 
 #[tauri::command]
 fn terms() {
     shell::com();
-    shell::open(&crate::words::l("https://github.com/ramazandetseli/mac-island/blob/main/TERMS.md", "https://github.com/ramazandetseli/mac-island/blob/main/TERMS.tr.md"));
+    shell::open(&crate::words::l("https://github.com/ramazandetseli/kavra/blob/main/TERMS.md", "https://github.com/ramazandetseli/kavra/blob/main/TERMS.tr.md"));
 }
 
 /// Says whether there is a newer version. The bar shows what is new in it.

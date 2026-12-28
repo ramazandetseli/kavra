@@ -215,7 +215,7 @@ export class Person extends DurableObject {
     const all = await this.all()
     if (!all.length) {
       await this.ctx.storage.deleteAll()
-      return answer({ text: say(guess(from), "This chat has no computer yet. Install Kavra, open its phone page and press Connect: github.com/ramazandetseli/mac-island", "Bu sohbete bağlı bilgisayar yok. Kavra'yı kur, telefon bölümünü aç ve Bağla'ya bas: github.com/ramazandetseli/mac-island"), link_preview_options: { is_disabled: true } })
+      return answer({ text: say(guess(from), "This chat has no computer yet. Install Kavra, open its phone page and press Connect: github.com/ramazandetseli/kavra", "Bu sohbete bağlı bilgisayar yok. Kavra'yı kur, telefon bölümünü aç ve Bağla'ya bas: github.com/ramazandetseli/kavra"), link_preview_options: { is_disabled: true } })
     }
     let current = await this.ctx.storage.get("current"), language = await this.speaks(guess(from))
     const chosen = () => all.find(one => one.slot === current) ?? all[0]
@@ -275,7 +275,7 @@ export class Person extends DurableObject {
       const told = await this.ctx.storage.get("told") ?? {}
       if (Date.now() - (told[target.room] ?? 0) > 6 * 60 * MINUTES) {
         await this.ctx.storage.put("told", { ...told, [target.room]: Date.now() })
-        await answer({ text: say(language, `Kavra on ${target.name} is an older version, so some buttons and the language do not work there. Update it on that computer: github.com/ramazandetseli/mac-island/releases/latest`, `${target.name} üzerindeki Kavra eski sürüm. Bu yüzden bazı düğmeler ve dil orada çalışmaz. O bilgisayarda güncelle: github.com/ramazandetseli/mac-island/releases/latest`), link_preview_options: { is_disabled: true } })
+        await answer({ text: say(language, `Kavra on ${target.name} is an older version, so some buttons and the language do not work there. Update it on that computer: github.com/ramazandetseli/kavra/releases/latest`, `${target.name} üzerindeki Kavra eski sürüm. Bu yüzden bazı düğmeler ve dil orada çalışmaz. O bilgisayarda güncelle: github.com/ramazandetseli/kavra/releases/latest`), link_preview_options: { is_disabled: true } })
       }
     }
     const sent = [message.document, message.voice, message.audio, message.video, ...message.photo ?? []].map(one => one?.file_id).filter(Boolean)
@@ -428,10 +428,10 @@ async function hook(request, env) {
 // What people see before they press Start.
 const profile = {
   name: "Kavra",
-  short: ["Follow your AI coding tools from your phone. Free and open source: github.com/ramazandetseli/mac-island", "Yapay zeka araçlarını telefonundan takip et. Ücretsiz, açık kaynak: github.com/ramazandetseli/mac-island"],
+  short: ["Follow your AI coding tools from your phone. Free and open source: github.com/ramazandetseli/kavra", "Yapay zeka araçlarını telefonundan takip et. Ücretsiz, açık kaynak: github.com/ramazandetseli/kavra"],
   long: [
-    "Kavra lives in your MacBook's notch and on your Windows taskbar. Here it tells you when Claude or another AI tool finishes a job and when a limit runs low, and shows your week.\n\nYou only ever reach your own computer.\n\nTo connect: open Kavra on the computer, go to its phone page, press Connect and scan the code.\n\nNo Kavra yet? github.com/ramazandetseli/mac-island",
-    "Kavra, MacBook'unun çentiğinde ve Windows çubuğunda yaşar. Burada Claude ya da başka bir yapay zeka aracı işini bitirince ve limitin azalınca haber verir, haftalık karneni gösterir.\n\nSadece kendi bilgisayarına ulaşırsın.\n\nBağlamak için: bilgisayarda Kavra'yı aç, telefon bölümüne gir, Bağla'ya bas, kodu okut.\n\nKavra yok mu? github.com/ramazandetseli/mac-island",
+    "Kavra lives in your MacBook's notch and on your Windows taskbar. Here it tells you when Claude or another AI tool finishes a job and when a limit runs low, and shows your week.\n\nYou only ever reach your own computer.\n\nTo connect: open Kavra on the computer, go to its phone page, press Connect and scan the code.\n\nNo Kavra yet? github.com/ramazandetseli/kavra",
+    "Kavra, MacBook'unun çentiğinde ve Windows çubuğunda yaşar. Burada Claude ya da başka bir yapay zeka aracı işini bitirince ve limitin azalınca haber verir, haftalık karneni gösterir.\n\nSadece kendi bilgisayarına ulaşırsın.\n\nBağlamak için: bilgisayarda Kavra'yı aç, telefon bölümüne gir, Bağla'ya bas, kodu okut.\n\nKavra yok mu? github.com/ramazandetseli/kavra",
   ],
 }
 

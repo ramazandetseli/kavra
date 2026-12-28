@@ -12,7 +12,7 @@ use windows::Win32::Foundation::{LPARAM, WPARAM};
 use windows::Win32::UI::WindowsAndMessaging::{FindWindowW, PostMessageW, WM_CLOSE};
 use windows::Win32::Security::Cryptography::{BCryptHash, BCRYPT_SHA256_ALG_HANDLE};
 
-const PLACE: &str = "https://api.github.com/repos/ramazandetseli/mac-island/releases/latest";
+const PLACE: &str = "https://api.github.com/repos/ramazandetseli/kavra/releases/latest";
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");
 
 #[derive(Clone, Debug, Default, PartialEq)]

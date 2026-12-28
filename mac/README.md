@@ -28,13 +28,13 @@ Lip commands, whisper control and head gestures are experimental.
 
 ## Install
 
-You need macOS 14 or later, and Claude Code, Codex or Gemini CLI signed in. Download **Kavra-mac.dmg** from the [latest release](https://github.com/ramazandetseli/mac-island/releases/latest); the [main page](../README.md#install) shows how to open it the first time.
+You need macOS 14 or later, and Claude Code, Codex or Gemini CLI signed in. Download **Kavra-mac.dmg** from the [latest release](https://github.com/ramazandetseli/kavra/releases/latest); the [main page](../README.md#install) shows how to open it the first time.
 
 To build it yourself you need Xcode or its Command Line Tools (`xcode-select --install`):
 
 ```bash
-git clone https://github.com/ramazandetseli/mac-island
-cd mac-island/mac
+git clone https://github.com/ramazandetseli/kavra
+cd kavra/mac
 bash build.sh
 ```
 

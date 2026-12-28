@@ -195,7 +195,7 @@ extension Store {
     }
 
     func readTerms() {
-        NSWorkspace.shared.open(URL(string: "https://github.com/ramazandetseli/mac-island/blob/main/" + L("TERMS.md", "TERMS.tr.md"))!)
+        NSWorkspace.shared.open(URL(string: "https://github.com/ramazandetseli/kavra/blob/main/" + L("TERMS.md", "TERMS.tr.md"))!)
     }
 
     func endTour() {

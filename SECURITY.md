@@ -25,7 +25,7 @@ Kavra can show your screen to your phone and start jobs on your computer. So thi
 - These warnings and the stop for commands that delete are a safety net and no wall. Somebody who wants to can write a command that gets through, so read what you allow. On Windows, jobs do not run in a sandbox as they do on the Mac.
 - Kavra is not signed with a paid certificate, so Windows and macOS warn when you open it for the first time.
 
-**Found something?** Please open an [issue](https://github.com/ramazandetseli/mac-island/issues/new) that only says that you did, without the details, and we find a private way to talk.
+**Found something?** Please open an [issue](https://github.com/ramazandetseli/kavra/issues/new) that only says that you did, without the details, and we find a private way to talk.
 
 # Güvenlik
 
@@ -52,4 +52,4 @@ Kavra ekranını telefonuna gösterebilir ve bilgisayarında iş başlatabilir. 
 - Bu uyarılar ve silen komutları durdurmak bir emniyet ağıdır, duvar değildir. Uğraşan biri bunu aşan bir komut yazabilir, o yüzden izin verdiğini oku. Windows'ta işler, Mac'teki gibi korumalı alanda çalışmaz.
 - Kavra ücretli bir sertifikayla imzalı değil. Bu yüzden Windows ve macOS ilk açılışta uyarır.
 
-**Bir açık mı buldun?** Ayrıntıya girmeden, sadece bir açık bulduğunu söyleyen bir [issue](https://github.com/ramazandetseli/mac-island/issues/new) aç. Gerisini özelden konuşuruz.
+**Bir açık mı buldun?** Ayrıntıya girmeden, sadece bir açık bulduğunu söyleyen bir [issue](https://github.com/ramazandetseli/kavra/issues/new) aç. Gerisini özelden konuşuruz.

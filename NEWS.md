@@ -2,19 +2,19 @@
 
 ## English
 
-- Your city is now in 3D: houses with windows, balconies and tiled roofs, a sea that mirrors them, streets with cars, and cranes where an AI works.
+- Your city can now be seen in 3D: houses with windows, balconies and tiled roofs, a sea that mirrors them, streets with cars, and cranes where an AI works.
 - The light follows your clock. In the evening the windows and street lamps come on, there is mist over the water, and it snows around New Year.
 - Drag to go around the city and turn the wheel to come closer. A click on a house chooses it, a click on an empty lot moves it there.
 - The city draws only while you look at it. When you go to another window it stops at once, and after 20 seconds it closes by itself and gives the memory back.
-- Without a graphics card it stays a simple drawing. You can switch between the two at the top.
+- The city opens in 2D. 3D is for those who want it, because it takes about twice the memory: switch it on in the settings or at the top of the city.
 
 ## Türkçe
 
-- Şehrin artık 3D: pencereli, balkonlu, kiremit çatılı evler, onları yansıtan deniz, arabalı sokaklar ve yapay zeka çalışan yerde vinçler.
+- Şehrini artık 3D görebilirsin: pencereli, balkonlu, kiremit çatılı evler, onları yansıtan deniz, arabalı sokaklar ve yapay zeka çalışan yerde vinçler.
 - Işık saatine uyar. Akşam pencereler ve sokak lambaları yanar, suyun üstüne sis iner, yılbaşında kar yağar.
 - Sürükleyince şehrin etrafında dönersin, tekerlekle yaklaşırsın. Eve tıklayınca seçilir, boş arsaya tıklayınca oraya taşınır.
 - Şehir sadece sen bakarken çizilir. Başka pencereye geçince hemen durur, 20 saniye sonra kendiliğinden kapanır ve belleği geri verir.
-- Ekran kartı olmayan bilgisayarda sade çizim olarak kalır. İkisi arasında üstteki düğmeyle geçersin.
+- Şehir 2D açılır. 3D yaklaşık iki kat bellek kullandığı için isteyen açar: ayarlardan ya da şehrin üstündeki düğmeden.
 
 # 0.39.0
 

@@ -61,6 +61,8 @@ pub struct Settings {
     pub market: bool,
     /// Snow around New Year.
     pub season: bool,
+    /// The city in 3D. It takes twice the memory, so only who wants it has it.
+    pub deep: bool,
     /// Kavra takes the place of the Windows taskbar. Otherwise it is only an island on it.
     pub taskbar: bool,
     pub autostart: bool,
@@ -115,6 +117,7 @@ impl Default for Settings {
             door: false,
             market: false,
             season: true,
+            deep: false,
             taskbar: false,
             autostart: false,
             welcome: true,
@@ -217,6 +220,7 @@ impl Settings {
             "door" => &mut self.door,
             "market" => &mut self.market,
             "season" => &mut self.season,
+            "deep" => &mut self.deep,
             "updates" => &mut self.updates,
             "autostart" => &mut self.autostart,
             _ => return None,

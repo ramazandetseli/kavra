@@ -62,6 +62,10 @@ final class Store: ObservableObject {
     var measureCrowd: () -> Void = {}
     @Published var release: Release?
     @Published var ownBot = false
+    /// The city in 3D. It takes twice the memory, so only who wants it has it.
+    @Published var deep = UserDefaults.standard.bool(forKey: "deep") {
+        didSet { UserDefaults.standard.set(deep, forKey: "deep") }
+    }
     @Published var season = UserDefaults.standard.object(forKey: "season") as? Bool ?? true {
         didSet { UserDefaults.standard.set(season, forKey: "season") }
     }

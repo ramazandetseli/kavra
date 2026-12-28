@@ -249,21 +249,22 @@ $("place").onclick = event => { if (event.target !== $("world")) press(event) };
   canvas.onkeydown = event => { const way = { ArrowLeft: [-30, 0], ArrowRight: [30, 0], ArrowUp: [0, 24], ArrowDown: [0, -24] }[event.key], near = { "+": .88, "=": .88, "-": 1.14 }[event.key]; if (!world || !way && !near) return; event.preventDefault(); if (way) world.turn(...way); else world.zoom(near); hang() }
 }
 
-/// Brings in the three dimensions. Without a graphics card, or if the person likes it better, the city stays a drawing.
+/// Brings in the three dimensions, for those who want them. Otherwise the city is a drawing, which is much lighter.
 const script = async file => { const one = document.createElement("script"); if (mac) one.textContent = await invoke("town_script", { file }); else { one.src = file; one.async = false } const there = mac ? null : new Promise((good, bad) => { one.onload = good; one.onerror = () => bad(new Error(file)) }); document.head.append(one); await there }
-async function rise(soft) {
+async function rise() {
   choosing = true; $("view").disabled = true; tell(L("The city is being built…", "Şehir kuruluyor…"))
   try {
     if (!window.CityWorld) for (const file of ["three.js", "city-parts.js", "city-3d.js"]) await script(file)
-    $("world").hidden = false; world = await window.CityWorld($("world"), { soft, copy: !!mac }); window.kavraCity = world; world?.follow(hang)
+    $("world").hidden = false; world = await window.CityWorld($("world"), { copy: !!mac }); window.kavraCity = world; world?.follow(hang)
   } catch (trouble) { console.error(trouble); world = null }
   if (!world) renew()
-  choosing = false; $("view").disabled = false; dress(); tell(world || !soft ? "" : L("This computer cannot draw it in 3D.", "Bu bilgisayar şehri 3D çizemiyor.")); if (ready) all()
+  choosing = false; $("view").disabled = false; dress(); tell(world ? "" : L("This computer cannot draw it in 3D.", "Bu bilgisayar şehri 3D çizemiyor.")); if (ready) all()
 }
 function dress() {
   $("map").toggleAttribute("hidden", !!world); $("world").hidden = !world; if (world) $("map").replaceChildren(); else { $("signs").replaceChildren(); $("list").replaceChildren() }
   $("note").textContent = L(`This window needs about ${world ? 300 : 150} MB of memory. When you go to another window it stops at once, and closes by itself after 20 seconds.`, `Bu pencere yaklaşık ${world ? 300 : 150} MB bellek kullanır. Başka pencereye geçince hemen durur, 20 saniye sonra kendiliğinden kapanır.`)
-  $("view").textContent = world ? L("Simple view", "Sade görünüm") : L("3D view", "3D görünüm")
+  $("view").textContent = world ? L("2D view", "2D görünüm") : L("3D view", "3D görünüm")
+  $("view").title = world ? L("About 150 MB of memory", "Yaklaşık 150 MB bellek") : L("Takes about 300 MB of memory", "Yaklaşık 300 MB bellek kullanır")
 }
 /// A canvas that has been drawn on once is of no use for a new start.
 function renew() {
@@ -273,7 +274,7 @@ function renew() {
 function flatten() { world?.end(); world = null; renew(); dress(); if (ready) all() }
 const lost = () => { if (world) flatten() }
 $("world").addEventListener("webglcontextlost", lost); $("world").setAttribute("aria-label", L("Your city. Drag or use the arrow keys to go around it, plus and minus to come closer.", "Şehrin. Sürükleyerek ya da ok tuşlarıyla etrafında dönersin, artı ve eksiyle yaklaşırsın."))
-$("view").onclick = () => { if (world) { looks.plain = true; keep(); flatten() } else { delete looks.plain; keep(); rise(true) } }
+$("view").onclick = () => { const on = !world; invoke("town_deep", { on }); if (on) rise(); else flatten() }
 
 /// A picture to share. The names of projects can be nobody's business, so they stay out unless the person wants them in.
 async function share(names) {
@@ -297,7 +298,7 @@ $("share").onclick = () => {
   document.body.append(dialog); dialog.showModal()
 }
 document.oncontextmenu = event => event.preventDefault()
-invoke("town_looks").then(kept => { if (kept?.all) looks = { town: "", ...kept }; $("town").value = looks.town; dress(); panel(); if (looks.plain) choosing = false; else rise(false); consult() })
+Promise.all([invoke("town_looks"), invoke("town_deep")]).then(([kept, deep]) => { if (kept?.all) looks = { town: "", ...kept }; $("town").value = looks.town; dress(); panel(); if (deep) rise(); else choosing = false; consult() })
 setInterval(() => { if (document.visibilityState === "visible") consult() }, 4000)
 setInterval(() => { if (ready && document.visibilityState === "visible") draw() }, 300000)
 }

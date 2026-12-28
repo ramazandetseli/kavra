@@ -1,14 +1,13 @@
 // The city in three dimensions. The houses are put together from the parts that city/parts.py models in Blender; every part is drawn once for all
 // of its copies. The light, the windows, the fog and the smoke are worked out here, on the graphics card, and only while the window is in front.
 "use strict"
-window.CityWorld = async (front, { soft = false, copy = false } = {}) => {
+window.CityWorld = async (front, { copy = false } = {}) => {
 // Not every Mac puts such a canvas on the screen. There it is drawn out of sight, and each picture is copied to a plain one.
 const canvas = copy ? document.createElement("canvas") : front, page = copy ? front.getContext("2d", { alpha: false }) : null
 if (copy) canvas.addEventListener("webglcontextlost", () => front.dispatchEvent(new Event("webglcontextlost")))
-const context = canvas.getContext("webgl2", { antialias: false, alpha: false, powerPreference: "low-power", failIfMajorPerformanceCaveat: !soft })
+const context = canvas.getContext("webgl2", { antialias: false, alpha: false, powerPreference: "low-power" })
 if (!context) return null
-// Drawn by the processor instead of a graphics card it would only warm the computer.
-const card = context.getExtension("WEBGL_debug_renderer_info"); if (!soft && card && /swiftshader|llvmpipe|basic render|software/i.test(context.getParameter(card.UNMASKED_RENDERER_WEBGL))) { context.getExtension("WEBGL_lose_context")?.loseContext(); return null }
+const card = context.getExtension("WEBGL_debug_renderer_info")
 const { parts, reliefs, maps, data } = window.cityParts, T = window.THREE, F = .17
 const seeded = text => { let seed = 7; for (const sign of text) seed = Math.imul(seed ^ sign.charCodeAt(), 16777619) >>> 0; return () => (seed = Math.imul(seed ^ seed >>> 15, 2246822519) + 0x9e3779b9 >>> 0, (seed ^ seed >>> 13) >>> 0) / 4294967296 }
 const clamp = (value, low = 0, high = 1) => Math.max(low, Math.min(high, value)), mix = (a, b, part) => a + (b - a) * part, soften = value => value * value * (3 - 2 * value)

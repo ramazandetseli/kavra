@@ -279,6 +279,9 @@ final class TownWindow: NSObject, NSWindowDelegate, WKScriptMessageHandlerWithRe
                 let answer = (try? JSONEncoder().encode(about)).flatMap { try? JSONSerialization.jsonObject(with: $0) }
                 DispatchQueue.main.async { replyHandler(answer, nil) }
             }
+        case "town_deep":
+            if let on = body["on"] as? Bool { store.deep = on }
+            replyHandler(store.deep, nil)
         case "town_script":
             // The three dimensions are big, so they are only read when they are needed.
             let file = body["file"] as? String ?? ""

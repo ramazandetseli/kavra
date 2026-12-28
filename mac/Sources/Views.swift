@@ -998,13 +998,13 @@ struct Pill: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .font(.system(size: 12, weight: .semibold))
-            .foregroundStyle(strong ? Color.black : Color.light)
+            .foregroundStyle(!enabled ? Color.light.opacity(0.62) : strong ? Color.black : Color.light)
             .lineLimit(1)
             .fixedSize()
             .padding(.horizontal, 12)
             .frame(height: 26)
-            .background(Capsule().fill(strong ? Color.light : Color.light.opacity(0.13)))
-            .opacity(!enabled ? 0.4 : configuration.isPressed ? 0.7 : 1)
+            .background(Capsule().fill(strong && enabled ? Color.light : Color.light.opacity(enabled ? 0.13 : 0.09)))
+            .opacity(configuration.isPressed ? 0.7 : 1)
             .contentShape(Capsule())
     }
 }

@@ -7,6 +7,7 @@
 - Rest the mouse at the top edge and it opens: music buttons, Wi-Fi, sound, notifications and the calendar. It can stand in the middle, at the right, or be off.
 - When you start or unlock the computer, Kavra greets you once in the morning, at noon, in the evening and at night. It says what you finished, and one click goes on with your last project.
 - The window of the city gives its memory back: when you go to another window, it closes by itself after 20 seconds.
+- Easier to read: every house in the city shows its name, and buttons that cannot be pressed yet are no longer almost invisible.
 
 ## Türkçe
 
@@ -15,6 +16,7 @@
 - Fareyi üst kenarda biraz beklet, açılsın: müzik düğmeleri, Wi-Fi, ses, bildirimler ve takvim. Ortada ya da sağda durabilir, istersen kapatırsın.
 - Bilgisayarı açınca ya da kilidini kaldırınca Kavra seni sabah, öğle, akşam ve gece birer kez karşılar. Ne bitirdiğini söyler, tek tıkla son projene devam edersin.
 - Şehir penceresi belleği geri veriyor: başka pencereye geçince 20 saniye sonra kendiliğinden kapanıyor.
+- Yazılar daha rahat okunuyor: şehirde her evin adı görünüyor, henüz basılamayan düğmeler artık silik değil.
 
 # 0.39.0
 

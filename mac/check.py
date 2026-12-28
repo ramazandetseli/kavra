@@ -123,7 +123,9 @@ data, desk = image.read_bytes(), out.parent / "update"
 shutil.rmtree(desk, ignore_errors=True); desk.mkdir(); mount = desk / "image"; mount.mkdir()
 subprocess.run(["hdiutil", "attach", image, "-nobrowse", "-readonly", "-mountpoint", mount], check=True, stdout=subprocess.DEVNULL)
 old = desk / "Kavra.app"; subprocess.run(["ditto", mount / "Kavra.app", old], check=True); subprocess.run(["hdiutil", "detach", mount, "-force"], check=True, stdout=subprocess.DEVNULL); mount.rmdir()
-def version(): return plistlib.loads((old / "Contents/Info.plist").read_bytes())["CFBundleShortVersionString"]
+def version():  # For a moment, between the old one and the new one, there is none.
+    try: return plistlib.loads((old / "Contents/Info.plist").read_bytes())["CFBundleShortVersionString"]
+    except FileNotFoundError: return ""
 new, about = version(), plistlib.loads((old / "Contents/Info.plist").read_bytes()); about["CFBundleShortVersionString"] = "0.0.1"
 (old / "Contents/Info.plist").write_bytes(plistlib.dumps(about)); subprocess.run(["codesign", "--force", "--sign", "-", old], check=True)
 right, there = [False], [False]

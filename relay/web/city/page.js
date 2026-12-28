@@ -40,13 +40,23 @@ const hour = () => { const now = new Date(); return now.getHours() + now.getMinu
 const script = file => new Promise((good, bad) => { const one = document.createElement("script"); one.src = file; one.onload = good; one.onerror = () => bad(Error(file)); document.head.append(one) })
 let chosen = null, world = null
 const draw = () => world.set({ size: side(), hour: hour(), snow: city.snow, chosen, houses: city.houses.map(house => ({ ...house })) })
-function hang() { const sign = $("signs").firstChild, at = sign && world.spot(chosen); if (at) sign.style.transform = `translate(${at[0].toFixed(1)}px, ${at[1].toFixed(1)}px) translate(-50%, 20%)` }
-function choose(key) { chosen = key; const house = city.houses.find(house => house.key === key); $("signs").replaceChildren(); if (house?.name) { const sign = document.createElement("span"); sign.textContent = house.name; $("signs").append(sign) } draw(); hang() }
+/// Every house says its name: the chosen one first, then the nearest, and none covers another.
+const signs = city.houses.filter(house => house.name && !house.own).map(house => { const sign = document.createElement("span"); sign.textContent = house.name; $("signs").append(sign); return { house, sign, wide: 0 } })
+function hang() {
+  const taken = [], all = []
+  for (const one of signs) { const at = world.spot(one.house.key); one.wide ||= one.sign.offsetWidth; if (at) all.push([one, ...at]); else one.sign.style.visibility = "hidden" }
+  all.sort((a, b) => (b[0].house.key === chosen) - (a[0].house.key === chosen) || b[2] - a[2])
+  for (const [one, x, y] of all) {
+    const free = !taken.some(([left, high, wide]) => Math.abs(left - x) < (wide + one.wide) / 2 + 4 && Math.abs(high - y) < 30); if (free) taken.push([x, y, one.wide])
+    one.sign.style.visibility = free ? "visible" : "hidden"; one.sign.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) translate(-50%, 20%)`
+  }
+}
+function choose(key) { chosen = key; for (const { house, sign } of signs) sign.className = house.key === key ? "chosen" : ""; draw(); hang() }
 
 async function begin() {
   for (const file of ["three.js", "parts.js", "world.js"]) await script(file)
   world = await window.CityWorld($("world")); if (!world) throw Error("no graphics")
-  window.kavraCity = world; world.follow(hang); draw(); $("told").textContent = ""
+  window.kavraCity = world; world.follow(hang); draw(); hang(); $("told").textContent = ""
   setInterval(() => { if (document.visibilityState === "visible") draw() }, 300_000)
   const canvas = $("world"); let from = null
   canvas.addEventListener("webglcontextlost", () => { $("told").textContent = L("The graphics card has let go of the city. Load the page again.", "Ekran kartı şehri bıraktı. Sayfayı yenile.") })

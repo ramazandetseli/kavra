@@ -69,6 +69,8 @@ function box(x0, y0, x1, y1, z, levels, paint, dice, lit) {
   return flat([left(0, 0), left(1, 0), left(1, high), left(0, high)], paint.left) + flat([right(0, 0), right(1, 0), right(1, high), right(0, high)], paint.right) + flat([point(x0, y0, z + high), point(x1, y0, z + high), point(x1, y1, z + high), point(x0, y1, z + high)], paint.top)
     + (off && node("path", { d: off, fill: paint.glass })) + (on && node("path", { d: on, fill: paint.glow }))
 }
+/// Where the signs on the roofs are, so that no name covers them.
+let plates = []
 function build(one, levels, sky, about = {}) {
   const wall = walls[one.wall] ?? walls[0], { x, y } = one, dice = seeded(about.key ?? "x"), lit = about.asleep ? .03 : sky.lit
   const paint = { left: dark(mix(wall, "#1b1440", .28), sky), right: dark(mix(wall, "#1b1440", .5), sky), top: dark(mix(wall, "#ffffff", .14), sky), glass: mix("#a9cbe2", "#17132e", .25 + sky.night * .6), glow: lights[one.light] ?? lights[0] }
@@ -95,7 +97,7 @@ function build(one, levels, sky, about = {}) {
   if (one.shape !== "house" && one.roof === "pool") art += bed(.1, mix("#52c5e8", "#2b6fae", sky.night))
   if (one.roof === "mast" && !one.flag) { art += line(`M${cx} ${cy}V${cy - 46}M${cx - 8} ${cy - 20}H${cx + 8}M${cx - 5} ${cy - 32}H${cx + 5}`, dark("#e8e4f2", sky), 2.4) + node("circle", { cx, cy: cy - 47, r: 3.6, fill: "#ff6b6b" }); end += 50 }
   if (one.roof === "sign") {
-    const words = about.name.length > 17 ? about.name.slice(0, 16) + "…" : about.name, size = Math.max(46, words.length * 8 + 20)
+    const words = about.name.length > 17 ? about.name.slice(0, 16) + "…" : about.name, size = Math.max(46, words.length * 8 + 20); plates.push([cx, cy - 33, size])
     art += line(`M${cx - size / 3} ${cy}v-14M${cx + size / 3} ${cy}v-14`, paint.right, 3) + node("rect", { x: cx - size / 2, y: cy - 36, width: size, height: 23, rx: 5, fill: "#17112e", stroke: paint.glow, "stroke-width": 1.6 })
       + (about.secret ? node("rect", { x: cx - size / 2 + 9, y: cy - 27, width: size - 18, height: 5, rx: 2.5, fill: paint.glow }) : node("text", { x: cx, y: cy - 20, "text-anchor": "middle", "font-size": 14, "font-weight": 600, fill: paint.glow }, safe(words))); end += 37
   }
@@ -113,6 +115,7 @@ function build(one, levels, sky, about = {}) {
 }
 function hour() { const now = new Date(); return now.getHours() + now.getMinutes() / 60 }
 function paint(picture = null) {
+  plates = []
   const size = side(), now = hour(), night = Math.max(0, Math.min(1, now < 12 ? (8.5 - now) / 3 : (now - 16.5) / 3)), dusk = Math.max(0, 1 - Math.abs(now - 18) / 2.2, 1 - Math.abs(now - 7) / 1.8), sky = { night, lit: .14 + night * .54 }
   const width = size * wide + 132, height = size * tall + 262, sea = 330; middle = width / 2
   const shade = colour => mix(colour, "#120e28", night * .7), up = mix(mix("#5fa8dc", "#0f1130", night), "#51417f", dusk * .6), low = mix(mix("#cfe6f2", "#2b2358", night), "#ff9f7a", dusk * .85)
@@ -145,7 +148,15 @@ function paint(picture = null) {
     const asleep = !own(house) && !one.flag && Date.now() / 1000 - house.last > 14 * 86400
     art += node("g", picture ? {} : { "data-house": safe(house.key), tabindex: 0, role: "button", "aria-label": safe(title(house)) }, ring + build(one, floors(house), sky, { key: house.key || "own", name: title(house), secret: picture && !picture.names, live: picture ? "" : house.live, crane: house.live === "work" || house.today > 0, asleep }))
   }
-  if (!picture && chosen) { const one = look(chosen), [px, py] = point(one.x + .5, one.y + 1.02), words = title(chosen), size = Math.min(220, words.length * 9.6 + 28); art += node("g", { "pointer-events": "none" }, node("rect", { x: px - size / 2 - 28, y: py - 2, width: size, height: 29, rx: 14.5, fill: "#fff" }) + node("text", { x: px - 28, y: py + 18, "text-anchor": "middle", "font-size": 16, "font-weight": 600, fill: "#1b1633" }, safe(words))) }
+  // Every house says its name. The chosen one first, then the nearest, and none covers another.
+  if (!picture) {
+    const taken = [...plates], signs = shown().filter(house => house === chosen || (!own(house) && look(house).roof !== "sign")).sort((a, b) => (b === chosen) - (a === chosen) || look(b).x + look(b).y - look(a).x - look(a).y)
+    for (const house of signs) {
+      const one = look(house), [px, py] = point(one.x + .5, one.y + 1.02), full = title(house), words = full.length > 22 ? full.slice(0, 21) + "…" : full, wide = words.length * 9.1 + 26, x = px, first = house === chosen
+      const y = [py, py + 31, py - 31].find(y => first || !taken.some(([at, high, long]) => Math.abs(at - x) < (long + wide) / 2 + 4 && Math.abs(high - y) < 31)); if (y === undefined) continue
+      taken.push([x, y, wide]); art += node("g", { "pointer-events": "none" }, node("rect", { x: x - wide / 2, y: y - 3, width: wide, height: 30, rx: 15, fill: first ? "#fff" : "#0d1017", opacity: first ? 1 : .82 }) + node("text", { x, y: y + 17, "text-anchor": "middle", "font-size": 16, "font-weight": 600, fill: first ? "#1b1633" : "#f3f6fc" }, safe(words)))
+    }
+  }
   return { art, width, height }
 }
 function draw() {

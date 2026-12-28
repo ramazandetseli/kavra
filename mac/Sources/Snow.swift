@@ -27,7 +27,7 @@ struct Snow: View {
                     let y = (Self.chance(flake, 2) * high + time * (9 + radius * 9)).truncatingRemainder(dividingBy: high) - 4
                     let swing = sin(time * (0.5 + Self.chance(flake, 3)) + Self.chance(flake, 4) * 6.3) * 5
                     let x = Self.chance(flake, 5) * size.width + swing
-                    paper.fill(Path(ellipseIn: CGRect(x: x - radius, y: y - radius, width: radius * 2, height: radius * 2)), with: .color(.white.opacity(0.18 + Self.chance(flake, 6) * 0.35)))
+                    paper.fill(Path(ellipseIn: CGRect(x: x - radius, y: y - radius, width: radius * 2, height: radius * 2)), with: .color(.white.opacity(0.08 + Self.chance(flake, 6) * 0.2)))
                 }
             }
         }

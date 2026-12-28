@@ -61,7 +61,7 @@ pub struct Settings {
     pub market: bool,
     /// Snow around New Year.
     pub season: bool,
-    /// The city in 3D. It takes twice the memory, so only who wants it has it.
+    /// The city in 3D. It takes much more memory, so only who wants it has it.
     pub deep: bool,
     /// Kavra takes the place of the Windows taskbar. Otherwise it is only an island on it.
     pub taskbar: bool,

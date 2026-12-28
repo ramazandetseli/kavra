@@ -623,7 +623,7 @@ private struct GeneralPage: View {
         Setting(title: L("My city", "Şehrim"), note: L("Every project you work on with Claude Code or Codex becomes a house. It grows with the jobs you finish. You choose how it looks.", "Claude Code ya da Codex ile çalıştığın her proje bir ev olur. İş bitirdikçe büyür. Nasıl görüneceğini sen seçersin.")) {
             Button(L("Open", "Aç"), action: store.showTown).buttonStyle(Pill(strong: false))
         }
-        Setting(title: L("Look of my city", "Şehrimin görünümü"), note: L("Careful: 3D takes about 300 MB of memory while the city is open and uses the graphics card. 2D takes about 150 MB. Either way the city closes by itself 20 seconds after you go to another window.", "Dikkat: 3D, şehir açıkken yaklaşık 300 MB bellek ve ekran kartı kullanır. 2D yaklaşık 150 MB kullanır. İkisinde de başka pencereye geçince şehir 20 saniye sonra kendiliğinden kapanır.")) {
+        Setting(title: L("Look of my city", "Şehrimin görünümü"), note: L("Careful: 3D takes up to 400 MB of memory while the city is open and uses the graphics card. 2D takes about 150 MB. Either way the city closes by itself 20 seconds after you go to another window.", "Dikkat: 3D, şehir açıkken 400 MB'a kadar bellek ve ekran kartı kullanır. 2D yaklaşık 150 MB kullanır. İkisinde de başka pencereye geçince şehir 20 saniye sonra kendiliğinden kapanır.")) {
             Pick(all: [("2D", !store.deep, { store.deep = false }), ("3D", store.deep, { store.deep = true })])
         }
         Setting(title: L("Open when the Mac starts", "Mac açılınca başlat"), note: nil) {

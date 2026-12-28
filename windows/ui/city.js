@@ -262,9 +262,9 @@ async function rise() {
 }
 function dress() {
   $("map").toggleAttribute("hidden", !!world); $("world").hidden = !world; if (world) $("map").replaceChildren(); else { $("signs").replaceChildren(); $("list").replaceChildren() }
-  $("note").textContent = L(`This window needs about ${world ? 300 : 150} MB of memory. When you go to another window it stops at once, and closes by itself after 20 seconds.`, `Bu pencere yaklaşık ${world ? 300 : 150} MB bellek kullanır. Başka pencereye geçince hemen durur, 20 saniye sonra kendiliğinden kapanır.`)
+  $("note").textContent = L(`This window takes ${world ? "up to 400" : "about 150"} MB of memory. When you go to another window it stops at once, and closes by itself after 20 seconds.`, `Bu pencere ${world ? "400 MB'a kadar" : "yaklaşık 150 MB"} bellek kullanır. Başka pencereye geçince hemen durur, 20 saniye sonra kendiliğinden kapanır.`)
   $("view").textContent = world ? L("2D view", "2D görünüm") : L("3D view", "3D görünüm")
-  $("view").title = world ? L("About 150 MB of memory", "Yaklaşık 150 MB bellek") : L("Takes about 300 MB of memory", "Yaklaşık 300 MB bellek kullanır")
+  $("view").title = world ? L("About 150 MB of memory", "Yaklaşık 150 MB bellek") : L("Takes up to 400 MB of memory", "400 MB'a kadar bellek kullanır")
 }
 /// A canvas that has been drawn on once is of no use for a new start.
 function renew() {

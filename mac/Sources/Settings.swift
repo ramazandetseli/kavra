@@ -246,6 +246,9 @@ private struct NotchPage: View {
             Flip(title: L("Prices", "Piyasa"), on: store.marketOn, act: store.toggleMarket)
         }
         if store.marketOn { PriceList(store: store) }
+        Setting(title: L("Greet me when I come back", "Mac'e dönünce karşıla"), note: L("Once in the morning, at noon, in the evening and at night, when you start or unlock the Mac. It says what you finished and goes on with your last project.", "Mac'i açınca ya da kilidini kaldırınca sabah, öğle, akşam ve gece birer kez. Ne bitirdiğini söyler, son projene devam ettirir.")) {
+            Flip(title: L("Greet me when I come back", "Mac'e dönünce karşıla"), on: store.greetOn) { store.greetOn.toggle() }
+        }
         Setting(title: L("Snow around New Year", "Yılbaşında kar yağsın"), note: L("From 15 December to 3 January.", "15 Aralık ile 3 Ocak arasında.")) {
             Flip(title: L("Snow around New Year", "Yılbaşında kar yağsın"), on: store.season) { store.season.toggle() }
         }

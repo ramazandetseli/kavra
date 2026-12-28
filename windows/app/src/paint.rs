@@ -383,6 +383,11 @@ impl Paint {
         }
     }
 
+    /// The picture of this name is another one now.
+    pub fn forget(&mut self, name: &str) {
+        self.pictures.retain(|(known, _), _| known != name);
+    }
+
     /// Keeps a picture ready in the biggest size it is shown in.
     pub fn picture(&mut self, name: &str, pixels: &Pixels, size: f32) -> Option<ID2D1Bitmap> {
         let size = (size * self.scale).ceil() as u32;

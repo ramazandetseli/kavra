@@ -17,6 +17,10 @@ use std::time::{Duration, Instant};
 
 const NEW_WINDOW: u32 = 0x0000_0010;
 static ASKED: AtomicBool = AtomicBool::new(false);
+/// Somebody has just come to the computer.
+static HELLO: AtomicBool = AtomicBool::new(true);
+/// The house to go on with, from the greeting.
+static WISH: Mutex<Option<String>> = Mutex::new(None);
 /// What the logs of the last weeks say, read once when the city is founded.
 static PAST: Mutex<Option<Doctor>> = Mutex::new(None);
 
@@ -31,6 +35,31 @@ pub struct Watch {
 pub fn ask() {
     ASKED.store(true, Relaxed);
     watch::read_now();
+}
+
+/// The person is back: the computer was started, unlocked or woken.
+pub fn back() {
+    HELLO.store(true, Relaxed);
+    watch::read_now();
+}
+
+pub fn go(key: String) {
+    *lock(&WISH) = Some(key);
+    watch::read_now();
+}
+
+/// Greets once in each part of the day, and never over a game, the lock screen or the first questions.
+fn greet(town: &Town, now: DateTime<Local>) {
+    let ready = { let settings = lock(&KAVRA.settings); (settings.greet, !settings.asking() && settings.tour == 0) };
+    if !HELLO.load(Relaxed) || !ready.1 || KAVRA.full.load(Relaxed) || shell::locked() {
+        return;
+    }
+    HELLO.store(false, Relaxed);
+    let (key, place) = (kavra_core::greet::key(now), folder().join("greet.txt"));
+    if ready.0 && std::fs::read_to_string(&place).ok().as_deref() != Some(key.as_str()) && std::fs::write(place, key).is_ok() {
+        *lock(&KAVRA.greet) = Some(kavra_core::greet::word(town, now, crate::words::turkish()));
+        crate::news();
+    }
 }
 
 fn write(name: &str, text: &str) -> bool {
@@ -70,6 +99,12 @@ impl Watch {
             if !serde_json::to_string(town).is_ok_and(|text| write("city", &text)) {
                 note("the city could not be saved");
             }
+        }
+        if let Some((key, house)) = lock(&WISH).take().and_then(|key| town.houses.get_key_value(&key)) {
+            open(key, &house.chat);
+        }
+        if self.settled {
+            greet(town, now);
         }
         if asked {
             let wish = folder().join("town-wish.json");

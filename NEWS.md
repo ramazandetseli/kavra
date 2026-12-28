@@ -2,11 +2,19 @@
 
 ## English
 
-- The window of the city gives its memory back: when you go to another window, it closes by itself after 20 seconds. Your houses stay as they are.
+- See your city in 3D: the button in the city opens it in your browser, with light by the hour, a sea and cranes. Kavra itself stays small. The city travels inside the link, no server keeps it, and a copied link has no project names in it.
+- New on Windows: an island at the top of the screen. It comes down when a song or video begins and when a Bluetooth device comes or goes.
+- Rest the mouse at the top edge and it opens: music buttons, Wi-Fi, sound, notifications and the calendar. It can stand in the middle, at the right, or be off.
+- When you start or unlock the computer, Kavra greets you once in the morning, at noon, in the evening and at night. It says what you finished, and one click goes on with your last project.
+- The window of the city gives its memory back: when you go to another window, it closes by itself after 20 seconds.
 
 ## Türkçe
 
-- Şehir penceresi belleği geri veriyor: başka pencereye geçince 20 saniye sonra kendiliğinden kapanıyor. Evlerin olduğu gibi kalıyor.
+- Şehrini 3D gör: şehirdeki düğme onu tarayıcında açar. Işık saate göre değişir, deniz ve vinçler var. Kavra'nın kendisi küçük kalır. Şehir linkin içinde gider, hiçbir sunucu saklamaz, kopyalanan linkte proje adı olmaz.
+- Windows'ta yeni: ekranın üstünde bir ada. Müzik ya da video başlayınca, Bluetooth cihazı bağlanınca ya da ayrılınca iner.
+- Fareyi üst kenarda biraz beklet, açılsın: müzik düğmeleri, Wi-Fi, ses, bildirimler ve takvim. Ortada ya da sağda durabilir, istersen kapatırsın.
+- Bilgisayarı açınca ya da kilidini kaldırınca Kavra seni sabah, öğle, akşam ve gece birer kez karşılar. Ne bitirdiğini söyler, tek tıkla son projene devam edersin.
+- Şehir penceresi belleği geri veriyor: başka pencereye geçince 20 saniye sonra kendiliğinden kapanıyor.
 
 # 0.39.0
 

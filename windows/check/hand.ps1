@@ -35,6 +35,18 @@ switch ($what) {
   'close' { [void][Hand]::PostMessage([Hand]::FindWindow([NullString]::Value, $file), 16, [IntPtr]::Zero, [IntPtr]::Zero) }
   'cost' { function Tree($id) { $id; Get-CimInstance Win32_Process -Filter "ParentProcessId=$id" | ForEach-Object { Tree $_.ProcessId } }; $all = @(Tree $x); $read = { $sum = 0; $memory = 0; foreach ($one in $all) { $p = Get-Process -Id $one -ErrorAction SilentlyContinue; if ($p) { $sum += $p.TotalProcessorTime.TotalMilliseconds; $memory += $p.PrivateMemorySize64 } }; $sum, $memory }; $one = & $read; Start-Sleep -Seconds $y; $two = & $read; $seen = 0; Get-CimInstance Win32_PerfRawData_PerfProc_Process | Where-Object { $all -contains $_.IDProcess } | ForEach-Object { $seen += $_.WorkingSetPrivate }; "{0:n1} MB as Task Manager counts, {1:n1} MB private, {2} processes, processor {3:n3}% of one core" -f ($seen / 1MB), ($two[1] / 1MB), $all.Count, (($two[0] - $one[0]) / $y / 10) }
   'web' { $all = @(Get-Process msedgewebview2, Kavra -ErrorAction SilentlyContinue | ForEach-Object Id); $seen = 0; Get-CimInstance Win32_PerfRawData_PerfProc_Process | Where-Object { $all -contains $_.IDProcess } | ForEach-Object { $seen += $_.WorkingSetPrivate }; [math]::Round($seen / 1MB) }
+  'song' {
+    # A player that says what it plays, with a picture. This computer has no loudspeaker, so nothing is heard.
+    Add-Type -AssemblyName System.Runtime.WindowsRuntime
+    [void][Windows.Media.Playback.MediaPlayer, Windows.Media.Playback, ContentType = WindowsRuntime]; [void][Windows.Storage.StorageFile, Windows.Storage, ContentType = WindowsRuntime]; [void][Windows.Storage.Streams.RandomAccessStreamReference, Windows.Storage.Streams, ContentType = WindowsRuntime]
+    $task = [System.WindowsRuntimeSystemExtensions].GetMethods() | Where-Object { $_.Name -eq 'AsTask' -and $_.GetParameters().Count -eq 1 -and $_.GetParameters()[0].ParameterType.Name -eq 'IAsyncOperation`1' } | Select-Object -First 1
+    $wait = $task.MakeGenericMethod([Windows.Storage.StorageFile]).Invoke($null, @([Windows.Storage.StorageFile]::GetFileFromPathAsync($file))); $wait.Wait()
+    $player = New-Object Windows.Media.Playback.MediaPlayer; $player.CommandManager.IsEnabled = $false; $all = $player.SystemMediaTransportControls
+    $all.IsEnabled = $true; $all.IsPlayEnabled = $true; $all.IsPauseEnabled = $true; $all.IsNextEnabled = $true; $all.IsPreviousEnabled = $true
+    $about = $all.DisplayUpdater; $about.Type = 'Music'; $about.MusicProperties.Title = 'Kavra song'; $about.MusicProperties.Artist = 'Nobody'; $about.Thumbnail = [Windows.Storage.Streams.RandomAccessStreamReference]::CreateFromFile($wait.Result); $about.Update()
+    $all.PlaybackStatus = 'Playing'; $end = (Get-Date).AddSeconds($x); while ((Get-Date) -lt $end) { [Windows.Forms.Application]::DoEvents(); Start-Sleep -Milliseconds 50 }
+    $all.PlaybackStatus = 'Stopped'; $player.Dispose()
+  }
   'toast' {
     [void][Windows.UI.Notifications.ToastNotificationManager, Windows.UI.Notifications, ContentType = WindowsRuntime]; [void][Windows.Data.Xml.Dom.XmlDocument, Windows.Data.Xml.Dom.XmlDocument, ContentType = WindowsRuntime]
     foreach ($text in @(@('Meeting', 'Moved to Tuesday at 14:00'), @('Build finished', 'All tests have passed'))) {

@@ -47,6 +47,15 @@ pub fn rouse() {
     }
 }
 
+static SONGS: OnceLock<Thread> = OnceLock::new();
+
+/// A song has begun, stopped or changed.
+pub fn hum() {
+    if let Some(thread) = SONGS.get() {
+        thread.unpark();
+    }
+}
+
 /// Windows calls this when a window comes, goes or changes its place in the order. It has to run on a thread that reads messages.
 pub fn listen() {
     unsafe extern "system" fn heard(_: HWINEVENTHOOK, event: u32, window: HWND, object: i32, child: i32, _: u32, _: u32) {
@@ -70,6 +79,11 @@ pub fn start() {
     std::thread::spawn(crate::update::watch);
     let panel = [std::thread::spawn(prices), std::thread::spawn(facts), std::thread::spawn(claude), std::thread::spawn(songs), std::thread::spawn(crate::tray::watch)];
     let _ = FACTS.set(panel[1].thread().clone());
+    let _ = SONGS.set(panel[3].thread().clone());
+    std::thread::spawn(|| {
+        shell::free();
+        crate::top::blue();
+    });
     std::thread::spawn(logs);
     lock(&KAVRA.sleepers).extend(panel.iter().map(|one| one.thread().clone()));
 }
@@ -464,15 +478,40 @@ fn prices() {
 /// The song is only on the panel, so nobody asks for it while the panel is closed.
 fn songs() {
     shell::free();
+    let mut ear = media::Ear::default();
+    let mut known: Option<(String, String)> = None;
     loop {
-        if !KAVRA.looked_at.load(Relaxed) {
+        let (music, top) = { let settings = lock(&KAVRA.settings); (settings.music, settings.top != "off" && settings.agreed()) };
+        let looked = KAVRA.looked_at.load(Relaxed) || KAVRA.crowned.load(Relaxed);
+        if !(music && (top || looked)) {
+            if lock(&KAVRA.song).take().is_some() {
+                news();
+            }
             park_timeout(Duration::from_secs(3600));
             continue;
         }
-        let song = if lock(&KAVRA.settings).music { media::now() } else { None };
-        if std::mem::replace(&mut *lock(&KAVRA.song), song.clone()) != song {
+        let song = ear.now();
+        let title = song.as_ref().map(|song| (song.title.clone(), song.artist.clone()));
+        let other = title != known;
+        if other {
+            known = title;
+            *lock(&KAVRA.cover) = None;
+        }
+        if std::mem::replace(&mut *lock(&KAVRA.song), song.clone()) != song || other {
             news();
         }
-        park_timeout(Duration::from_millis(1200));
+        if other && known.is_some() {
+            // Browsers hand over the picture a moment after the title.
+            for wait in [0, 700, 1500] {
+                sleep(Duration::from_millis(wait));
+                if let Some(cover) = ear.cover() {
+                    *lock(&KAVRA.cover) = Some(Arc::new(cover));
+                    news();
+                    break;
+                }
+            }
+        }
+        // Windows says when something changes. Only an open panel looks by itself, in case it did not.
+        park_timeout(Duration::from_millis(if looked { 1500 } else { 3_600_000 }));
     }
 }

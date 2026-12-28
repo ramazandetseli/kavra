@@ -357,6 +357,10 @@ import SwiftUI
                 store.changed = work
                 store.mode = .changes
             }),
+            ("greet", {
+                store.greeting = Greet.Word(title: L("Good morning", "Günaydın"), text: L("You finished 3 jobs yesterday.", "Dün 3 iş bitirdin."), next: (key: "/x/shop", name: "shop"))
+                store.mode = .greet
+            }),
             ("crowded", {
                 store.posing = false
                 store.plan = Left(name: "Claude", five: Left.Window(left: 14), week: Left.Window(left: 88))

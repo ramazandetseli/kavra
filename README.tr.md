@@ -46,7 +46,8 @@ Claude Code, Codex, Antigravity, Cursor gibi kod yazan bir yapay zeka mı kullan
 | Kendisinin bulduğu 18 yapay zeka aracının token'ları: Claude Code, Codex, Antigravity, OpenCode, Copilot, Gemini CLI, Kilo, Cline, Roo Code, Qwen, Kimi, Goose, Droid, OpenClaw, Pi, Hermes, Ollama ve LM Studio | var | var |
 | Claude ve Codex limitinin ne kadar dolduğu | var | var |
 | Token Doktoru: token'lar nereye gidiyor, sohbet şişince kısa özetle yeni sohbet | var | var |
-| Şehrin: her projen bir ev olur, iş bitirdikçe büyür, tasarımı senin | var | var |
+| Şehrin: her projen bir ev olur, iş bitirdikçe büyür, tasarımı senin. Tarayıcıda 3D | var | var |
+| Karşılama: ne bitirdiğini söyler, son projene devam ettirir | var | var |
 | Cursor'ın token'ları, Antigravity'nin limiti | | var |
 | Son işlerin, klasörü bir tık uzakta | var | var |
 | Claude Code'a tek tıkla cevap | var | var |
@@ -55,6 +56,7 @@ Claude Code, Codex, Antigravity, Cursor gibi kod yazan bir yapay zeka mı kullan
 | Resim ve PDF dönüştürme | var | var |
 | Telefon: haber, iş verme, dosya, canlı ekran | var | var |
 | Çubuğun yerine geçen bar, arama, ses ve Wi-Fi | var | |
+| Müzik, Bluetooth ve hızlı ayarlar için üstte bir ada | var | |
 | Telefon: selfie, sesli mesaj | | var |
 | Dudakla, fısıltıyla ve trackpad'in yanına vurarak yönetme | | var |
 | Word dosyaları, videolar, çeviri | | var |

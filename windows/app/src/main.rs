@@ -23,6 +23,7 @@ mod panel;
 mod phone;
 mod shell;
 mod taskbar;
+mod top;
 mod touch;
 mod tunnel;
 mod town;
@@ -148,6 +149,14 @@ pub struct Kavra {
     /// This laptop runs on its battery.
     pub saving: AtomicBool,
     pub song: Mutex<Option<media::Song>>,
+    /// The picture of the record that plays.
+    pub cover: Mutex<Option<Arc<Pixels>>>,
+    /// A Bluetooth device that has just come, or gone.
+    pub blue: Mutex<Option<(String, bool)>>,
+    /// A word to whoever has just come back.
+    pub greet: Mutex<Option<kavra_core::greet::Word>>,
+    /// The island at the top is open.
+    pub crowned: AtomicBool,
     pub said: Mutex<Option<String>>,
     /// A job that is done, for the island.
     pub notice: Mutex<Option<String>>,

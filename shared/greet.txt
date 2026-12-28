@@ -1,0 +1,39 @@
+2026-12-28 0|Günaydın|Dün 3 iş bitirdin.|shop
+2026-12-28 0|Good morning|You finished 3 jobs yesterday.|shop
+2026-12-28 0|Günaydın|Yeni bir gün. Bugün ne yapıyoruz?|
+2026-12-28 0|Günaydın|Dün 3 iş bitirdin.|shop
+2026-12-28 0|Good morning|You finished 3 jobs yesterday.|shop
+2026-12-28 0|Günaydın|Yeni bir gün. Bugün ne yapıyoruz?|
+2026-12-28 1|Tünaydın|Bugün şimdiden 5 iş bitti.|shop
+2026-12-28 1|Good afternoon|5 jobs finished so far today.|shop
+2026-12-28 1|Tünaydın|Gün daha bitmedi.|
+2026-12-28 1|Tünaydın|Bugün şimdiden 5 iş bitti.|shop
+2026-12-28 1|Good afternoon|5 jobs finished so far today.|shop
+2026-12-28 1|Tünaydın|Gün daha bitmedi.|
+2026-12-28 2|İyi akşamlar|Bugün 5 iş bitirdin, eline sağlık.|shop
+2026-12-28 2|Good evening|You finished 5 jobs today. Well done.|shop
+2026-12-28 2|İyi akşamlar|Yeni bir şeye başlamaya ne dersin?|
+2026-12-28 2|İyi akşamlar|Bugün 5 iş bitirdin, eline sağlık.|shop
+2026-12-28 2|Good evening|You finished 5 jobs today. Well done.|shop
+2026-12-28 2|İyi akşamlar|Yeni bir şeye başlamaya ne dersin?|
+2026-12-28 3|Hâlâ ayakta mısın?|Bugün 5 iş bitirdin. Çok geçe kalma.|shop
+2026-12-28 3|Still up?|You finished 5 jobs today. Do not make it too late.|shop
+2026-12-28 3|Hâlâ ayakta mısın?|Çok geçe kalma.|
+2026-12-28 3|Hâlâ ayakta mısın?|Bugün 5 iş bitirdin. Çok geçe kalma.|shop
+2026-12-28 3|Still up?|You finished 5 jobs today. Do not make it too late.|shop
+2026-12-28 3|Hâlâ ayakta mısın?|Çok geçe kalma.|
+2026-12-28 3|Hâlâ ayakta mısın?|Bugün 5 iş bitirdin. Çok geçe kalma.|shop
+2026-12-28 3|Still up?|You finished 5 jobs today. Do not make it too late.|shop
+2026-12-28 3|Hâlâ ayakta mısın?|Çok geçe kalma.|
+2026-12-29 0|Günaydın|Dün 5 iş bitirdin.|shop
+2026-12-29 0|Good morning|You finished 5 jobs yesterday.|shop
+2026-12-29 0|Günaydın|Yeni bir gün. Bugün ne yapıyoruz?|
+2026-12-30 1|Tünaydın|Gün daha bitmedi.|shop
+2026-12-30 1|Good afternoon|The day is not over yet.|shop
+2026-12-30 1|Tünaydın|Gün daha bitmedi.|
+2026-12-30 2|İyi akşamlar|Son projen seni bekliyor.|shop
+2026-12-30 2|Good evening|Your last project is waiting for you.|shop
+2026-12-30 2|İyi akşamlar|Yeni bir şeye başlamaya ne dersin?|
+2026-12-27 0|Günaydın|Dün 1 iş bitirdin.|shop
+2026-12-27 0|Good morning|You finished 1 job yesterday.|shop
+2026-12-27 0|Günaydın|Yeni bir gün. Bugün ne yapıyoruz?|

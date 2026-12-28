@@ -194,6 +194,8 @@ final class TownKeeper {
 
     func told(_ asking: [String]) -> [Town.Told] { town?.told(sessions, asking, Date(), home.path, ignored) ?? [] }
 
+    func greeting(_ now: Date, _ turkish: Bool) -> Greet.Word { Greet.word(town ?? Town(), now, turkish: turkish) }
+
     func house(_ key: String) -> Town.House? { town?.houses[key] }
 }
 

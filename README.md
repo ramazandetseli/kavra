@@ -46,7 +46,8 @@ Do you use Claude Code, Codex, Antigravity, Cursor or another AI tool that write
 | Tokens of 18 AI tools, found by themselves: Claude Code, Codex, Antigravity, OpenCode, Copilot, Gemini CLI, Kilo, Cline, Roo Code, Qwen, Kimi, Goose, Droid, OpenClaw, Pi, Hermes, Ollama and LM Studio | yes | yes |
 | How full your Claude and Codex limits are | yes | yes |
 | Token doctor: where the tokens go, and a fresh chat with short notes when one has grown too big | yes | yes |
-| Your city: every project becomes a house that grows with your finished jobs, and you design it | yes | yes |
+| Your city: every project becomes a house that grows with your finished jobs, and you design it. In 3D in your browser | yes | yes |
+| A greeting that says what you finished and goes on with your last project | yes | yes |
 | Tokens of Cursor, limit of Antigravity | | yes |
 | Your latest work, one click from its folder | yes | yes |
 | Answer Claude Code with one click | yes | yes |
@@ -55,6 +56,7 @@ Do you use Claude Code, Codex, Antigravity, Cursor or another AI tool that write
 | Turn pictures and PDFs into something else | yes | yes |
 | Phone: news, jobs, files, live screen | yes | yes |
 | A bar instead of the taskbar, with search, sound and Wi-Fi | yes | |
+| An island at the top for music, Bluetooth and quick settings | yes | |
 | Phone: selfie, voice messages | | yes |
 | Control by lips, whispers and taps beside the trackpad | | yes |
 | Word files, videos and translations | | yes |

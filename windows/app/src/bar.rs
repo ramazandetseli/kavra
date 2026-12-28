@@ -102,7 +102,16 @@ unsafe extern "system" fn hear(window: HWND, message: u32, first: WPARAM, second
             DragFinish(drop);
             Event::Drop(paths, (spot.x, spot.y))
         }
+        WM_WTSSESSION_CHANGE => {
+            if [WTS_SESSION_UNLOCK, WTS_SESSION_LOGON, WTS_CONSOLE_CONNECT].contains(&(first.0 as u32)) {
+                crate::town::back();
+            }
+            return LRESULT(0);
+        }
         WM_POWERBROADCAST => {
+            if first.0 as u32 == PBT_APMRESUMEAUTOMATIC {
+                crate::town::back();
+            }
             if first.0 as u32 == PBT_POWERSETTINGCHANGE {
                 let about = &*(second.0 as *const windows::Win32::System::Power::POWERBROADCAST_SETTING);
                 if about.PowerSetting == crate::lid::SWITCH {
@@ -248,6 +257,12 @@ pub enum Act {
     Day(chrono::NaiveDate),
     /// Show the notifications in Kavra's panel, although Windows may ask.
     Notices,
+    /// A panel that hangs from the island at the top.
+    High(Part),
+    /// Goes on in this house of the city.
+    House(String),
+    /// The greeting has been read.
+    Greeted,
     /// Clears one notification, or all.
     Toss(Option<u32>),
     /// Opens the app that sent a notification.
@@ -301,6 +316,8 @@ pub enum Under {
     Row(usize),
     Panel(Option<usize>),
     Cloud,
+    /// The island at the top of the screen.
+    Top(Option<usize>),
 }
 
 pub struct Bar {
@@ -313,6 +330,8 @@ pub struct Bar {
     pub marks: HashMap<String, Arc<Pixels>>,
     pub facts: Facts,
     pub song: Option<media::Song>,
+    /// The song whose picture is kept ready.
+    cover_of: Option<String>,
     pub said: Option<String>,
     pub offer: Option<update::Offer>,
     notice: Option<String>,
@@ -322,6 +341,7 @@ pub struct Bar {
     pub work: Option<kavra_core::Session>,
     pub launch: Option<Launch>,
     pub quick: Option<crate::quick::Quick>,
+    pub top: crate::top::Top,
     pub shelf: Vec<PathBuf>,
     /// When it last began to snow.
     snowing: Instant,
@@ -363,6 +383,8 @@ pub struct Bar {
     shown: bool,
     last: Instant,
     busy: bool,
+    /// The island at the top was already moving.
+    top_moves: bool,
     pub dirty: bool,
     origin: (f32, f32),
 }
@@ -408,7 +430,10 @@ pub fn run() -> Result<()> {
         let settings = lock(&KAVRA.settings).clone();
         let stage = watch::stage(settings.taskbar);
         *lock(&KAVRA.stage) = stage;
-        let mut bar = Bar::new(window, settings, stage)?;
+        let _ = windows::Win32::System::RemoteDesktop::WTSRegisterSessionNotification(window, windows::Win32::System::RemoteDesktop::NOTIFY_FOR_THIS_SESSION);
+        // The island at the top is a window of its own, so neither has to be as big as the screen.
+        let top = CreateWindowExW(styles, w!("KavraBar"), w!("Kavra Top"), WS_POPUP, 0, 0, 1, 1, None, None, Some(program), None)?;
+        let mut bar = Bar::new(window, top, settings, stage)?;
         bar.snow();
         watch::listen();
         watch::start();
@@ -425,9 +450,9 @@ pub fn run() -> Result<()> {
             while let Some(event) = EVENTS.with_borrow_mut(|events| events.pop_front()) {
                 bar.take(event);
             }
-            if bar.busy || bar.dirty {
+            if bar.busy || bar.dirty || bar.top.busy || bar.top.dirty {
                 bar.frame();
-                if bar.busy {
+                if bar.busy || bar.top.busy {
                     // Waits for the screen's next picture, so a movement costs one drawing for each.
                     let _ = DwmFlush();
                 }
@@ -447,7 +472,7 @@ pub fn aside(work: impl FnOnce() + Send + 'static) {
 }
 
 impl Bar {
-    fn new(window: HWND, settings: Settings, stage: Stage) -> Result<Bar> {
+    fn new(window: HWND, top: HWND, settings: Settings, stage: Stage) -> Result<Bar> {
         let mut bar = Bar {
             window,
             paint: Paint::new()?,
@@ -459,6 +484,7 @@ impl Bar {
             marks: HashMap::new(),
             facts: Facts::default(),
             song: None,
+            cover_of: None,
             said: None,
             offer: None,
             notice: None,
@@ -467,6 +493,7 @@ impl Bar {
             work: None,
             launch: None,
             quick: None,
+            top: crate::top::Top::new(top),
             shelf: vec![],
             snowing: Instant::now(),
             born: Instant::now(),
@@ -501,6 +528,7 @@ impl Bar {
             shown: false,
             last: Instant::now(),
             busy: false,
+            top_moves: false,
             dirty: true,
             origin: (0.0, 0.0),
         };
@@ -530,10 +558,20 @@ impl Bar {
     }
 
     pub fn wake(&mut self) {
-        if !self.busy {
-            self.busy = true;
+        self.beat_now();
+        self.busy = true;
+    }
+
+    /// A movement begins now, however long nothing moved before.
+    pub fn beat_now(&mut self) {
+        if !self.busy && !self.top_moves {
             self.last = Instant::now();
         }
+        self.top_moves = self.top.busy;
+    }
+
+    pub fn scale(&self) -> f32 {
+        self.stage.scale
     }
 
     fn timer(&self, id: usize, wait: u32) {
@@ -675,6 +713,9 @@ impl Bar {
     }
 
     pub fn under(&self, x: f32, y: f32) -> Under {
+        if let Some(top) = self.top_under(x, y).filter(|_| self.quick.as_ref().is_none_or(|quick| !quick.high)) {
+            return top;
+        }
         if let Some(quick) = self.quick.as_ref().filter(|_| self.quick_area().holds(x, y)) {
             return Under::Quick(quick.spots.iter().rposition(|spot| spot.area.holds(x, y)));
         }
@@ -765,6 +806,7 @@ impl Bar {
                 }
             }
             Event::Tick(CLOCK) => self.tick_clock(),
+            Event::Tick(crate::top::TIMER) => self.top_tick(),
             Event::Tick(LOW) => self.look_low(),
             Event::Tick(OUTSIDE) => self.outside(),
             Event::Tick(GONE) => {
@@ -906,6 +948,11 @@ impl Bar {
         if self.stage.small.is_some() {
             self.near = false;
         }
+        if self.cover_of != self.song.as_ref().map(|song| song.title.clone()) || lock(&KAVRA.cover).is_none() {
+            self.cover_of = self.song.as_ref().map(|song| song.title.clone());
+            self.paint.forget("cover");
+        }
+        self.top_news();
         self.arrange();
         if KAVRA.full.load(Relaxed) && !self.near {
             self.menu = None;
@@ -1017,7 +1064,7 @@ impl Bar {
 
     fn moved(&mut self) {
         if !self.tracked {
-            let mut about = TRACKMOUSEEVENT { cbSize: std::mem::size_of::<TRACKMOUSEEVENT>() as u32, dwFlags: TME_LEAVE, hwndTrack: self.window, dwHoverTime: 0 };
+            let mut about = TRACKMOUSEEVENT { cbSize: std::mem::size_of::<TRACKMOUSEEVENT>() as u32, dwFlags: TME_LEAVE, hwndTrack: unsafe { WindowFromPoint(self.cursor().0) }, dwHoverTime: 0 };
             self.tracked = unsafe { TrackMouseEvent(&mut about).is_ok() };
         }
         let (_, x, y) = self.cursor();
@@ -1039,14 +1086,17 @@ impl Bar {
             }
             return;
         }
+        self.top_moved();
         let under = self.under(x, y);
         let pointed = match under {
+            Under::Top(at) => at,
             Under::Row(at) | Under::Panel(Some(at)) | Under::Launch(Some(at)) | Under::Quick(Some(at)) => Some(at),
             _ => None,
         };
         if pointed != self.pointed {
             self.pointed = pointed;
             self.dirty = true;
+            self.top.dirty = true;
         }
         let on = matches!(under, Under::Bar | Under::Start | Under::App(_) | Under::Island | Under::Tray | Under::Clock | Under::Bell | Under::Desk);
         if !on || self.panel_open || self.menu.is_some() || self.launch.is_some() || self.quick.is_some() {
@@ -1203,6 +1253,13 @@ impl Bar {
             Under::Clock => self.show_quick(Part::Time),
             Under::Bell => self.show_quick(Part::Bell),
             Under::Cloud => aside(crate::weekly::open),
+            Under::Top(Some(at)) => {
+                if let Some(act) = self.top.spots.get(at).and_then(|spot| spot.act.clone()) {
+                    self.act(act);
+                }
+            }
+            // A click on a song or a device opens the rest.
+            Under::Top(None) => self.top_open(true),
             Under::Island => {
                 self.menu = None;
                 self.open_panel(!self.panel_open);
@@ -1296,6 +1353,7 @@ impl Bar {
                 ("music", l("Show music", "Müziği göster")),
                 ("market", l("Show prices", "Piyasayı göster")),
                 ("done", l("Tell me when a job is done", "İş bitince haber ver")),
+                ("greet", l("Greet me when I come back", "Bilgisayara dönünce karşıla")),
                 ("season", l("Snow around New Year", "Yılbaşında kar yağsın")),
                 ("updates", l("Tell me about new versions", "Yeni sürüm çıkınca haber ver")),
                 ("autostart", l("Open when Windows starts", "Windows açılınca başlat")),
@@ -1395,7 +1453,8 @@ impl Bar {
             return self.stop(OUTSIDE);
         }
         let pressed = unsafe { [VK_LBUTTON, VK_RBUTTON].iter().fold(false, |all, key| GetAsyncKeyState(key.0.into()) != 0 || all) };
-        if pressed && unsafe { WindowFromPoint(self.cursor().0) } != self.window {
+        let there = unsafe { WindowFromPoint(self.cursor().0) };
+        if pressed && there != self.window && !self.top_window(there) {
             self.menu = None;
             self.close_launch(false);
             self.close_quick(false);
@@ -1682,9 +1741,16 @@ impl Bar {
             }
             Act::Doctor => settings_window(Some("doctor")),
             Act::Town => {
+                self.top_done();
                 self.open_panel(false);
                 settings_window(Some("city"));
             }
+            Act::High(part) => self.show_quick_at(part, true),
+            Act::House(key) => {
+                self.top_done();
+                crate::town::go(key);
+            }
+            Act::Greeted => self.top_done(),
             Act::Dark => crate::live::dark(),
             Act::Slide(_) => {}
             Act::Ready(now) => {
@@ -1749,6 +1815,20 @@ impl Bar {
         let now = Instant::now();
         let time = (now - self.last).as_secs_f32().min(0.05);
         self.last = now;
+        let high = self.dirty && self.quick.as_ref().is_some_and(|quick| quick.high);
+        if self.top.busy || self.top.dirty || high {
+            let moves = self.top.busy && self.top.step(time);
+            self.top_moves = moves;
+            if let Err(trouble) = self.draw_top() {
+                note(&format!("drawing the top: {trouble}"));
+            }
+            if !self.busy && !self.dirty {
+                if !moves {
+                    self.report();
+                }
+                return;
+            }
+        }
         if self.busy {
             let moving = [self.grow.step(time), self.down.step(time), self.rise.step(time)].contains(&true);
             if self.hop.as_ref().is_some_and(|(_, since)| since.elapsed() > Duration::from_millis(1500)) {
@@ -1804,7 +1884,8 @@ impl Bar {
         if self.launch.is_some() {
             scene = scene.with(self.launch_area().grown(20.0));
         }
-        if self.quick.is_some() {
+        let low = self.quick.as_ref().is_some_and(|quick| !quick.high);
+        if low {
             scene = scene.with(self.quick_area().grown(18.0));
         }
         if self.hop.is_some() {
@@ -1847,7 +1928,9 @@ impl Bar {
         }
         self.draw_menu();
         self.draw_launch();
-        self.draw_quick();
+        if low {
+            self.draw_quick();
+        }
         self.paint.end()?;
         let at = POINT { x: self.stage.screen.left + (left * scale).round() as i32, y: self.stage.screen.top + (top * scale).round() as i32 };
         self.origin = (left, top);
@@ -2022,6 +2105,10 @@ impl Bar {
         if self.lit(Part::Bell, from, wide) {
             self.paint.fill(Area::new(from - 5.0, y - 15.0, wide + 10.0, 30.0), 8.0, ink.solid(0.12));
         }
+        self.draw_bell_at(x, y, ink);
+    }
+
+    pub fn draw_bell_at(&self, x: f32, y: f32, ink: Colour) {
         let steps = [
             Step::Bend(x - 5.0, y - 7.0, x, y - 7.0),
             Step::Bend(x + 5.0, y - 7.0, x + 5.0, y - 1.5),
@@ -2235,7 +2322,7 @@ impl Bar {
             "covered": KAVRA.covered.load(Relaxed), "tools": self.facts.busy().iter().map(|row| format!("{} {}", row.title, words::about(self.facts.today(&row.tool)))).collect::<Vec<_>>(), "quiet": self.facts.quiet(), "paces": self.facts.full, "cloud": self.cloud_area().map(point), "swollen": self.facts.big.as_ref().map(|big| (&big.line.name, big.line.context)),
             "said": self.said, "ask": self.door.asks.first().map(|ask| &ask.detail), "sure": self.door.sure, "winter": self.winter(), "snows": self.snowing.elapsed() < SNOWS && !crate::tray::saving(), "find": self.launch.as_ref().map(|launch| serde_json::json!({ "text": launch.text, "picked": launch.picked, "spots": spots(&launch.spots) })), "hole": self.hole.as_ref().map(|hole| serde_json::json!({ "working": hole.working, "made": hole.made, "trouble": hole.trouble })), "shelf": self.shelf, "quotes": self.quotes.iter().map(|quote| format!("{} {}", quote.name, quote.price)).collect::<Vec<_>>(), "page": self.door.page, "offer": self.offer.as_ref().map(|offer| serde_json::json!({ "version": offer.release.version, "share": offer.share, "trouble": offer.trouble })), "look": self.settings.look, "small": self.stage.small.is_some(), "welcome": self.settings.welcome, "limits": self.settings.limits, "tour": self.settings.tour, "agreed": self.settings.agreed(), "bottom": self.stage.floor, "days": self.facts.snapshot.days, "works": self.facts.snapshot.sessions.iter().map(|work| work.cwd.clone()).collect::<Vec<_>>(),
             "apps": self.apps.iter().map(|app| serde_json::json!({ "key": app.key, "name": app.name, "pinned": app.pinned, "windows": app.windows.len(), "icon": self.icons.get(&app.key).is_some_and(|icon| icon.is_some()) })).collect::<Vec<_>>(),
-            "around": self.menu.as_ref().map(|menu| format!("{:?}", menu.kind)), "origin": self.origin,
+            "top": self.top_state(), "around": self.menu.as_ref().map(|menu| format!("{:?}", menu.kind)), "origin": self.origin,
         });
         let _ = std::fs::write(folder().join("state.new"), state.to_string());
         let _ = std::fs::rename(folder().join("state.new"), folder().join("state.json"));

@@ -7,6 +7,7 @@ pub mod choices;
 pub mod dock;
 pub mod doctor;
 pub mod door;
+pub mod greet;
 pub mod handoff;
 pub mod jobs;
 pub mod limits;

@@ -166,7 +166,7 @@ extension Store {
     /// Everybody sees the terms once more when this grows.
     private static let version = 1
     var agreed: Bool { UserDefaults.standard.integer(forKey: "agreed") >= Self.version }
-    private var toured: Bool { UserDefaults.standard.bool(forKey: "toured") }
+    var toured: Bool { UserDefaults.standard.bool(forKey: "toured") }
     /// Kavra is new here and nobody has agreed to anything yet, so nothing goes to the internet.
     var silent: Bool { !agreed && !toured }
 

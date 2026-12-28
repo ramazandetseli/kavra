@@ -28,6 +28,10 @@ enum Main {
             print(Town.trial(URL(fileURLWithPath: home)))
             return
         }
+        if CommandLine.arguments.contains("--greet") {
+            print(Greet.trial())
+            return
+        }
         if CommandLine.arguments.contains("--carry"), let place = CommandLine.arguments.last {
             print((try? Carry.write("It's a note", cwd: place, in: URL(fileURLWithPath: place).appendingPathComponent("notes"), turkish: false).path) ?? "failed")
             return
@@ -173,7 +177,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             NSWorkspace.shared.notificationCenter.addObserver(self, selector: #selector(crowdSoon), name: name, object: nil)
         }
         Timer.scheduledTimer(withTimeInterval: 5, repeats: true) { [weak self] _ in self?.crowd() }.tolerance = 2
-        NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.didWakeNotification, object: nil, queue: .main) { [weak self] _ in self?.store.woke() }
+        NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.didWakeNotification, object: nil, queue: .main) { [weak self] _ in
+            self?.store.woke()
+            self?.store.back()
+        }
+        DistributedNotificationCenter.default().addObserver(forName: Notification.Name("com.apple.screenIsUnlocked"), object: nil, queue: .main) { [weak self] _ in self?.store.back() }
         crowdSoon()
         addEditing()
         addMenu()

@@ -94,6 +94,7 @@ struct RootView: View {
         case .door: DoorView(store: store).transition(.opacity)
         case .tour: TourView(store: store).transition(.opacity)
         case .news: NewsView(store: store).transition(.opacity)
+        case .greet: if let word = store.greeting { GreetView(store: store, word: word).transition(.opacity) }
         case .clips: ClipsView(store: store, clips: store.clips).transition(.opacity)
         case .changes: if let session = store.changed { ChangeView(store: store, session: session).transition(.opacity) }
         }

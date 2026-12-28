@@ -2,7 +2,7 @@ import AppKit
 import SwiftUI
 
 enum Mode {
-    case closed, peek, home, hole, train, listen, pilot, phone, knock, door, tour, news, clips, changes
+    case closed, peek, home, hole, train, listen, pilot, phone, knock, door, tour, news, clips, changes, greet
 }
 
 enum Peek: Equatable {
@@ -62,6 +62,12 @@ final class Store: ObservableObject {
     var measureCrowd: () -> Void = {}
     @Published var release: Release?
     @Published var ownBot = false
+    /// Somebody has just come to the Mac.
+    var hello = true
+    @Published var greeting: Greet.Word?
+    @Published var greetOn = UserDefaults.standard.object(forKey: "greetOn") == nil || UserDefaults.standard.bool(forKey: "greetOn") {
+        didSet { UserDefaults.standard.set(greetOn, forKey: "greetOn") }
+    }
     @Published var season = UserDefaults.standard.object(forKey: "season") as? Bool ?? true {
         didSet { UserDefaults.standard.set(season, forKey: "season") }
     }
@@ -291,6 +297,13 @@ final class Store: ObservableObject {
         NSWorkspace.shared.activateFileViewerSelecting([url])
     }
 
+    /// Shows something for so long, and longer while the mouse is there.
+    func remain(_ kind: Mode, for seconds: Double) {
+        hold = Date().addingTimeInterval(seconds)
+        change(kind)
+        stay(kind)
+    }
+
     /// Stays open while the mouse is there.
     private func stay(_ kind: Mode) {
         later(0.4) {
@@ -405,6 +418,7 @@ let rowsOfWork = max(CGFloat(snapshot.recent(Self.jobs).count) * 40 + 24, CGFloa
             let hold: CGFloat = clips.hold == nil ? 0 : 96
             return CGSize(width: 480, height: notch.height + hold + (clips.all.isEmpty ? (hold > 0 ? 54 : 110) : 62 + CGFloat(min(hold > 0 ? 5 : 8, clips.all.count)) * 32))
         case .changes: return CGSize(width: 560, height: notch.height + (changed.map(ChangeView.height) ?? 120))
+        case .greet: return CGSize(width: GreetView.size.width, height: notch.height + GreetView.size.height)
         case .news: return CGSize(width: 520, height: notch.height + NewsView.height(release))
         case .tour: return CGSize(width: TourView.size(tour).width, height: notch.height + TourView.size(tour).height)
         case .pilot: return CGSize(width: 560, height: notch.height + 262)
@@ -465,6 +479,7 @@ let rowsOfWork = max(CGFloat(snapshot.recent(Self.jobs).count) * 40 + 24, CGFloa
                 self.grown(big)
                 if let house { self.tell(L("\(house) has a house in your city", "\(house) için şehrine ev kuruldu")) }
                 self.tendWeek()
+                self.greetSoon()
             }
             self.look(in: next.now > 0 ? 5 : 30)
         }

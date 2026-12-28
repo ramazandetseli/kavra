@@ -59,6 +59,10 @@ pub struct Settings {
     pub door: bool,
     /// Prices on the panel.
     pub market: bool,
+    /// The island at the top of the screen, for music and Bluetooth: "off", "middle" or "right".
+    pub top: String,
+    /// A word in the morning, at noon, in the evening and at night.
+    pub greet: bool,
     /// Snow around New Year.
     pub season: bool,
     /// Kavra takes the place of the Windows taskbar. Otherwise it is only an island on it.
@@ -114,6 +118,8 @@ impl Default for Settings {
             done: true,
             door: false,
             market: false,
+            top: "middle".into(),
+            greet: true,
             season: true,
             taskbar: false,
             autostart: false,
@@ -216,6 +222,7 @@ impl Settings {
             "done" => &mut self.done,
             "door" => &mut self.door,
             "market" => &mut self.market,
+            "greet" => &mut self.greet,
             "season" => &mut self.season,
             "updates" => &mut self.updates,
             "autostart" => &mut self.autostart,

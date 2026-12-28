@@ -49,6 +49,8 @@ static TURN: AtomicU32 = AtomicU32::new(0);
 
 pub struct Quick {
     pub part: Part,
+    /// It was opened from the island at the top, so it hangs there.
+    pub high: bool,
     pub spots: Vec<Spot>,
     /// The slider under the pressed mouse, and where it is.
     slide: Option<(Option<String>, Area)>,
@@ -157,11 +159,15 @@ impl Bar {
     }
 
     pub fn show_quick(&mut self, part: Part) {
+        self.show_quick_at(part, false);
+    }
+
+    pub fn show_quick_at(&mut self, part: Part, high: bool) {
         self.close_quick(false);
         self.close_all();
         let turn = TURN.fetch_add(1, Relaxed) + 1;
         *lock(&SHARED) = Shared::default();
-        self.quick = Some(Quick { part, spots: vec![], slide: None, level: None, key: String::new(), seen: false, before: None, since: Instant::now(), month: 0, day: None, skip: 0 });
+        self.quick = Some(Quick { part, high, spots: vec![], slide: None, level: None, key: String::new(), seen: false, before: None, since: Instant::now(), month: 0, day: None, skip: 0 });
         let thread = std::thread::spawn(move || {
             match part {
                 Part::Time => beat(turn),
@@ -176,7 +182,11 @@ impl Bar {
             }
         });
         lock(&SHARED).thread = Some(thread.thread().clone());
-        self.show_now();
+        if high {
+            self.top_done();
+        } else {
+            self.show_now();
+        }
         self.watch_outside();
         self.wake();
     }
@@ -190,6 +200,7 @@ impl Bar {
         if let Some(before) = quick.before.filter(|before| back && !before.is_invalid() && !shell::ours(*before)) {
             shell::focus(before.0 as isize);
         }
+        self.top.dirty = true;
         self.decide();
         self.wake();
     }
@@ -419,6 +430,7 @@ impl Bar {
 
     pub fn quick_area(&self) -> Area {
         let part = self.quick.as_ref().map_or(Part::Net, |quick| quick.part);
+        let high = self.quick.as_ref().is_some_and(|quick| quick.high);
         let (kind, size) = match part {
             Part::Time => (Kind::Clock, 312.0),
             Part::Bell => (Kind::Bell, 384.0),
@@ -431,6 +443,9 @@ impl Bar {
             _ => 9.0_f32.min(wide),
         };
         let tall = self.quick_tall(part);
+        if high {
+            return self.top_panel(size, tall);
+        }
         let floor = self.floor() - self.edge() - self.tall() - 10.0;
         Area::new((middle - size / 2.0).clamp(8.0, (self.wide() - size - 8.0).max(8.0)).round(), (floor - tall).max(8.0).round(), size, tall)
     }

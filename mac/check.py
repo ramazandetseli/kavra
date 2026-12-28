@@ -83,13 +83,14 @@ home = pathlib.Path(tempfile.mkdtemp())
 for name, rows in json.loads((shared / "town.json").read_text()).items(): (home / name).parent.mkdir(parents=True, exist_ok=True); (home / name).write_text("".join(json.dumps(row) + "\n" for row in rows))
 told, wanted = subprocess.run([program, "--town", str(home)], capture_output=True, text=True, timeout=60).stdout.strip(), (shared / "town.txt").read_text().strip() + "\n---\n--resume 0a-1|||resume 01234567-89ab-cdef-0123-456789abcdef|"
 say(told == wanted, "the houses of the city are the same as on Windows" + ("" if told == wanted else ": " + told))
+told, wanted = subprocess.run([program, "--greet"], capture_output=True, text=True, timeout=60).stdout.strip(), (shared / "greet.txt").read_text().strip(); say(told == wanted, "it greets with the same words as on Windows" + ("" if told == wanted else ": " + told))
 place = pathlib.Path(tempfile.mkdtemp()) / "It's $HOME `x`"; (place / "bin").mkdir(parents=True); fake = place / "bin/claude"; fake.write_text('#!/bin/sh\npwd; printf "%s\\n" "$@"; cat "$3/notes.md"\n'); fake.chmod(0o755)
 (place / ".zshrc").write_text('path=("$HOME/bin" $path)\n')
 carried = subprocess.run([program, "--carry", str(place)], capture_output=True, text=True, timeout=60).stdout.strip(); run = subprocess.run([carried], capture_output=True, text=True, timeout=30, env={**os.environ, "HOME": str(place), "ZDOTDIR": str(place), "TERM": "xterm"})
 say(str(place) in run.stdout and "Read the notes of my last chat first:" in run.stdout and run.stdout.strip().endswith("It's a note") and oct(pathlib.Path(carried).parent.stat().st_mode)[-3:] == "700", "a new chat opens in the project with the notes: " + (run.stdout + run.stderr)[-500:])
 
 say(ended(ask()) == "", "without Kavra the question stays in the terminal")
-app = subprocess.Popen([program, "-door", "YES", "-toured", "YES", "-agreed", "1", "-AppleLanguages", "(en)"])
+app = subprocess.Popen([program, "-door", "YES", "-toured", "YES", "-agreed", "1", "-greetOn", "NO", "-AppleLanguages", "(en)"])
 say(until((door / "here").exists, 20), "Kavra waits for questions")
 time.sleep(2)
 
@@ -134,7 +135,7 @@ class GitHub(http.server.BaseHTTPRequestHandler):
         self.send_response(200); self.send_header("Content-Length", str(len(body))); self.end_headers(); self.wfile.write(body)
     def log_message(self, *_): pass
 github = http.server.ThreadingHTTPServer(("127.0.0.1", 0), GitHub); threading.Thread(target=github.serve_forever, daemon=True).start()
-def start(*more): return subprocess.Popen([old / "Contents/MacOS/Kavra", "-toured", "YES", "-agreed", "1", "-AppleLanguages", "(en)", "-releases", f"http://127.0.0.1:{github.server_port}/latest", *more])
+def start(*more): return subprocess.Popen([old / "Contents/MacOS/Kavra", "-toured", "YES", *([] if "-greetOn" in more else ["-greetOn", "NO"]), "-agreed", "1", "-AppleLanguages", "(en)", "-releases", f"http://127.0.0.1:{github.server_port}/latest", *more])
 def running(): return subprocess.run(["pgrep", "-f", str(old) + "/Contents/MacOS/Kavra"], capture_output=True, text=True).stdout.split()
 # Copies of other apps: macOS may ask first, and nothing may freeze while it waits for an answer.
 def read(name):
@@ -174,6 +175,10 @@ app.kill(); app.wait(); (out / "live.txt").unlink(missing_ok=True); app = start(
 click = "ObjC.import('CoreGraphics'); const at = $.CGPointMake($.CGDisplayBounds($.CGMainDisplayID()).size.width / 2, 105); for (const kind of [5, 1, 2]) { $.CGEventPost(0, $.CGEventCreateMouseEvent(null, kind, at, 0)); delay(0.2) }"
 pressed = subprocess.run(["osascript", "-l", "JavaScript", "-e", click], capture_output=True, text=True, timeout=30); print("click", pressed.returncode, pressed.stderr.strip())
 say(until(lambda: cloud() == "none", 30), "a click opens it, and only then it is gone"); time.sleep(4); photo("cloud-open.png"); app.kill(); app.wait(); shutil.rmtree(logs); subprocess.run(["killall", "Preview"], capture_output=True)
+# It greets once, and not again in the same part of the day.
+def greets():
+    (out / "live.txt").unlink(missing_ok=True); app = start("-greetOn", "YES", "--live", str(out)); seen = until(lambda: "mode greet" in read("live.txt"), 25); time.sleep(2 if seen else 0); photo("greet.png") if seen else None; app.kill(); app.wait(); return seen
+subprocess.run(["defaults", "delete", "com.ramazan.kavra", "greeted"], capture_output=True); say(greets(), "whoever comes back is greeted"); say(not greets(), "but only once in each part of the day")
 # The city: a project that somebody works on is a house, and the window is used like a person does it.
 shop = pathlib.Path.home() / "kavra-shop"; (shop / ".git").mkdir(parents=True, exist_ok=True); (shop / "web").mkdir(exist_ok=True); logs.mkdir(parents=True, exist_ok=True); noon = datetime.datetime.now().astimezone()
 def line(kind, ago, message): return json.dumps({"type": kind, "sessionId": "c1ty-0001", "cwd": str(shop / "web"), "timestamp": (noon - ago).isoformat(), "requestId": message.get("id", ""), "message": message}) + "\n"

@@ -154,6 +154,10 @@ impl Bar {
             Under::Tray => Some(self.tray_part(x)),
             Under::Clock => Some(Part::Time),
             Under::Bell => Some(Part::Bell),
+            Under::Top(Some(at)) => match self.top.spots.get(*at)?.act {
+                Some(Act::High(part)) => Some(part),
+                _ => None,
+            },
             _ => None,
         }
     }
@@ -200,7 +204,9 @@ impl Bar {
         if let Some(before) = quick.before.filter(|before| back && !before.is_invalid() && !shell::ours(*before)) {
             shell::focus(before.0 as isize);
         }
-        self.top.dirty = true;
+        if quick.high {
+            self.top_back();
+        }
         self.decide();
         self.wake();
     }
@@ -436,6 +442,9 @@ impl Bar {
             Part::Bell => (Kind::Bell, 384.0),
             _ => (Kind::Tray, WIDE),
         };
+        if high {
+            return self.top_panel(size, self.quick_tall(part));
+        }
         let (x, wide) = self.place(kind).unwrap_or((self.wide(), 0.0));
         let middle = x + match part {
             Part::Sound => 34.0,
@@ -443,9 +452,6 @@ impl Bar {
             _ => 9.0_f32.min(wide),
         };
         let tall = self.quick_tall(part);
-        if high {
-            return self.top_panel(size, tall);
-        }
         let floor = self.floor() - self.edge() - self.tall() - 10.0;
         Area::new((middle - size / 2.0).clamp(8.0, (self.wide() - size - 8.0).max(8.0)).round(), (floor - tall).max(8.0).round(), size, tall)
     }
@@ -457,17 +463,14 @@ impl Bar {
         quick.spots.clear();
         self.paint.fill(Area::new(area.x, area.y + area.h, area.w, 14.0), 0.0, Colour(0, 0.0042));
         self.paint.shadow(area, 18.0, 16.0, 0.42);
-        if quick.high {
-            self.paint.fill(area, 18.0, crate::top::steel(area));
-        } else {
-            self.paint.fill(area, 18.0, Colour(0x0b0d13, 1.0));
-        }
-        self.paint.frame(area, 18.0, 1.0, Colour(0xffffff, if quick.high { 0.14 } else { 0.09 }));
+        let was = std::mem::replace(&mut self.paint.grey, true);
+        self.draw_glass(area, 18.0);
         self.paint.clip(area);
         let (left, right) = (area.x + 18.0, area.x + area.w - 18.0);
         if quick.part == Part::Time {
             self.draw_time(&mut quick, area);
             self.paint.unclip();
+            self.paint.grey = was;
             return self.quick = Some(quick);
         }
         let (title, page) = match quick.part {
@@ -485,6 +488,7 @@ impl Bar {
             _ => self.draw_air(&mut quick, area),
         }
         self.paint.unclip();
+        self.paint.grey = was;
         self.quick = Some(quick);
     }
 

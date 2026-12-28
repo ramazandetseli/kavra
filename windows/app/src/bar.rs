@@ -259,6 +259,8 @@ pub enum Act {
     Notices,
     /// A panel that hangs from the island at the top.
     High(Part),
+    /// The panel with the tokens.
+    Tokens,
     /// Goes on in this house of the city.
     House(String),
     /// The greeting has been read.
@@ -592,6 +594,7 @@ impl Bar {
         if time != self.time {
             self.time = time;
             self.arrange();
+            self.top_stir();
         }
     }
 
@@ -713,7 +716,7 @@ impl Bar {
     }
 
     pub fn under(&self, x: f32, y: f32) -> Under {
-        if let Some(top) = self.top_under(x, y).filter(|_| self.quick.as_ref().is_none_or(|quick| !quick.high)) {
+        if let Some(top) = self.top_under(x, y) {
             return top;
         }
         if let Some(quick) = self.quick.as_ref().filter(|_| self.quick_area().holds(x, y)) {
@@ -1746,6 +1749,11 @@ impl Bar {
                 settings_window(Some("city"));
             }
             Act::High(part) => self.show_quick_at(part, true),
+            Act::Tokens => {
+                self.top_done();
+                self.open_panel(true);
+                self.wake();
+            }
             Act::House(key) => {
                 self.top_done();
                 crate::town::go(key);
@@ -2178,7 +2186,19 @@ impl Bar {
 
     fn draw_pill(&mut self, x: f32, w: f32, bottom: f32) {
         let tall = self.tall() - 10.0;
-        let top = bottom - tall;
+        self.draw_counts(x, bottom - tall, w, tall);
+    }
+
+    /// How wide the numbers of the AI tools are, with some room beside them.
+    pub fn counts_wide(&self) -> f32 {
+        self.widths.0
+    }
+
+    pub fn counts(&self) -> &[(String, String, Colour)] {
+        &self.pill
+    }
+
+    pub fn draw_counts(&mut self, x: f32, top: f32, w: f32, tall: f32) {
         let parts = self.pill.clone();
         if let [(tool, text, colour)] = parts.as_slice() {
             if tool.is_empty() {

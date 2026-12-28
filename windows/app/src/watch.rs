@@ -77,6 +77,7 @@ pub fn listen() {
 pub fn start() {
     let _ = WINDOWS.set(std::thread::spawn(windows).thread().clone());
     std::thread::spawn(crate::update::watch);
+    std::thread::spawn(crate::glass::look);
     let panel = [std::thread::spawn(prices), std::thread::spawn(facts), std::thread::spawn(claude), std::thread::spawn(songs), std::thread::spawn(crate::tray::watch)];
     let _ = FACTS.set(panel[1].thread().clone());
     let _ = SONGS.set(panel[3].thread().clone());
@@ -222,6 +223,9 @@ fn windows() {
         }
         let covered = known.contains(&front) && touches(HWND(front as *mut _), deep(26.0));
         fresh |= KAVRA.covered.swap(covered, Relaxed) != covered;
+        let screen = lock(&KAVRA.stage).screen;
+        let lofty = known.contains(&front) && touches(HWND(front as *mut _), RECT { bottom: screen.top + 60, ..screen });
+        fresh |= KAVRA.lofty.swap(lofty, Relaxed) != lofty;
         if fresh {
             news();
         }

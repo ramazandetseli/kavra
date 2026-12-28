@@ -6,7 +6,7 @@ use windows::Win32::Graphics::Direct2D::Common::{
     D2D1_ALPHA_MODE_PREMULTIPLIED, D2D1_BEZIER_SEGMENT, D2D1_COLOR_F, D2D1_FIGURE_BEGIN_FILLED, D2D1_FIGURE_END_CLOSED, D2D1_GRADIENT_STOP, D2D1_PIXEL_FORMAT, D2D_RECT_F, D2D_SIZE_U,
 };
 use windows::Win32::Graphics::Direct2D::{
-    D2D1CreateFactory, ID2D1Bitmap, ID2D1Brush, ID2D1DCRenderTarget, ID2D1Factory, D2D1_ANTIALIAS_MODE_PER_PRIMITIVE, D2D1_BITMAP_INTERPOLATION_MODE_LINEAR, D2D1_BITMAP_PROPERTIES, D2D1_DRAW_TEXT_OPTIONS_CLIP, D2D1_EXTEND_MODE_CLAMP,
+    D2D1CreateFactory, ID2D1Bitmap, ID2D1Brush, ID2D1DCRenderTarget, ID2D1Factory, D2D1_ANTIALIAS_MODE_PER_PRIMITIVE, D2D1_BITMAP_INTERPOLATION_MODE_LINEAR, D2D1_BITMAP_BRUSH_PROPERTIES, D2D1_BITMAP_PROPERTIES, D2D1_BRUSH_PROPERTIES, D2D1_DRAW_TEXT_OPTIONS_CLIP, D2D1_EXTEND_MODE_CLAMP,
     D2D1_FACTORY_TYPE_SINGLE_THREADED, D2D1_GAMMA_2_2, D2D1_LINEAR_GRADIENT_BRUSH_PROPERTIES, D2D1_RENDER_TARGET_PROPERTIES, D2D1_RENDER_TARGET_TYPE_SOFTWARE, D2D1_ROUNDED_RECT, D2D1_TEXT_ANTIALIAS_MODE_GRAYSCALE,
 };
 use windows::Win32::Graphics::DirectWrite::{
@@ -67,7 +67,9 @@ impl Colour {
         if blue < red {
             return self;
         }
-        Colour((red * 54 + green * 183 + blue * 19) / 256 * 0x010101, self.1)
+        let grey = (red * 54 + green * 183 + blue * 19) / 256;
+        // On glass the quiet words need more light than on black.
+        Colour(if grey > 0x60 { grey + (255 - grey) * 3 / 10 } else { grey } * 0x010101, self.1)
     }
 
     pub fn solid(self, share: f32) -> Colour {
@@ -343,6 +345,27 @@ impl Paint {
     pub fn line(&self, from: (f32, f32), to: (f32, f32), width: f32, ink: impl Into<Ink>) {
         let (Some(target), Some(brush)) = (&self.target, self.brush(&ink.into())) else { return };
         unsafe { target.DrawLine(Vector2 { X: from.0, Y: from.1 }, Vector2 { X: to.0, Y: to.1 }, &brush, width, None) };
+    }
+
+    /// Frosted glass: the blurred wallpaper of this place, smoke over it, and light along its edge.
+    pub fn glass(&mut self, area: Area, round: f32, behind: Option<&Pixels>, screen: (f32, f32)) {
+        if let Some(picture) = behind.and_then(|pixels| self.picture("glass", pixels, 4000.0).map(|picture| (picture, pixels.width as f32, pixels.height as f32))) {
+            let (picture, wide, tall) = picture;
+            let about = D2D1_BITMAP_BRUSH_PROPERTIES { extendModeX: D2D1_EXTEND_MODE_CLAMP, extendModeY: D2D1_EXTEND_MODE_CLAMP, interpolationMode: D2D1_BITMAP_INTERPOLATION_MODE_LINEAR };
+            let place = D2D1_BRUSH_PROPERTIES { opacity: self.fade, transform: Matrix3x2 { M11: screen.0 / wide, M12: 0.0, M21: 0.0, M22: screen.1 / tall, M31: 0.0, M32: 0.0 } };
+            if let Some(target) = &self.target {
+                unsafe {
+                    if let Ok(brush) = target.CreateBitmapBrush(&picture, Some(&about), Some(&place)) {
+                        target.FillRoundedRectangle(&D2D1_ROUNDED_RECT { rect: area.rect(), radiusX: round, radiusY: round }, &brush);
+                    }
+                }
+            }
+        } else {
+            self.fill(area, round, Colour(0x3a3b3e, 1.0));
+        }
+        let down = |top: Colour, foot: Colour| Ink::Blend((0.0, area.y), (0.0, area.y + area.h), vec![(0.0, top), (1.0, foot)]);
+        self.fill(area, round, down(Colour(0x5a5b5e, 0.42), Colour(0x202123, 0.52)));
+        self.frame(area, round, 1.0, down(Colour(0xffffff, 0.36), Colour(0xffffff, 0.1)));
     }
 
     /// A soft shadow made of a few thin layers.

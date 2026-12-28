@@ -12,6 +12,7 @@ mod doctor;
 mod door;
 mod files;
 mod film;
+mod glass;
 mod jobs;
 mod launch;
 mod lid;
@@ -188,6 +189,10 @@ pub struct Kavra {
     /// Something fills the whole screen, such as a game.
     pub full: AtomicBool,
     pub covered: AtomicBool,
+    /// The window in front lies where the pills at the top hang.
+    pub lofty: AtomicBool,
+    /// The wallpaper, tiny and blurred.
+    pub glass: Mutex<Option<Arc<Pixels>>>,
     /// The panel is open, so its content has to be fresh.
     pub looked_at: AtomicBool,
     pub sleepers: Mutex<Vec<Thread>>,

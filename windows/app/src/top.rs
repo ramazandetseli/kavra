@@ -1,9 +1,9 @@
-//! The island at the top of the screen: the song that has just begun, a Bluetooth device that came or went, and a word to whoever comes back.
-//! It floats below the edge. At rest it is only a small line while something plays. The mouse at the edge brings it, the mouse on it or a click opens it,
-//! and then the network, the sound and the notifications are there too.
+//! The top of the screen: three pills of frosted glass that hang below the edge. On the left the city and the tokens, in the middle the song or a greeting,
+//! on the right the network, the sound, the clock and the bell. They come when the mouse rests at the edge, or stay there while nothing needs the place.
+//! A click opens what is behind a sign right below it. A song that begins and a Bluetooth device show themselves in the middle for a moment.
 use crate::bar::{Act, Bar, Spot, Under};
 use crate::config::note;
-use crate::paint::{font, Area, Colour, Ink, Side, DIM, EMBER, ICE, LIGHT};
+use crate::paint::{font, Area, Colour, Side, AMBER, DIM, EMBER, ICE, LIGHT};
 use crate::panel::sign;
 use crate::quick::Part;
 use crate::words::{self, l};
@@ -18,15 +18,14 @@ use windows::Win32::UI::WindowsAndMessaging::*;
 
 pub const TIMER: usize = 8;
 const GLASS: Colour = Colour(0, 0.0042);
-/// Where the mouse can rest to open it, while nothing is shown.
-const STRIP: f32 = 200.0;
-/// How far it floats below the edge of the screen.
+/// Where the mouse can rest to bring them, while nothing is shown.
+const STRIP: f32 = 420.0;
+/// How far they hang below the edge of the screen, and how high they are.
 const GAP: f32 = 8.0;
-
-/// The dark grey it is made of, a little lighter above.
-pub fn steel(area: Area) -> Ink {
-    Ink::Blend((0.0, area.y), (0.0, area.y + area.h), vec![(0.0, Colour(0x37383b, 1.0)), (1.0, Colour(0x232427, 1.0))])
-}
+const PILL: f32 = 34.0;
+const SIGN: f32 = 34.0;
+/// The room for the three buttons of a window that lies below.
+const BUTTONS: f32 = 158.0;
 
 /// Something that shows itself for a while.
 #[derive(Clone, Debug, PartialEq)]
@@ -43,7 +42,7 @@ enum View {
     Away,
     Rest,
     Line,
-    /// The mouse is at the edge: the time and what plays.
+    /// The three pills.
     Peek,
     Note,
     Open,
@@ -53,6 +52,17 @@ pub struct Top {
     pub window: HWND,
     wide: Spring,
     tall: Spring,
+    /// How far the pills on both sides have come down.
+    sides: Spring,
+    /// How wide they are, as measured last.
+    flanks: (f32, f32),
+    /// The last greeting, for a click on the middle while no song plays.
+    hello: Option<(String, kavra_core::greet::Word)>,
+    /// The sign the mouse rests on while another panel is open.
+    over: Option<(Part, Instant)>,
+    /// Everything the pills say, to see whether it is something else.
+    says: String,
+    glass: usize,
     word: Option<(Word, Instant)>,
     open: bool,
     peek: bool,
@@ -78,11 +88,11 @@ pub struct Top {
 
 impl Top {
     pub fn new(window: HWND) -> Top {
-        Top { window, wide: Spring::new(420.0, 34.0), tall: Spring::new(420.0, 34.0), word: None, open: false, peek: false, pinned: false, on: None, armed: None, left: None, blocked: false, through: false, song: None, spots: vec![], busy: false, dirty: true, shown: false, was: None, stood: (0.0, 0.0) }
+        Top { window, wide: Spring::new(420.0, 34.0), tall: Spring::new(420.0, 34.0), sides: Spring::new(380.0, 32.0), flanks: (0.0, 0.0), hello: None, over: None, says: String::new(), glass: 0, word: None, open: false, peek: false, pinned: false, on: None, armed: None, left: None, blocked: false, through: false, song: None, spots: vec![], busy: false, dirty: true, shown: false, was: None, stood: (0.0, 0.0) }
     }
 
     pub fn step(&mut self, time: f32) -> bool {
-        self.busy = [self.wide.step(time), self.tall.step(time)].contains(&true);
+        self.busy = [self.wide.step(time), self.tall.step(time), self.sides.step(time)].contains(&true);
         self.busy
     }
 }
@@ -97,13 +107,23 @@ impl Bar {
         self.settings.top != "off" && self.settings.agreed() && !self.settings.welcome
     }
 
+    /// The pills are there without the mouse: somebody wants them to stay, and no window needs the place.
+    fn top_stays(&self) -> bool {
+        self.settings.top == "always" && self.top_on() && !KAVRA.lofty.load(Relaxed)
+    }
+
+    /// All three are down.
+    fn top_crown(&self) -> bool {
+        !KAVRA.full.load(Relaxed) && self.top_on() && (self.top.open || self.top.peek || self.top_stays() || self.quick.as_ref().is_some_and(|quick| quick.high))
+    }
+
     fn top_view(&self) -> View {
         let playing = self.top_on() && self.settings.music && self.song.as_ref().is_some_and(|song| song.playing);
         match () {
             _ if KAVRA.full.load(Relaxed) => View::Away,
             _ if self.top.open => View::Open,
             _ if self.top.word.is_some() => View::Note,
-            _ if self.top.peek => View::Peek,
+            _ if self.top_crown() => View::Peek,
             _ if playing => View::Line,
             _ if self.top_on() => View::Rest,
             _ => View::Away,
@@ -115,17 +135,20 @@ impl Bar {
         match self.top_view() {
             View::Away | View::Rest => (90.0, 0.0),
             View::Line => (56.0, 4.0),
-            View::Open => (438.0, if self.top_song().is_some() { 132.0 } else { 62.0 }),
+            View::Open => match self.top_song() {
+                Some(_) => (400.0, 78.0),
+                None => {
+                    let word = self.top_hello();
+                    self.greeting_size(&word)
+                }
+            },
             View::Peek => {
-                let (first, second) = self.top_peek();
-                let text = self.paint.measure(&first, font(12.5, 600), 220.0).0.min(220.0) + self.paint.measure(&second, font(12.0, 400), 200.0).0;
-                ((text + if self.top_song().is_some() { 66.0 } else { 42.0 }).ceil(), 34.0)
+                let text = self.top_peek();
+                let text = self.paint.measure(&text, font(12.5, 600), 260.0).0.min(260.0);
+                ((text + if self.top_song().is_some() { 58.0 } else { 36.0 }).ceil(), PILL)
             }
             View::Note => match self.top.word.clone() {
-                Some((Word::Greet(word), _)) => {
-                    let text = self.paint.measure(&word.text, font(12.5, 400), 2000.0).0;
-                    ((text + 62.0).max(340.0).min(520.0).ceil(), 106.0)
-                }
+                Some((Word::Greet(word), _)) => self.greeting_size(&word),
                 Some((word, _)) => {
                     let (first, second) = said(&word);
                     let text = self.paint.measure(&first, font(12.5, 600), 2000.0).0 + self.paint.measure(&second, font(12.0, 400), 2000.0).0;
@@ -136,23 +159,46 @@ impl Bar {
         }
     }
 
-    /// What the small one says: what plays and the time, or the time and the day.
-    fn top_peek(&self) -> (String, String) {
+    fn greeting_size(&mut self, word: &kavra_core::greet::Word) -> (f32, f32) {
+        let text = self.paint.measure(&word.text, font(12.5, 400), 2000.0).0;
+        ((text + 62.0).clamp(340.0, 520.0).ceil(), 106.0)
+    }
+
+    /// The greeting of this part of the day, with the work of the person if it is known.
+    fn top_hello(&self) -> kavra_core::greet::Word {
         let now = chrono::Local::now();
-        match self.top_song() {
-            Some(song) => (song.title.clone(), words::clock(now)),
-            None => (words::clock(now), words::date(now)),
+        match &self.top.hello {
+            Some((key, word)) if *key == kavra_core::greet::key(now) => word.clone(),
+            _ => kavra_core::greet::word(&Default::default(), now, words::turkish()),
         }
+    }
+
+    /// What the middle says: the song, or good evening.
+    fn top_peek(&self) -> String {
+        self.top_song().map_or_else(|| self.top_hello().title, |song| song.title.clone())
+    }
+
+    /// The signs on the right, from left to right, and how wide each is.
+    fn top_signs(&mut self) -> Vec<(&'static str, Act, f32)> {
+        let time = self.paint.measure(&words::clock(chrono::Local::now()), font(12.5, 600), 200.0).0;
+        let mut signs = vec![("net", Act::High(Part::Net), SIGN)];
+        if self.tray.sound.is_some() {
+            signs.push(("sound", Act::High(Part::Sound), SIGN));
+        }
+        if let Some((left, _)) = self.tray.battery {
+            signs.push(("battery", Act::Start("ms-settings:powersleep".into()), self.paint.measure(&words::percent(left), font(11.5, 600), 200.0).0.ceil() + 42.0));
+        }
+        signs.extend([("time", Act::High(Part::Time), time.ceil() + 20.0), ("bell", Act::High(Part::Bell), SIGN)]);
+        signs
     }
 
     fn top_song(&self) -> Option<&media::Song> {
         self.song.as_ref().filter(|_| self.settings.music)
     }
 
-    /// The left end for a thing of this width: in the middle, or at the right beside the buttons of a window.
+    /// The left end for a thing of this width in the middle.
     fn top_left(&self, wide: f32) -> f32 {
-        let left = if self.settings.top == "right" { self.wide() - 158.0 - wide } else { (self.wide() - wide) / 2.0 };
-        left.clamp(8.0, (self.wide() - wide - 8.0).max(8.0)).round()
+        ((self.wide() - wide) / 2.0).clamp(8.0, (self.wide() - wide - 8.0).max(8.0)).round()
     }
 
     pub fn top_area(&self) -> Area {
@@ -161,32 +207,61 @@ impl Bar {
         Area::new(self.top_left(wide), 3.0 + (GAP - 3.0) * ((tall - 4.0) / 30.0).clamp(0.0, 1.0), wide, tall)
     }
 
-    /// The place of a panel that was opened from up here.
-    pub fn top_panel(&self, wide: f32, tall: f32) -> Area {
-        let left = if self.settings.top == "right" { self.wide() - wide - 12.0 } else { (self.wide() - wide) / 2.0 };
-        Area::new(left.max(8.0).round(), GAP, wide, tall)
+    /// The pills on the left and on the right.
+    fn top_flanks(&self) -> [Area; 2] {
+        let y = GAP - (GAP + PILL + 8.0) * (1.0 - self.top.sides.value);
+        let (left, right) = self.top.flanks;
+        // A window that lies below keeps its three buttons.
+        let edge = if KAVRA.lofty.load(Relaxed) { BUTTONS } else { 12.0 };
+        [Area::new(12.0, y, left, PILL), Area::new((self.wide() - edge - right).round(), y, right, PILL)]
     }
 
-    /// Where the mouse counts as being there.
-    fn top_zone(&self) -> Area {
+    /// The place of a panel that was opened from up here: right below its pill.
+    pub fn top_panel(&self, wide: f32, tall: f32) -> Area {
+        let [_, pill] = self.top_flanks();
+        let left = (pill.x + pill.w - wide).min(self.wide() - wide - 12.0);
+        Area::new(left.max(8.0).round(), GAP + PILL + 8.0, wide, tall)
+    }
+
+    /// Whether the mouse counts as being there.
+    fn top_inside(&self, x: f32, y: f32) -> bool {
+        // The way from the edge down to a pill counts too.
+        let near = |area: Area| Area::new(area.x - 8.0, 0.0, area.w + 16.0, area.y + area.h + 8.0).holds(x, y);
         match self.top_view() {
-            View::Away => Area::new(-10.0, -10.0, 0.0, 0.0),
-            View::Rest | View::Line => Area::new(self.top_left(STRIP), 0.0, STRIP, if self.top.armed.is_some() { 6.0 } else { 2.0 }),
-            // The way from the edge down to it counts too.
-            _ => {
-                let area = self.top_area();
-                Area::new(area.x - 6.0, 0.0, area.w + 12.0, area.y + area.h + 6.0)
-            }
+            View::Away => false,
+            View::Rest | View::Line => Area::new(self.top_left(STRIP), 0.0, STRIP, if self.top.armed.is_some() { 6.0 } else { 2.0 }).holds(x, y),
+            _ => near(self.top_area()) || self.top_crown() && self.top_flanks().into_iter().any(near),
         }
     }
 
     pub fn top_under(&self, x: f32, y: f32) -> Option<Under> {
-        let there = matches!(self.top_view(), View::Open | View::Note | View::Peek) && self.top_area().holds(x, y);
+        let middle = matches!(self.top_view(), View::Open | View::Note | View::Peek) && self.top_area().holds(x, y);
+        let there = middle || self.top_crown() && self.top_flanks().iter().any(|area| area.holds(x, y));
         there.then(|| Under::Top(self.top.spots.iter().position(|spot| spot.area.holds(x, y))))
     }
 
     /// Goes to its next size, and begins to look after the mouse if it has to.
     pub fn top_stir(&mut self) {
+        let crown = self.top_crown();
+        if KAVRA.crowned.swap(self.top.open || self.top.peek || crown && !self.top_stays(), Relaxed) != (self.top.open || self.top.peek || crown && !self.top_stays()) {
+            watch::rouse();
+        }
+        if crown {
+            if self.top.sides.goal == 0.0 {
+                std::thread::spawn(crate::glass::look);
+            }
+            let signs: f32 = self.top_signs().iter().map(|sign| sign.2).sum();
+            self.top.flanks = (SIGN + 8.0 + self.counts_wide(), signs + 8.0);
+        }
+        let goal = if crown { 1.0 } else { 0.0 };
+        if self.top.sides.goal != goal {
+            self.top.sides.goal = goal;
+            if KAVRA.full.load(Relaxed) {
+                self.top.sides.jump();
+            }
+            self.top.busy = true;
+            self.beat_now();
+        }
         let (wide, tall) = self.top_size();
         if (self.top.wide.goal, self.top.tall.goal) != (wide, tall) {
             (self.top.wide.goal, self.top.tall.goal) = (wide, tall);
@@ -202,11 +277,19 @@ impl Bar {
         // The bar hears many news that change nothing up here.
         let view = self.top_view();
         let stands = (self.top_left(STRIP), self.scale());
-        if self.top.was != Some(view) || self.top.stood != stands || matches!(view, View::Open | View::Note | View::Peek) {
+        let says = if matches!(view, View::Open | View::Note | View::Peek) { format!("{:?} {:?} {:?} {:?} {:?}", self.top.flanks, words::clock(chrono::Local::now()), self.tray, self.song, self.counts()) } else { String::new() };
+        let glass = lock(&KAVRA.glass).as_ref().map_or(0, |glass| std::sync::Arc::as_ptr(glass) as usize);
+        if self.top.glass != glass {
+            self.top.glass = glass;
+            self.top.says.clear();
+            self.paint.forget("glass");
+        }
+        if self.top.was != Some(view) || self.top.stood != stands || self.top.says != says {
+            self.top.says = says;
             self.top.stood = stands;
             self.top.dirty = true;
         }
-        if self.top.word.is_some() || self.top.open || self.top.peek {
+        if self.top.word.is_some() || self.top.open || self.top.peek || crown && !self.top_stays() {
             unsafe { SetTimer(Some(self.window()), TIMER, 60, None) };
         }
     }
@@ -227,6 +310,7 @@ impl Bar {
             }
         }
         if let Some(word) = lock(&KAVRA.greet).take() {
+            self.top.hello = Some((kavra_core::greet::key(chrono::Local::now()), word.clone()));
             self.top.word = Some((Word::Greet(word), Instant::now() + Duration::from_secs(16)));
         }
         self.top_stir();
@@ -235,7 +319,7 @@ impl Bar {
     /// The mouse has come to the edge or moves over the island.
     pub fn top_moved(&mut self) {
         let (_, x, y) = self.cursor();
-        if self.top.armed.is_none() && !self.top.open && self.top_zone().holds(x, y) {
+        if self.top.armed.is_none() && !self.top.open && self.top_inside(x, y) {
             self.top.armed = Some(Instant::now());
             // Windows keeps a click until somebody asks for it, and one from before is none of this.
             pressed();
@@ -260,7 +344,7 @@ impl Bar {
     /// Runs only while the mouse is there or something is shown.
     pub fn top_tick(&mut self) {
         let (_, x, y) = self.cursor();
-        let inside = self.top_zone().holds(x, y);
+        let inside = self.top_inside(x, y);
         let before = self.top_view();
         let on = self.top_area().holds(x, y) && !matches!(before, View::Rest | View::Line | View::Away);
         if self.top.open {
@@ -268,7 +352,7 @@ impl Bar {
                 self.top_open(false);
             } else if inside {
                 self.top.left = None;
-            } else if self.top.left.get_or_insert_with(Instant::now).elapsed() > Duration::from_millis(if self.top.pinned { 60_000 } else { 420 }) {
+            } else if self.top.left.get_or_insert_with(Instant::now).elapsed() > Duration::from_millis(if self.top.pinned { 60_000 } else { 700 }) {
                 self.top_open(false);
             }
         } else if inside {
@@ -284,15 +368,26 @@ impl Bar {
             }
             let greets = matches!(self.top.word, Some((Word::Greet(_), _)));
             self.top.on = if on { self.top.on.or_else(|| Some(Instant::now())) } else { None };
-            if !greets && self.top.on.is_some_and(|since| since.elapsed() >= Duration::from_millis(160)) {
+            if !greets && self.quick.is_none() && self.top_song().is_some() && self.top.on.is_some_and(|since| since.elapsed() >= Duration::from_millis(160)) {
                 self.top_open(true);
             }
         } else {
             (self.top.armed, self.top.on, self.top.blocked) = (None, None, false);
             self.top_through(false);
-            if self.top.peek && self.top.left.get_or_insert_with(Instant::now).elapsed() > Duration::from_millis(420) {
+            if self.top.peek && self.top.left.get_or_insert_with(Instant::now).elapsed() > Duration::from_millis(700) {
                 (self.top.peek, self.top.left) = (false, None);
             }
+        }
+        // With one panel open, resting on another sign is enough.
+        let high = self.quick.as_ref().filter(|quick| quick.high).map(|quick| quick.part);
+        let other = high.and_then(|open| match self.top_under(x, y) {
+            Some(under) => self.part_at(&under, x).filter(|part| *part != open),
+            None => None,
+        });
+        self.top.over = other.map(|part| self.top.over.filter(|(old, _)| *old == part).unwrap_or((part, Instant::now())));
+        if let Some((part, _)) = self.top.over.filter(|(_, since)| since.elapsed() >= Duration::from_millis(220)) {
+            self.top.over = None;
+            self.show_quick_at(part, true);
         }
         // Under the mouse nothing goes away.
         if !inside {
@@ -301,7 +396,7 @@ impl Bar {
         if self.top_view() != before {
             self.top_stir();
         }
-        if !self.top.open && !self.top.peek && self.top.word.is_none() && self.top.armed.is_none() {
+        if !self.top.open && !self.top.peek && self.top.word.is_none() && self.top.armed.is_none() && high.is_none() {
             unsafe {
                 let _ = KillTimer(Some(self.window()), TIMER);
             }
@@ -310,13 +405,13 @@ impl Bar {
 
     pub fn top_open(&mut self, on: bool) {
         (self.top.open, self.top.left, self.top.armed, self.top.on) = (on, None, None, None);
-        (self.top.peek, self.top.pinned) = (false, false);
+        self.top.pinned = false;
+        let (_, x, y) = self.cursor();
+        self.top.peek = !on && self.top.was.is_some_and(|view| view != View::Line && view != View::Rest) && self.top_inside(x, y);
         self.top_through(false);
         self.pointed = None;
-        KAVRA.crowned.store(on, Relaxed);
         if on {
             self.top.word = None;
-            watch::rouse();
         }
         self.top_stir();
     }
@@ -333,6 +428,14 @@ impl Bar {
         self.top.pinned = true;
     }
 
+    /// A panel up here has closed. The pills stay while the mouse is on them.
+    pub fn top_back(&mut self) {
+        let (_, x, y) = self.cursor();
+        self.top.peek = self.top_on() && self.top_inside(x, y);
+        self.top.dirty = true;
+        self.top_stir();
+    }
+
     /// Whoever has seen the greeting, or has pressed a button on it.
     pub fn top_done(&mut self) {
         self.top.word = None;
@@ -346,7 +449,7 @@ impl Bar {
         let view = self.top_view();
         self.top.was = Some(view);
         let high = self.quick.as_ref().is_some_and(|quick| quick.high);
-        if view == View::Away && !high {
+        if view == View::Away && !high && self.top.sides.value <= 0.0 {
             if self.top.shown {
                 self.top.shown = false;
                 unsafe {
@@ -359,6 +462,10 @@ impl Bar {
         let area = self.top_area();
         let strip = Area::new(self.top_left(STRIP), 0.0, STRIP, 2.0);
         let mut scene = strip.with(Area::new(area.x - 18.0, 0.0, area.w + 36.0, area.y + area.h + if area.h > 6.0 { 22.0 } else { 4.0 }));
+        let sides = self.top.sides.value > 0.0;
+        if sides {
+            scene = scene.with(Area::new(0.0, 0.0, self.wide(), GAP + PILL + 14.0));
+        }
         if high {
             scene = scene.with(self.quick_area().grown(18.0));
         }
@@ -373,6 +480,9 @@ impl Bar {
             self.paint.fill(strip, 0.0, GLASS);
         }
         self.top.spots.clear();
+        if sides {
+            self.draw_flanks();
+        }
         if area.h > 0.5 {
             self.draw_crown(view, area);
         }
@@ -396,14 +506,13 @@ impl Bar {
     fn draw_crown(&mut self, view: View, area: Area) {
         let (left, foot) = (area.x, area.h);
         let r = (foot / 2.0).min(19.0);
-        self.paint.shadow(area, r, 12.0, 0.36 * (foot / 30.0).min(1.0));
+        self.paint.shadow(area, r, 10.0, 0.26 * (foot / 30.0).min(1.0));
         if foot < 7.0 {
             // Light in the middle and dark around it, so that it is seen on every window.
             self.paint.fill(area.grown(1.0), r + 1.0, Colour(0x1b1c1e, 0.75));
             return self.paint.fill(area, r, Colour(0xc9cacd, 1.0));
         }
-        self.paint.fill(area, r, steel(area));
-        self.paint.frame(area, r, 1.0, Colour(0xffffff, 0.16));
+        self.draw_glass(area, r);
         let (wide, tall) = (self.top.wide.goal, self.top.tall.goal);
         // The words come when there is room for them.
         let there = (foot / tall.max(1.0)).min(area.w / wide.max(1.0));
@@ -416,15 +525,13 @@ impl Bar {
         match (view, self.top.word.clone()) {
             (View::Open, _) => self.draw_open(area),
             (View::Peek, _) => {
-                let (first, second) = self.top_peek();
-                let mut x = left + 16.0;
+                let text = self.top_peek();
+                let mut x = left + 18.0;
                 if self.top_song().is_some() {
                     self.draw_cover(Area::new(left + 9.0, area.y + area.h / 2.0 - 11.0, 22.0, 22.0));
                     x = left + 40.0;
                 }
-                let one = self.paint.measure(&first, font(12.5, 600), 2000.0).0.min(220.0);
-                self.paint.text(&first, Area::new(x, area.y, one + 4.0, area.h), font(12.5, 600), LIGHT);
-                self.paint.text(&second, Area::new(x + one + 8.0, area.y, area.w, area.h), font(12.0, 400), DIM);
+                self.paint.text(&text, Area::new(x, area.y, area.w - (x - left) - 14.0, area.h), font(12.5, 600), LIGHT);
             }
             (View::Note, Some((Word::Greet(word), _))) => self.draw_greeting(area, &word),
             (View::Note, Some((word, _))) => {
@@ -475,52 +582,84 @@ impl Bar {
         on
     }
 
-    fn draw_open(&mut self, area: Area) {
-        let (left, right) = (area.x + 18.0, area.x + area.w - 18.0);
-        let mut y = area.y + 12.0;
-        if let Some(song) = self.top_song().cloned() {
-            self.draw_cover(Area::new(left, y + 2.0, 54.0, 54.0));
-            let room = right - left - 68.0 - 116.0;
-            self.paint.text(&song.title, Area::new(left + 68.0, y + 8.0, room, 22.0), font(14.0, 600), LIGHT);
-            self.paint.text(&song.artist, Area::new(left + 68.0, y + 29.0, room, 20.0), font(12.5, 400), DIM);
-            for (at, (name, what)) in [("back", "back"), (if song.playing { "pause" } else { "play" }, "toggle"), ("next", "next")].into_iter().enumerate() {
-                let place = Area::new(right - 108.0 + at as f32 * 37.0, y + 12.0, 34.0, 34.0);
-                self.top_spot(name, place, Act::Play(what), 17.0);
-                sign(&self.paint, name, place, LIGHT);
-            }
-            y += 70.0;
-            self.paint.fill(Area::new(left, y - 6.0, right - left, 1.0), 0.0, Colour(0xffffff, 0.09));
+    pub fn draw_glass(&mut self, area: Area, round: f32) {
+        let (behind, screen) = (lock(&KAVRA.glass).clone(), lock(&KAVRA.stage).screen);
+        let size = (self.wide(), (screen.bottom - screen.top) as f32 / self.scale());
+        self.paint.glass(area, round, behind.as_deref(), size);
+    }
+
+    fn draw_flanks(&mut self) {
+        let [left, right] = self.top_flanks();
+        let open = self.quick.as_ref().filter(|quick| quick.high).map(|quick| quick.part);
+        self.paint.fade = self.top.sides.value.clamp(0.0, 1.0);
+        for area in [left, right] {
+            self.paint.shadow(area, PILL / 2.0, 10.0, 0.26);
+            self.draw_glass(area, PILL / 2.0);
         }
-        let cell = (right - left) / 4.0;
-        let time = words::clock(chrono::Local::now());
-        let sound = self.tray.sound;
-        let labels = [("net", Part::Net, l("Wi-Fi", "Wi-Fi").to_string()), ("sound", Part::Sound, sound.map_or(l("Sound", "Ses").to_string(), |sound| if sound == 0 { l("Muted", "Kapalı").into() } else { words::percent(sound) })), ("bell", Part::Bell, l("Bell", "Zil").into()), ("time", Part::Time, time)];
-        for (at, (name, part, text)) in labels.into_iter().enumerate() {
-            let place = Area::new(left + at as f32 * cell + 2.0, y, cell - 4.0, 38.0);
-            self.top_spot(name, place, Act::High(part), 10.0);
-            let words = self.paint.measure(&text, font(12.5, 500), 200.0).0.min(cell - 40.0);
-            let (x, middle) = ((place.x + (place.w - words - 24.0) / 2.0).round(), y + 19.0);
-            match part {
-                Part::Net => {
-                    let bars = self.tray.net.unwrap_or(0);
+        let middle = left.y + PILL / 2.0;
+        let place = |x: f32, wide: f32| Area::new(x + 1.0, left.y + 4.0, wide - 2.0, PILL - 8.0);
+        // The city: three houses.
+        self.top_spot("town", place(left.x + 4.0, SIGN), Act::Town, 13.0);
+        let x = left.x + 4.0 + SIGN / 2.0;
+        for (at, tall) in [(-6.6, 7.0), (-2.0, 12.5), (2.6, 9.5)] {
+            self.paint.fill(Area::new(x + at, middle + 6.0 - tall, 4.0, tall), 1.0, LIGHT);
+        }
+        let counts = Area::new(left.x + 4.0 + SIGN, left.y, left.w - SIGN - 8.0, PILL);
+        self.top_spot("tokens", place(counts.x, counts.w), Act::Tokens, 13.0);
+        self.draw_counts(counts.x, counts.y, counts.w, counts.h);
+
+        let mut x = right.x + 4.0;
+        for (name, act, wide) in self.top_signs() {
+            let area = place(x, wide);
+            if matches!(&act, Act::High(part) if Some(*part) == open) {
+                self.paint.fill(area, 13.0, Colour(0xffffff, 0.16));
+            }
+            self.top_spot(name, area, act, 13.0);
+            match name {
+                "net" => {
+                    let (from, bars) = (x + wide / 2.0 - 8.0, self.tray.net.unwrap_or(0));
                     for bar in 0..4u8 {
                         let tall = 4.0 + 3.0 * f32::from(bar);
-                        self.paint.fill(Area::new(x + 4.2 * f32::from(bar), middle + 6.5 - tall, 2.8, tall), 1.0, if bar < bars { LIGHT } else { DIM.solid(0.45) });
+                        self.paint.fill(Area::new(from + 4.4 * f32::from(bar), middle + 6.5 - tall, 3.0, tall), 1.0, if bar < bars { LIGHT } else { DIM.solid(0.45) });
                     }
                     if self.tray.net.is_none() {
-                        self.paint.line((x, middle - 6.0), (x + 6.0, middle), 1.6, EMBER);
-                        self.paint.line((x + 6.0, middle - 6.0), (x, middle), 1.6, EMBER);
+                        self.paint.line((from, middle - 6.0), (from + 6.0, middle), 1.6, EMBER);
+                        self.paint.line((from + 6.0, middle - 6.0), (from, middle), 1.6, EMBER);
                     }
                 }
-                Part::Sound => self.draw_speaker(x, middle, sound.unwrap_or(0), LIGHT, DIM),
-                Part::Bell => self.draw_bell_at(x + 8.0, middle, LIGHT),
-                _ => {
-                    self.paint.frame(Area::new(x + 8.0, middle, 0.0, 0.0).grown(7.5), 7.5, 1.5, LIGHT);
-                    self.paint.line((x + 8.0, middle), (x + 8.0, middle - 4.5), 1.5, LIGHT);
-                    self.paint.line((x + 8.0, middle), (x + 11.2, middle + 1.6), 1.5, LIGHT);
+                "sound" => self.draw_speaker(x + wide / 2.0 - 7.5, middle, self.tray.sound.unwrap_or(0), LIGHT, DIM),
+                "battery" => {
+                    let (full, plugged) = self.tray.battery.unwrap_or_default();
+                    let case = Area::new(x + 9.5, middle - 5.0, 19.0, 10.0);
+                    self.paint.frame(case, 3.2, 1.2, DIM);
+                    self.paint.fill(Area::new(case.x + 20.0, middle - 1.8, 1.5, 3.6), 0.7, DIM);
+                    let colour = if !plugged && full <= 10 { EMBER } else if !plugged && full <= 25 { AMBER } else { LIGHT };
+                    self.paint.fill(Area::new(case.x + 2.0, case.y + 2.0, (case.w - 4.0) * f32::from(full) / 100.0, case.h - 4.0), 1.4, colour);
+                    self.paint.text(&words::percent(full), Area::new(x + 34.0, right.y, wide - 34.0, PILL), font(11.5, 600), LIGHT);
                 }
+                "bell" => self.draw_bell_at(x + wide / 2.0, middle, LIGHT),
+                _ => self.paint.text(&words::clock(chrono::Local::now()), Area::new(x, right.y, wide, PILL), font(12.5, 600).side(Side::Middle), LIGHT),
             }
-            self.paint.text(&text, Area::new(x + 24.0, y, words + 6.0, 38.0), font(12.5, 500), LIGHT);
+            x += wide;
+        }
+        self.paint.fade = 1.0;
+    }
+
+    /// The song with its buttons, or the greeting.
+    fn draw_open(&mut self, area: Area) {
+        let Some(song) = self.top_song().cloned() else {
+            let word = self.top_hello();
+            return self.draw_greeting(area, &word);
+        };
+        let (left, right, y) = (area.x + 14.0, area.x + area.w - 14.0, area.y + 10.0);
+        self.draw_cover(Area::new(left, y + 2.0, 54.0, 54.0));
+        let room = right - left - 68.0 - 116.0;
+        self.paint.text(&song.title, Area::new(left + 68.0, y + 8.0, room, 22.0), font(14.0, 600), LIGHT);
+        self.paint.text(&song.artist, Area::new(left + 68.0, y + 29.0, room, 20.0), font(12.5, 400), DIM);
+        for (at, (name, what)) in [("back", "back"), (if song.playing { "pause" } else { "play" }, "toggle"), ("next", "next")].into_iter().enumerate() {
+            let place = Area::new(right - 108.0 + at as f32 * 37.0, y + 12.0, 34.0, 34.0);
+            self.top_spot(name, place, Act::Play(what), 17.0);
+            sign(&self.paint, name, place, LIGHT);
         }
     }
 
@@ -549,7 +688,7 @@ impl Bar {
             other => said(other).0,
         });
         let strip = self.top_left(STRIP) + STRIP / 2.0;
-        serde_json::json!({ "view": format!("{:?}", self.top_view()), "word": word, "spots": spots, "edge": [strip * scale, 0.0], "tall": self.top.tall.value, "pill": [(self.top_area().x + self.top_area().w / 2.0) * scale, (self.top_area().y + self.top_area().h / 2.0) * scale], "pinned": self.top.pinned, "song": self.song.as_ref().map(|song| (&song.title, song.playing)), "cover": lock(&KAVRA.cover).is_some(), "high": self.quick.as_ref().map(|quick| quick.high) })
+        serde_json::json!({ "view": format!("{:?}", self.top_view()), "word": word, "spots": spots, "edge": [strip * scale, 0.0], "tall": self.top.tall.value, "pill": [(self.top_area().x + self.top_area().w / 2.0) * scale, (self.top_area().y + self.top_area().h / 2.0) * scale], "pinned": self.top.pinned, "glass": self.top.glass != 0, "sides": self.top.sides.value, "stays": self.top_stays(), "song": self.song.as_ref().map(|song| (&song.title, song.playing)), "cover": lock(&KAVRA.cover).is_some(), "high": self.quick.as_ref().map(|quick| quick.high) })
     }
 
     pub fn top_window(&self, window: HWND) -> bool {

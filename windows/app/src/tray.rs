@@ -54,7 +54,7 @@ pub fn watch() {
         let saving = battery.is_some_and(|(_, plugged)| !plugged);
         KAVRA.saving.store(saving, Relaxed);
         crate::lid::tend();
-        let bar = { let settings = lock(&KAVRA.settings); settings.taskbar && settings.tray };
+        let bar = { let settings = lock(&KAVRA.settings); settings.taskbar && settings.tray || settings.top == "always" };
         let shown = (bar || KAVRA.crowned.load(Relaxed)) && !KAVRA.full.load(Relaxed);
         if shown {
             let next = Tray { net: net(), sound: sound(), battery };

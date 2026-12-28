@@ -56,7 +56,7 @@ Do you use Claude Code, Codex, Antigravity, Cursor or another AI tool that write
 | Turn pictures and PDFs into something else | yes | yes |
 | Phone: news, jobs, files, live screen | yes | yes |
 | A bar instead of the taskbar, with search, sound and Wi-Fi | yes | |
-| An island at the top for music, Bluetooth and quick settings | yes | |
+| Pills of glass at the top for music, tokens, Bluetooth and quick settings | yes | |
 | Phone: selfie, voice messages | | yes |
 | Control by lips, whispers and taps beside the trackpad | | yes |
 | Word files, videos and translations | | yes |

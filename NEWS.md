@@ -1,14 +1,16 @@
-# 0.40.1
+# 0.41.0
 
 ## English
 
-- Windows: the island at the top is grey now and floats below the edge. Move the mouse to the top edge and a small one appears with the time and the song.
-- Put the mouse on it and it opens. Click it and it stays open until you click somewhere else.
+- Windows: three pills of frosted glass hang at the top now, in greys and with a little of your wallpaper. On the left your city and your tokens, in the middle the song or a greeting, on the right Wi-Fi, sound, clock and bell.
+- Rest the mouse at the top edge and they come. Click a sign and its panel opens right below it, click elsewhere and it closes. With one panel open, moving to another sign is enough.
+- They can also stay there all the time. As soon as a window lies at the top, they make room.
 
 ## Türkçe
 
-- Windows: üstteki ada artık gri tonlarda ve kenara yapışık değil, havada duruyor. Fareyi üst kenara götürünce saati ve şarkıyı gösteren küçük bir ada çıkar.
-- Fareyi üstüne getirince açılır. Tıklarsan açık kalır, başka yere tıklayınca kapanır.
+- Windows: üstte artık buzlu cam gibi üç gri kapsül duruyor, duvar kağıdın hafifçe içinden geçiyor. Solda şehrin ve token'ların, ortada şarkı ya da karşılama, sağda Wi-Fi, ses, saat ve zil.
+- Fareyi üst kenarda biraz beklet, gelsinler. Bir simgeye tıkla, paneli tam altında açılır. Başka yere tıkla, kapanır. Bir panel açıkken ötekine geçmek için üstüne gelmen yeter.
+- İstersen hep orada durabilirler. Üste bir pencere gelince yer açarlar.
 
 # 0.40.0
 

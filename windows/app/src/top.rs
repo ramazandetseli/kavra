@@ -72,6 +72,11 @@ impl Top {
     }
 }
 
+/// Whether a button of the mouse is down, or was since the last question.
+fn pressed() -> bool {
+    [VK_LBUTTON, VK_RBUTTON].map(|key| unsafe { GetAsyncKeyState(key.0.into()) }).iter().any(|state| *state != 0)
+}
+
 impl Bar {
     fn top_on(&self) -> bool {
         self.settings.top != "off" && self.settings.agreed() && !self.settings.welcome
@@ -195,6 +200,8 @@ impl Bar {
         let (_, x, y) = self.cursor();
         if self.top.armed.is_none() && !self.top.open && self.top_zone().holds(x, y) {
             self.top.armed = Some(Instant::now());
+            // Windows keeps a click until somebody asks for it, and one from before is none of this.
+            pressed();
             if matches!(self.top_view(), View::Rest | View::Line) {
                 // From now on a click goes to the window behind, so nobody misses a tab of the browser.
                 self.top_through(true);
@@ -220,7 +227,7 @@ impl Bar {
         let before = self.top_view();
         if !self.top.open {
             if inside {
-                if unsafe { [VK_LBUTTON, VK_RBUTTON].iter().any(|key| GetAsyncKeyState(key.0.into()) != 0) } && self.top.through {
+                if pressed() && self.top.through {
                     self.top.blocked = true;
                 }
                 let greets = matches!(self.top.word, Some((Word::Greet(_), _)));

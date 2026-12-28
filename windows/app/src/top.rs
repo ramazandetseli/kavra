@@ -167,7 +167,7 @@ impl Bar {
         }
         // The bar hears many news that change nothing up here.
         let view = self.top_view();
-        let stands = (self.top_left(STRIP), self.stage.scale);
+        let stands = (self.top_left(STRIP), self.scale());
         if self.top.was != Some(view) || self.top.stood != stands || matches!(view, View::Open | View::Note) {
             self.top.stood = stands;
             self.top.dirty = true;

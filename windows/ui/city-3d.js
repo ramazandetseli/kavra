@@ -407,7 +407,7 @@ function tick(time) {
   run = 0; if (!awake()) return; run = requestAnimationFrame(tick)
   const gap = time - before; if (gap < 31) return; before = time
   // A weak computer gets less: first a coarser picture, then one that stands still.
-  if (gap < 1000) { slow = mix(slow, gap, .08); clock += Math.min(gap, 100) / 1000; if (slow > 58) { quality -= 1; slow = 30; fitting() } }
+  if (gap < 5000) { slow = mix(slow, Math.min(gap, 400), .08); clock += Math.min(gap, 100) / 1000; if (slow > 58) { quality -= 1; slow = 30; fitting() } }
   beat++; frame(quality > 1 || beat % 3 === 0); told()
 }
 let beat = 0
@@ -442,7 +442,8 @@ const world = {
     this.set(next); measure(w, h, 1); frame(); const sheet = Object.assign(document.createElement("canvas"), { width: w, height: h }); sheet.getContext("2d").drawImage(canvas, 0, 0)
     run = 0; this.set({ ...kept, chosen: kept.chosen?.key }); return sheet
   },
-  get quality() { return quality },
+  /// For the check: how it draws, and whether anything can be seen.
+  about() { const box = canvas.getBoundingClientRect(); if (state) frame(); const probe = Object.assign(document.createElement("canvas"), { width: 8, height: 8 }), pen = probe.getContext("2d"); pen.drawImage(canvas, 0, 0, 8, 8); return JSON.stringify({ card: card && context.getParameter(card.UNMASKED_RENDERER_WEBGL), quality, slow: Math.round(slow), beat, run: !!run, focus: document.hasFocus(), seen: document.visibilityState, calm: calm.matches, size: [canvas.width, canvas.height, Math.round(box.width), Math.round(box.height)], trouble: context.getError(), lost: context.isContextLost(), colours: [...pen.getImageData(0, 0, 8, 8).data].filter((_, at) => at % 4 === 0).slice(0, 12) }) },
   end() { cancelAnimationFrame(run); state = null; view.dispose(); context.getExtension("WEBGL_lose_context")?.loseContext() },
 }
 return world

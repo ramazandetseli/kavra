@@ -255,7 +255,7 @@ async function rise(soft) {
   choosing = true; $("view").disabled = true; tell(L("The city is being built…", "Şehir kuruluyor…"))
   try {
     if (!window.CityWorld) for (const file of ["three.js", "city-parts.js", "city-3d.js"]) await script(file)
-    $("world").hidden = false; world = await window.CityWorld($("world"), { soft }); world?.follow(hang)
+    $("world").hidden = false; world = await window.CityWorld($("world"), { soft }); window.kavraCity = world; world?.follow(hang)
   } catch (trouble) { console.error(trouble); world = null }
   if (!world) renew()
   choosing = false; $("view").disabled = false; dress(); tell(world || !soft ? "" : L("This computer cannot draw it in 3D.", "Bu bilgisayar şehri 3D çizemiyor.")); if (ready) all()

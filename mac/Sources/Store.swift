@@ -419,7 +419,11 @@ final class Store: ObservableObject {
         case .closed: return CGSize(width: notch.width + side * 2, height: notch.height + 3)
         case .peek: return CGSize(width: notch.width + wing * 2 + 40, height: notch.height + 40)
         case .home:
-let rowsOfWork = max(CGFloat(snapshot.recent(Self.jobs).count) * 40 + 24, CGFloat(max(1, busy.count)) * 23 + (also.isEmpty ? 0 : CGFloat(also.count) * 16 + 7) + (plan == nil ? 120 : 154) + (plan == nil || full[.claude] == nil ? 0 : 23), 120)
+            let left: CGFloat = CGFloat(snapshot.recent(Self.jobs).count) * 40 + 24
+            let quietRoom: CGFloat = also.isEmpty ? 0 : CGFloat(also.count) * 16 + 7
+            let limitRoom: CGFloat = plan == nil ? 120 : full[.claude] == nil ? 154 : 177
+            let right: CGFloat = CGFloat(max(1, busy.count)) * 23 + quietRoom + limitRoom
+            let rowsOfWork: CGFloat = max(left, right, 120)
             let rows = CGFloat(max(1, (quotes.count + 3) / 4))
             let prices: CGFloat = marketOn ? rows * 40 + 30 : 0
             let rest: CGFloat = (showsSong == nil ? 0 : 50) + (shelf.isEmpty ? 0 : 68)

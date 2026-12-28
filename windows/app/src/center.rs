@@ -211,7 +211,15 @@ fn quiet() -> Option<bool> {
 
 fn hush(on: bool) -> Result<()> {
     let name = HSTRING::from(if on { "Microsoft.QuietHoursProfile.PriorityOnly" } else { "Microsoft.QuietHoursProfile.Unrestricted" });
-    hours(|this, table| unsafe { (table.put)(this, PCWSTR(name.as_ptr())).ok() })
+    // Right after another change Windows sometimes says yes and leaves it as it was.
+    for _ in 0..4 {
+        hours(|this, table| unsafe { (table.put)(this, PCWSTR(name.as_ptr())).ok() })?;
+        std::thread::sleep(std::time::Duration::from_millis(350));
+        if quiet() == Some(on) {
+            return Ok(());
+        }
+    }
+    Err(windows::core::Error::from(windows::Win32::Foundation::E_FAIL))
 }
 
 /// Only looked at. Who may know the place is decided in the settings of Windows.

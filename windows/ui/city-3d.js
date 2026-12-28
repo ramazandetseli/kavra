@@ -1,7 +1,10 @@
 // The city in three dimensions. The houses are put together from the parts that city/parts.py models in Blender; every part is drawn once for all
 // of its copies. The light, the windows, the fog and the smoke are worked out here, on the graphics card, and only while the window is in front.
 "use strict"
-window.CityWorld = async (canvas, { soft = false } = {}) => {
+window.CityWorld = async (front, { soft = false, copy = false } = {}) => {
+// Not every Mac puts such a canvas on the screen. There it is drawn out of sight, and each picture is copied to a plain one.
+const canvas = copy ? document.createElement("canvas") : front, page = copy ? front.getContext("2d", { alpha: false }) : null
+if (copy) canvas.addEventListener("webglcontextlost", () => front.dispatchEvent(new Event("webglcontextlost")))
 const context = canvas.getContext("webgl2", { antialias: false, alpha: false, powerPreference: "low-power", failIfMajorPerformanceCaveat: !soft })
 if (!context) return null
 // Drawn by the processor instead of a graphics card it would only warm the computer.
@@ -396,13 +399,14 @@ function frame(full = true) {
   for (let at = 1; at < glows.length; at++) { shrink.uniforms.uFilm.value = glows[at - 1].texture; shrink.uniforms.uDot.value.set(1 / glows[at - 1].width, 1 / glows[at - 1].height); shrink.onto(glows[at]) }
   let last = glows.at(-1); for (let at = glows.length - 2; at >= 0; at--) { ups[at] ??= film(); ups[at].setSize(glows[at].width, glows[at].height); grow.uniforms.uFilm.value = last.texture; grow.uniforms.uOver.value = glows[at].texture; grow.uniforms.uDot.value.set(.5 / last.width, .5 / last.height); grow.onto(ups[at]); last = ups[at] }
   lens.uniforms.uGlow.value = last.texture; lens.uniforms.uDot.value.set(2 / wide, 2 / tall); lens.onto(null)
+  if (page) { if (front.width !== wide || front.height !== tall) { front.width = wide; front.height = tall } page.drawImage(canvas, 0, 0) }
 }
 const ups = []
-const fitting = () => { const box = canvas.getBoundingClientRect(); measure(box.width, box.height, Math.min(devicePixelRatio || 1, quality > 2 ? 1.35 : 1)) }
+const fitting = () => { const box = front.getBoundingClientRect(); measure(box.width, box.height, Math.min(devicePixelRatio || 1, quality > 2 ? 1.35 : 1)) }
 
 // ---- it moves only while somebody looks at it, thirty times a second at most
-const calm = matchMedia("(prefers-reduced-motion: reduce)"); let run = 0, before = 0, slow = 0, told = () => {}
-const awake = () => state && document.visibilityState === "visible" && document.hasFocus() && !calm.matches && quality > 0
+const calm = matchMedia("(prefers-reduced-motion: reduce)"); let stirred = false, run = 0, before = 0, slow = 0, told = () => {}
+const awake = () => state && document.visibilityState === "visible" && document.hasFocus() && (stirred || !calm.matches) && quality > 0
 function tick(time) {
   run = 0; if (!awake()) return; run = requestAnimationFrame(tick)
   const gap = time - before; if (gap < 31) return; before = time
@@ -413,10 +417,10 @@ function tick(time) {
 let beat = 0
 const go = () => { if (!run && awake()) { before = performance.now(); slow = 33; run = requestAnimationFrame(tick) } }
 const once = () => { if (state && !run) { fitting(); frame(); told() } }
-new ResizeObserver(() => { if (state) { fitting(); frame(); told() } }).observe(canvas); addEventListener("focus", go); document.addEventListener("visibilitychange", go); calm.addEventListener("change", go)
+new ResizeObserver(() => { if (state) { fitting(); frame(); told() } }).observe(front); addEventListener("focus", go); document.addEventListener("visibilitychange", go); calm.addEventListener("change", go)
 
 function under_mouse(x, y) {
-  const box = canvas.getBoundingClientRect(), ray = new T.Vector3((x - box.left) / box.width * 2 - 1, 1 - (y - box.top) / box.height * 2, .5).unproject(eye).sub(eye.position).normalize(), from = eye.position, half = state.size / 2; let best = null, near = Infinity
+  const box = front.getBoundingClientRect(), ray = new T.Vector3((x - box.left) / box.width * 2 - 1, 1 - (y - box.top) / box.height * 2, .5).unproject(eye).sub(eye.position).normalize(), from = eye.position, half = state.size / 2; let best = null, near = Infinity
   for (const house of state.houses) { let a = 0, b = Infinity; for (const [axis, low, high] of [["x", house.at[0] - .42, house.at[0] + .42], ["y", 0, house.top], ["z", house.at[1] - .42, house.at[1] + .42]]) { const one = (low - from[axis]) / ray[axis], two = (high - from[axis]) / ray[axis]; a = Math.max(a, Math.min(one, two)); b = Math.min(b, Math.max(one, two)) } if (a < b && a < near) { near = a; best = { house: house.key } } }
   if (best || ray.y >= 0) return best
   const far = (.03 - from.y) / ray.y, lx = Math.floor(from.x + ray.x * far + half), ly = Math.floor(from.z + ray.z * far + half); return lx >= 0 && ly >= 0 && lx < state.size && ly < state.size ? { lot: [lx, ly] } : null
@@ -432,7 +436,7 @@ const world = {
   },
   at: under_mouse,
   /// Where the foot or the head of a house is on the screen.
-  spot(key, head = false) { const house = state?.houses.find(house => house.key === key); if (!house) return null; const to = new T.Vector3(house.at[0] + (head ? 0 : .3), head ? house.top + .16 : .02, house.at[1] + (head ? 0 : .3)).project(eye), box = canvas.getBoundingClientRect(); return [(to.x + 1) / 2 * box.width, (1 - to.y) / 2 * box.height] },
+  spot(key, head = false) { const house = state?.houses.find(house => house.key === key); if (!house) return null; const to = new T.Vector3(house.at[0] + (head ? 0 : .3), head ? house.top + .16 : .02, house.at[1] + (head ? 0 : .3)).project(eye), box = front.getBoundingClientRect(); return [(to.x + 1) / 2 * box.width, (1 - to.y) / 2 * box.height] },
   turn(dx, dy) { look.turn -= dx * .006; look.high = clamp(look.high + dy * .005, .16, 1.25); once() },
   zoom(by) { look.near = clamp(look.near * by, .3, 1.35); once() },
   follow(work) { told = work },
@@ -442,8 +446,9 @@ const world = {
     this.set(next); measure(w, h, 1); frame(); const sheet = Object.assign(document.createElement("canvas"), { width: w, height: h }); sheet.getContext("2d").drawImage(canvas, 0, 0)
     run = 0; this.set({ ...kept, chosen: kept.chosen?.key }); return sheet
   },
-  /// For the check: how it draws, and whether anything can be seen.
-  about() { const box = canvas.getBoundingClientRect(); if (state) frame(); const probe = Object.assign(document.createElement("canvas"), { width: 8, height: 8 }), pen = probe.getContext("2d"); pen.drawImage(canvas, 0, 0, 8, 8); return JSON.stringify({ card: card && context.getParameter(card.UNMASKED_RENDERER_WEBGL), quality, slow: Math.round(slow), beat, run: !!run, focus: document.hasFocus(), seen: document.visibilityState, calm: calm.matches, size: [canvas.width, canvas.height, Math.round(box.width), Math.round(box.height)], trouble: context.getError(), lost: context.isContextLost(), colours: [...pen.getImageData(0, 0, 8, 8).data].filter((_, at) => at % 4 === 0).slice(0, 12) }) },
+  /// For the check, whose computer wants no motion: move all the same. And how it draws, and whether anything can be seen.
+  stir() { stirred = true; go() },
+  about() { const box = front.getBoundingClientRect(); if (state) frame(); const probe = Object.assign(document.createElement("canvas"), { width: 8, height: 8 }), pen = probe.getContext("2d"); pen.drawImage(canvas, 0, 0, 8, 8); return JSON.stringify({ card: card && context.getParameter(card.UNMASKED_RENDERER_WEBGL), quality, slow: Math.round(slow), beat, run: !!run, clock: Math.round(clock * 10) / 10, focus: document.hasFocus(), seen: document.visibilityState, calm: calm.matches, size: [canvas.width, canvas.height, Math.round(box.width), Math.round(box.height)], trouble: context.getError(), lost: context.isContextLost(), colours: [...pen.getImageData(0, 0, 8, 8).data].filter((_, at) => at % 4 === 0).slice(0, 12) }) },
   end() { cancelAnimationFrame(run); state = null; view.dispose(); context.getExtension("WEBGL_lose_context")?.loseContext() },
 }
 return world

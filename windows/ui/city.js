@@ -255,14 +255,14 @@ async function rise(soft) {
   choosing = true; $("view").disabled = true; tell(L("The city is being built…", "Şehir kuruluyor…"))
   try {
     if (!window.CityWorld) for (const file of ["three.js", "city-parts.js", "city-3d.js"]) await script(file)
-    $("world").hidden = false; world = await window.CityWorld($("world"), { soft }); window.kavraCity = world; world?.follow(hang)
+    $("world").hidden = false; world = await window.CityWorld($("world"), { soft, copy: !!mac }); window.kavraCity = world; world?.follow(hang)
   } catch (trouble) { console.error(trouble); world = null }
   if (!world) renew()
   choosing = false; $("view").disabled = false; dress(); tell(world || !soft ? "" : L("This computer cannot draw it in 3D.", "Bu bilgisayar şehri 3D çizemiyor.")); if (ready) all()
 }
 function dress() {
   $("map").toggleAttribute("hidden", !!world); $("world").hidden = !world; if (world) $("map").replaceChildren(); else { $("signs").replaceChildren(); $("list").replaceChildren() }
-  $("note").textContent = L(`This window needs about ${world ? 400 : 150} MB of memory. When you go to another window it stops at once, and closes by itself after 20 seconds.`, `Bu pencere yaklaşık ${world ? 400 : 150} MB bellek kullanır. Başka pencereye geçince hemen durur, 20 saniye sonra kendiliğinden kapanır.`)
+  $("note").textContent = L(`This window needs about ${world ? 300 : 150} MB of memory. When you go to another window it stops at once, and closes by itself after 20 seconds.`, `Bu pencere yaklaşık ${world ? 300 : 150} MB bellek kullanır. Başka pencereye geçince hemen durur, 20 saniye sonra kendiliğinden kapanır.`)
   $("view").textContent = world ? L("Simple view", "Sade görünüm") : L("3D view", "3D görünüm")
 }
 /// A canvas that has been drawn on once is of no use for a new start.

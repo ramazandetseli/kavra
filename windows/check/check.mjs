@@ -288,7 +288,7 @@ await page.getByRole("button", { name: "Copy notes" }).first().click(); await is
     await city.locator("#share").click(); await city.locator("#make").click(); const picture = await until(() => readdirSync(join(home, "Pictures")).find(name => name.startsWith("Kavra city")), "its picture is in Pictures", 15000); if (picture) writeFileSync(join(out, "9-city-shared.png"), readFileSync(join(home, "Pictures", picture))); await nap(2500)
     await city.evaluate(() => window.__TAURI__.core.invoke("town", { wish: { open: "C:\\Windows" } })); await nap(1000); say(!existsSync(join(home, "bin/resume.json")), "a folder that is no house is not opened")
     await city.locator("#open").click(); const on = await until(() => existsSync(join(home, "bin/resume.json")) && JSON.parse(readFileSync(join(home, "bin/resume.json"), "utf8")), "one click goes on where the work stopped", 20000); if (on) say(on.words.join(" ") === "--resume c1ty-0001" && on.cwd.toLowerCase() === mine.toLowerCase() && !existsSync(join(mine, "stolen.txt")), "with the same chat, in the same folder, and not with a program that the project brought along: " + JSON.stringify(on))
-    await press(item("notepad").at); await until(() => hand("front") !== "My city, Kavra", "somebody goes on in another window"); await until(() => !hand("windows").includes("My city"), "the city closes by itself then", 70000); await nap(3000); say(true, `and leaves ${Number(hand("web")) - empty} MB behind`) } }
+    await press(item("notepad").at); await until(() => hand("front") !== "My city, Kavra", "somebody goes on in another window"); await until(() => !hand("windows").includes("My city"), "the city closes by itself then", 70000); await nap(15000); say(true, `and leaves ${Number(hand("web")) - empty} MB behind, with the settings still open`) } }
 
 say(!existsSync(join(project, "stolen.txt")), "and neither the jobs nor the new chat have run a program that the project brought along")
 
@@ -311,7 +311,7 @@ if (first.length > 1) {
 await page.evaluate(() => save({ hide: "always" })); await nap(300); hand("move", 300, 200); await is(now => now.down === 1 && !now.shown, "the bar hides"); await nap(1000); photo("10-hidden.png")
 hand("move", 512, full - 1); await is(now => now.down === 0 && now.shown, "the bar comes back at the edge")
 await page.evaluate(() => save({ hide: "never" })); await nap(1500); hand("move", 300, 200)
-hand("close", 0, 0, "Kavra settings"); await until(() => !hand("windows").includes("Kavra settings"), "the settings close"); await nap(6000)
+hand("close", 0, 0, "Kavra settings"); await until(() => !hand("windows").includes("Kavra settings"), "the settings close"); await nap(6000); say(true, `after that all of Kavra takes ${hand("web")} MB`)
 say(true, `cost of the Kavra bar${state().snows ? " while it snows" : ""}: ` + hand("cost", kavra.pid, 20)); await nap(28_000); say(true, "cost of the Kavra bar at rest: " + hand("cost", kavra.pid, 30))
 const game = spawn("powershell", ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", join(here, "hand.ps1"), "full", "60"], { stdio: "ignore" })
 await nap(5000); hand("move", 300, 200)

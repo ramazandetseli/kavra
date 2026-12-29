@@ -23,6 +23,7 @@ Kavra'yı Anthropic, OpenAI, Google, Telegram, Apple ya da Microsoft yapmadı, o
 | Günde bir kez, kapatmadıysan | Kaç kişinin Kavra kullandığını saymak için: bugün bir bilgisayarın daha kullandığı, sürüm, sistem ve bunun bu hafta, bu ay ya da ilk kez olup olmadığı. Adın ve ne yaptığın gitmez. | Sunucumuza |
 | Saatte bir, kapatmadıysan | Yeni sürüm var mı sorusu | GitHub'a |
 | Claude Code bilgisayarında zaten açıksa | Limitinden ne kaldığı sorusu. Bunu Claude Code kendisi sorar. | Anthropic'e |
+| Şehrine bir arkadaş eklersen | Evlerin, biten iş sayın, haftalık token'ın ve seçtiğin ad. Sadece o arkadaşın açabileceği şekilde kilitli. Proje adları ancak izin verirsen | Açamayan sunucumuza ve arkadaşına |
 | Telefonunu bağlarsan | Botla yazışmaların, içinde projelerinin adı ve işlerinden parçalar | Telegram'a ve sunucumuza |
 | Canlı ekranı açarsan | Ekranının görüntüsü ve dokunuşların | Cloudflare'a |
 | Bot üzerinden dosya ya da fotoğraf gönderirsen | O dosyalar | Telegram'a ve sunucumuza |

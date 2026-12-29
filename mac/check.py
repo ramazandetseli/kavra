@@ -1,5 +1,5 @@
 """Uses the built app like Claude Code does: python3 check.py <Kavra> <folder for the photos>"""
-import datetime, hashlib, http.server, json, os, pathlib, plistlib, shutil, subprocess, sys, tempfile, threading, time
+import datetime, hashlib, http.server, json, os, pathlib, plistlib, re, shutil, subprocess, sys, tempfile, threading, time, urllib.request
 
 program, out = sys.argv[1], pathlib.Path(sys.argv[2]).resolve()
 out.mkdir(parents=True, exist_ok=True)
@@ -84,6 +84,7 @@ for name, rows in json.loads((shared / "town.json").read_text()).items(): (home 
 told, wanted = subprocess.run([program, "--town", str(home)], capture_output=True, text=True, timeout=60).stdout.strip(), (shared / "town.txt").read_text().strip() + "\n---\n--resume 0a-1|||resume 01234567-89ab-cdef-0123-456789abcdef|"
 say(told == wanted, "the houses of the city are the same as on Windows" + ("" if told == wanted else ": " + told))
 told, wanted = subprocess.run([program, "--greet"], capture_output=True, text=True, timeout=60).stdout.strip(), (shared / "greet.txt").read_text().strip(); say(told == wanted, "it greets with the same words as on Windows" + ("" if told == wanted else ": " + told))
+told, wanted = subprocess.run([program, "--friends"], capture_output=True, text=True, timeout=60).stdout.strip(), (shared / "friends.txt").read_text().strip(); say(told == wanted, "friends have the same keys, signs and cities as on Windows" + ("" if told == wanted else ": " + told))
 place = pathlib.Path(tempfile.mkdtemp()) / "It's $HOME `x`"; (place / "bin").mkdir(parents=True); fake = place / "bin/claude"; fake.write_text('#!/bin/sh\npwd; printf "%s\\n" "$@"; cat "$3/notes.md"\n'); fake.chmod(0o755)
 (place / ".zshrc").write_text('path=("$HOME/bin" $path)\n')
 carried = subprocess.run([program, "--carry", str(place)], capture_output=True, text=True, timeout=60).stdout.strip(); run = subprocess.run([carried], capture_output=True, text=True, timeout=30, env={**os.environ, "HOME": str(place), "ZDOTDIR": str(place), "TERM": "xterm"})
@@ -189,7 +190,11 @@ usage = {"input_tokens": 420000, "output_tokens": 9000}
 for name in ["city.json", "city-look.json"]: (door.parent / name).unlink(missing_ok=True)
 fake = pathlib.Path.home() / "kavra-bin"; fake.mkdir(exist_ok=True); (fake / "claude").write_text('#!/bin/sh\n{ pwd; printf "%s\\n" "$@"; } > "$HOME/kavra-bin/said.txt"\n'); (fake / "claude").chmod(0o755)
 zshrc = pathlib.Path.home() / ".zshrc"; kept = zshrc.read_text() if zshrc.exists() else None; zshrc.write_text((kept or "") + '\npath=("$HOME/kavra-bin" $path)\n')
-app = start("--live", str(out), "--try-city", "-cityWait", "60")
+for name in ["friends.json", "friends.old"]: (door.parent / name).unlink(missing_ok=True)
+pals = subprocess.Popen(["node", str(shared / "pal.mjs"), "9446"])
+def pal(what, body=""):
+    with urllib.request.urlopen(urllib.request.Request("http://127.0.0.1:9446/pal/" + what, data=body.encode(), method="POST"), timeout=10) as answer: return json.loads(answer.read())
+app = start("--live", str(out), "--try-city", "-cityWait", "60", "-relay", "http://127.0.0.1:9446", "-friendsWait", "2")
 web = lambda: sum(int(line.split()[0]) for line in subprocess.run("ps -axo rss,comm | grep -i -e Kavra.app -e WebKit | grep -v grep", shell=True, capture_output=True, text=True).stdout.splitlines()) // 1024
 def page(script):
     (out / "city.txt").unlink(missing_ok=True); (out / "city.new").write_text(script); (out / "city.new").rename(out / "city.js")
@@ -203,11 +208,27 @@ page("document.querySelector('#share').click(), document.querySelector('#make').
 for one in picture(): shutil.copy(one, out / "city-shared.png"); one.unlink()
 subprocess.run(["killall", "Preview"], capture_output=True)
 answer = page("window.webkit.messageHandlers.kavra.postMessage({ name: 'town', wish: { open: '/etc' } }), fetch('https://example.com').then(() => document.title = 'out', () => document.title = 'shut'), location.href = 'https://example.com', 1"); time.sleep(3); shut = page("document.title + ' ' + location.href"); say(shut == "shut about:blank" and not (fake / "said.txt").exists(), "the page cannot leave, load anything, or open a folder that is no house: " + shut)
+# Friends: the other one is shared/pal.mjs.
+there = lambda what: page(f"document.querySelectorAll(\"{what}\").length") not in ("0", "no answer"); friends = door.parent / "friends.json"; before = (door.parent / "city-look.json").read_bytes()
+say(not pal("log") and not friends.exists(), "without friends nothing goes to the server"); page("document.querySelector('#people').click(), 1"); time.sleep(1); photo("friends-start.png"); page("document.querySelector('#me').value = 'Ann', document.querySelector('#begin').click(), 1")
+say(until(lambda: there("#invite"), 20), "a name for the friends"); page("document.querySelector('#invite').click(), 1"); until(lambda: there("[data-copy]"), 20); page("document.querySelector('[data-copy]').click(), 1"); time.sleep(1); photo("friends-link.png"); link = subprocess.run(["pbpaste"], capture_output=True, text=True).stdout
+say(re.search(r"/friend/#[\w-]{43}$", link), "a link for a friend, and a click copies it"); say(until(lambda: link and pal("join", link) == "Ann", 20), "the friend opens it"); say(until(lambda: there(".signs"), 40), "the friend is here"); time.sleep(1); photo("friends-signs.png"); signs = page("document.querySelector('.signs').innerText")
+say(signs == pal("signs"), "both see the same four signs: " + signs); time.sleep(5); say(pal("seen") is None, "and before a yes nobody sees anything"); page("document.querySelector('[data-yes]').click(), 1"); say(until(lambda: pal("seen"), 40), "after it the friend sees the city"); seen = pal("seen") or {"houses": []}
+say(seen.get("who") == "Ann" and any(card["j"] == 4 for card in seen["houses"]) and not re.search("shop|cart|users", json.dumps(seen), re.I), "with its houses, but without names, folders or words: " + json.dumps(seen))
+card = lambda x, y, **more: {"n": "", "o": False, "x": x, "y": y, "s": 0, "r": 0, "w": 1, "l": 0, "f": False, "j": 9, "d": 4, "t": 0, "a": int(time.time()), **more}
+pal("city", json.dumps({"at": int(time.time()), "who": "Pal", "name": "", "day": noon.strftime("%Y-%m-%d"), "week": [1, 0, 4, 2, 0, 3, 5], "tokens": 7400000, "houses": [card(1, 1, o=True, w=2), card(2, 1, s=2, r=3, j=150, d=20, t=5), card(4, 1, n="<img src=x onerror=alert(1)>", s=4, r=1, j=60, f=True), card(1, 4, s=3, r=4, w=4, j=30, l=2), card(200, 9), card(5, 5, s=99, r=99)]}))
+say(until(lambda: there("button[data-friend]"), 40), "his city arrives"); time.sleep(1); photo("friends.png"); page("document.querySelector('button[data-friend]').click(), 1"); say(until(lambda: page("document.querySelectorAll('[data-house]').length") == "5", 20), "and stands on the map"); time.sleep(1); photo("friends-city.png")
+aside = page("document.querySelector('aside').innerText"); say("5 jobs today, 15 in seven days" in aside and not there("img"), "with what he did: " + aside.replace("\n", " ")[:200])
+page("document.querySelector('#open-names').click(), 1"); say(until(lambda: "kavra-shop" in json.dumps(pal("seen")), 40), "names only if the person wants it"); say((door.parent / "city-look.json").read_bytes() == before, "a visit changes nothing in the own city")
+say(oct(friends.stat().st_mode)[-3:] == "600", "nobody else on this Mac may read the keys"); say(all((size - 28) % 1024 == 0 and not plain for _, size, plain in pal("boxes")) and not any("authorization" in heads for _, _, heads in pal("log")), "the server sees neither who it is nor what is in it")
+page("document.querySelector('#remove').click(), document.querySelector('#remove').click(), 1"); say(until(lambda: pal("seen") is None, 40), "whoever is removed sees nothing any more"); say(until(lambda: there(house), 20), "and the own city is back"); page("document.querySelector('#back').click(), 1"); time.sleep(1)
+page(f"document.querySelector(\"{house}\").dispatchEvent(new MouseEvent('click', {{ bubbles: true }})), 1"); time.sleep(1)
 page("document.querySelector('#open').click(), 1"); say(until(lambda: (fake / "said.txt").exists(), 30), "one click goes on where the work stopped"); time.sleep(1); said = (fake / "said.txt").read_text().split("\n") if (fake / "said.txt").exists() else []; say(said[:3] == [str(shop / "web"), "--resume", "c1ty-0001"], f"with the same chat, in the same folder: {said}"); photo("city-on.png")
 print("cost of the city:", subprocess.run("ps -axo rss,comm | grep -i -e Kavra.app -e WebKit | grep -v grep", shell=True, capture_output=True, text=True).stdout.strip())
 subprocess.run(["open", "-a", "Finder"]); say(until(lambda: page("1") == "no answer", 100), "when somebody goes on elsewhere, the city closes by itself"); time.sleep(3); print("without the city", web(), "MB")
 app.kill(); app.wait(); subprocess.run(["killall", "Terminal"], capture_output=True); shutil.rmtree(logs); shutil.rmtree(shop); shutil.rmtree(fake); zshrc.write_text(kept) if kept is not None else zshrc.unlink()
-for name in ["city.json", "city-look.json"]: (door.parent / name).unlink(missing_ok=True)
+pals.kill()
+for name in ["city.json", "city-look.json", "friends.json"]: (door.parent / name).unlink(missing_ok=True)
 # Nothing new when it starts, and a while later there is.
 def mode():
     try: return (out / "live.txt").read_text().strip().splitlines()[-1].split()[2].strip(",")

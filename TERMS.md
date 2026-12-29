@@ -23,6 +23,7 @@ Kavra is not made or approved by Anthropic, OpenAI, Google, Telegram, Apple or M
 | Once a day, unless you turn it off | A count of how many people use Kavra: that one more computer used it today, the version, the system, and whether it is the first time this week, this month or ever. Not your name, and not what you do. | Our server |
 | Every hour, unless you turn it off | The question whether there is a new version | GitHub |
 | If Claude Code is already signed in on your computer | The question how much of your limit is left. Claude Code asks this itself. | Anthropic |
+| If you add a friend in your city | Your houses, the number of finished jobs, the tokens of the week and the name you chose, locked so that only this friend can open it. Names of projects only if you allow it | Our server, which cannot open it, and your friend |
 | If you connect your phone | The messages between you and the bot, with the names of your projects and parts of your work | Telegram and our server |
 | If you open the live screen | The picture of your screen and your touches | Cloudflare |
 | If you send files or photos through the bot | Those files | Telegram and our server |

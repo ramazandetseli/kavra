@@ -62,7 +62,7 @@ fn greet(town: &Town, now: DateTime<Local>) {
     }
 }
 
-fn write(name: &str, text: &str) -> bool {
+pub fn write(name: &str, text: &str) -> bool {
     let (new, place) = (folder().join(format!("{name}.new")), folder().join(format!("{name}.json")));
     std::fs::write(&new, text).is_ok() && std::fs::rename(new, place).is_ok()
 }

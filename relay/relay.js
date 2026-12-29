@@ -1,9 +1,11 @@
 // One Telegram bot for everybody who uses Kavra. It carries each person's messages to that person's own computers, and only there.
 // What people write to their computers is not stored or logged. What is kept: which chat belongs to which computer, the computer's name, what it can do, and the person's language.
+// Friends exchange locked boxes here (box.js), which it cannot open.
 // Besides that it counts how many computers use Kavra, without knowing which (board.js), and passes on ideas and bug reports.
 import { DurableObject } from "cloudflare:workers"
 import picture from "./profile.jpg"
 import { Board, statistics, word, written } from "./board.js"
+import { Box, box } from "./box.js"
 import { features, find, keyboard, languages, named, open, pressed, say, tidy, why } from "./features.js"
 
 const MINUTES = 60_000, CODE = 10 * MINUTES
@@ -33,7 +35,7 @@ async function telegram(env, method, body) {
 }
 const result = async answer => { const said = await answer.json().catch(() => null); return said?.ok ? said.result : null }
 
-export { Board }
+export { Board, Box }
 
 // ---- one computer
 
@@ -494,6 +496,7 @@ export default {
       return front(url, env)
     }
     if (request.method === "POST" && door === "hook") return hook(request, env)
+    if (door === "box") return box(request, env, more, hash)
 
     if (request.method === "POST" && (door === "alive" || door === "word")) {
       // The address is only used to slow down whoever sends too much. It is not kept.

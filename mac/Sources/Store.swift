@@ -341,6 +341,7 @@ final class Store: ObservableObject {
     lazy var reader = LogReader(home: FileManager.default.homeDirectoryForCurrentUser, ignored: folder.path)
     lazy var town = TownKeeper(folder)
     lazy var townWindow = TownWindow(self)
+    lazy var friends = FriendKeeper(self)
     private var finished: [String: Int] = [:]
     private var ready = false
     private var step = 0
@@ -450,6 +451,7 @@ final class Store: ObservableObject {
         Carry.tidy(folder.appendingPathComponent("notes"))
         jukebox.start()
         remote.start()
+        friends.start()
         motion.rested = { [weak self] steady in
             self?.steady = steady
             if !steady { self?.rhythm.clear() }

@@ -16,9 +16,14 @@ Kavra can show your screen to your phone and start jobs on your computer. So thi
 - On Windows, Kavra reads your notifications only if you allow it, and only while the panel of the bell is open. It does not keep them, write them down or send them to the phone. If you open that panel while the live screen is on, the phone sees it like everything else on the screen.
 - When a chat has grown too big, Kavra can write short notes of it for a new one. It makes them on your computer, takes out the keys and passwords it recognises, and throws them away after a day. It cannot recognise every secret. The new chat reads them, so they go to your AI like everything else you write to it.
 - The city in 3D is a page in your browser. Your houses and their names stand in the link behind the #, a part that browsers never send to a server. The page may not talk to anybody. The link that you copy there leaves the names out. Whoever has a link can see the city in it.
+- Friends see each other's cities only after both have said yes. What they may see is locked on your computer with a key that only the two of you have. Our server keeps it in a box and can neither open it nor read whose it is. It does see when a box is used, about how big it is, and the internet address that asks. A box that nobody fills disappears after 45 days.
+- A friend gets your houses, how many jobs were finished on which project and day, and the tokens of the week. The names of projects only if you turn that on for this friend. Never your code, chats, files or folders. As long as you have no friends in Kavra, none of this is sent.
+- The link for a friend works once and for a day. If somebody else gets hold of it, the four signs on the two screens differ. So really compare them, on the phone or in a message, before you say yes.
+- When you remove a friend, Kavra forgets the key and empties your box.
 
 **What does not**
 
+- A friend can take a picture of your city and show it to others, and keeps what was already seen after you remove them. The numbers come from each person's own computer, so somebody could fake theirs.
 - Whoever holds the phone's unlocked Telegram has what you allowed the phone. Lock Telegram with a code, and turn on its two-step verification.
 - The shared bot runs on a small server. Whoever controls that server or the bot's key could send messages to connected computers. That is why jobs and the screen start closed. You can also [run your own](relay/README.md).
 - In a job from the phone, Claude Code may change files in the project without asking. A harmless command such as `npm test` can then run what it has changed. Look at the changed files if you did not expect that, and use Undo.
@@ -44,9 +49,14 @@ Kavra ekranını telefonuna gösterebilir ve bilgisayarında iş başlatabilir. 
 - Windows'ta Kavra bildirimlerini sadece izin verirsen ve sadece zilin paneli açıkken okur. Saklamaz, bir yere yazmaz, telefona göndermez. Canlı ekran açıkken o paneli açarsan telefon ekrandaki her şey gibi onu da görür.
 - Sohbet çok şişince Kavra yenisi için kısa bir özet yazabilir. Özeti bilgisayarında hazırlar, tanıdığı anahtar ve şifreleri çıkarır, bir gün sonra siler. Her gizli bilgiyi tanıyamaz. Yeni sohbet özeti okur, yani yapay zekana yazdığın her şey gibi o da ona gider.
 - 3D şehir, tarayıcında açılan bir sayfadır. Evlerin ve adları linkte # işaretinden sonra durur, tarayıcılar o kısmı hiçbir sunucuya göndermez. Sayfa kimseyle konuşamaz. Oradan kopyaladığın linkte adlar yoktur. Link kimdeyse o şehri görebilir.
+- Arkadaşlar birbirinin şehrini ancak ikisi de evet dedikten sonra görür. Görebilecekleri şey senin bilgisayarında, sadece ikinizde olan bir anahtarla kilitlenir. Sunucumuz onu bir kutuda tutar, açamaz ve kime ait olduğunu okuyamaz. Ama kutunun ne zaman kullanıldığını, kabaca boyutunu ve soran internet adresini görür. 45 gün doldurulmayan kutu silinir.
+- Arkadaşına giden şeyler: evlerin, hangi projede ve hangi gün kaç iş bittiği, haftalık token'ın. Proje adları ancak o arkadaşın için açarsan gider. Kodun, sohbetlerin, dosyaların ve klasörlerin hiç gitmez. Kavra'da arkadaşın yoksa bunların hiçbiri gönderilmez.
+- Arkadaş linki bir kez ve bir gün çalışır. Linki başkası ele geçirirse iki ekrandaki dört işaret farklı çıkar. O yüzden evet demeden önce işaretleri telefonda ya da mesajla gerçekten karşılaştır.
+- Arkadaşını çıkarınca Kavra anahtarı unutur ve kutunu boşaltır.
 
 **Korumayanlar**
 
+- Arkadaşın şehrinin resmini çekip başkasına gösterebilir. Onu çıkarsan da daha önce gördüğünü görmüştür. Sayılar herkesin kendi bilgisayarından gelir, yani isteyen kendi sayısını uydurabilir.
 - Telefonunda açık duran Telegram'ı eline alan kişi, telefona verdiğin izinleri de almış olur. Telegram'a kod koy ve iki adımlı doğrulamayı aç.
 - Ortak bot küçük bir sunucuda çalışır. O sunucuyu ya da botun anahtarını ele geçiren biri, bağlı bilgisayarlara mesaj gönderebilir. İşler ve ekran bu yüzden kapalı başlar. İstersen [kendi botunu](relay/README.md) da kurabilirsin.
 - Telefondan verilen işte Claude Code, projedeki dosyaları sormadan değiştirebilir. Zararsız görünen `npm test` gibi bir komut da değiştirdiği şeyi çalıştırabilir. Beklemediğin bir değişiklik görürsen Geri al'ı kullan.

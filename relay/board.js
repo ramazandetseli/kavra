@@ -1,5 +1,6 @@
 // How many people use Kavra, and what they want to say. Nobody is recognised here: a computer only says "one more today", without any number of its own.
 import { DurableObject } from "cloudflare:workers"
+import { room } from "./box.js"
 import { say } from "./features.js"
 
 const DAY = 86_400_000
@@ -13,6 +14,9 @@ export const week = time => {
 }
 
 export class Board extends DurableObject {
+  /// Whether there may be one more box today, see box.js.
+  room() { return room(this.ctx.storage) }
+
   /// One more computer today, and perhaps also the first time this week or this month.
   async alive(raw, now = Date.now()) {
     if (!raw || !Object.hasOwn(systems, raw.os) || !/^\d{1,3}\.\d{1,3}\.\d{1,3}$/.test(raw.version ?? "")) return false

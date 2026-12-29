@@ -1,3 +1,19 @@
+# 0.42.0
+
+## English
+
+- Friends: visit each other's cities. In your city press Friends, make a link and send it to one person. Mac and Windows can add each other.
+- You see what a friend finished today and in the last seven days, and can walk through the city in 3D.
+- Nobody sees anything before both of you say yes. Names of projects stay hidden unless you show them to a friend. Code, chats, file names and folders are never sent.
+- Everything is locked on your computer. The server in between cannot open it.
+
+## Türkçe
+
+- Arkadaşlar: birbirinizin şehrini gezin. Şehrinde Arkadaşlar'a bas, link yap, tek bir kişiye gönder. Mac ve Windows birbirini ekleyebilir.
+- Arkadaşının bugün ve son yedi günde kaç iş bitirdiğini görürsün, şehrini 3D gezebilirsin.
+- İkiniz de evet demeden kimse bir şey görmez. Proje adları, sen o arkadaşına açmadıkça gizli kalır. Kod, sohbet, dosya adı ve klasör hiç gönderilmez.
+- Her şey senin bilgisayarında kilitlenir. Aradaki sunucu açamaz.
+
 # 0.41.1
 
 ## English

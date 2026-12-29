@@ -28,6 +28,10 @@ enum Main {
             print(Town.trial(URL(fileURLWithPath: home)))
             return
         }
+        if CommandLine.arguments.contains("--friends") {
+            print(Friends.trial())
+            return
+        }
         if CommandLine.arguments.contains("--greet") {
             print(Greet.trial())
             return

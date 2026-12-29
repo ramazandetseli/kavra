@@ -11,6 +11,7 @@ mod config;
 mod doctor;
 mod door;
 mod files;
+mod friends;
 mod film;
 mod glass;
 mod jobs;
@@ -65,6 +66,8 @@ pub const JOBS: u32 = WM_APP + 6;
 pub const DOCTOR: u32 = WM_APP + 7;
 /// The window of the city wants to know how the houses stand.
 pub const TOWN: u32 = WM_APP + 8;
+/// It wants to know about the friends.
+pub const FRIENDS: u32 = WM_APP + 9;
 /// The Windows key was pressed alone.
 pub const LAUNCH: u32 = WM_APP + 5;
 
@@ -270,6 +273,7 @@ fn main() {
     jobs::load_line();
     phone::start();
     door::start();
+    friends::start();
     files::load();
     launch::start();
     if let Err(trouble) = bar::run() {

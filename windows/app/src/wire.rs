@@ -52,7 +52,9 @@ fn open(base: &str, secret: &str, verb: &str, path: &str, more: &str, body: &[u8
         let session = Handle::new(WinHttpOpen(w!("Kavra"), WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY, PCWSTR::null(), PCWSTR::null(), 0))?;
         let place = Handle::new(WinHttpConnect(session.0, &HSTRING::from(host), port, 0))?;
         let request = Handle::new(WinHttpOpenRequest(place.0, &HSTRING::from(verb), &HSTRING::from(path), PCWSTR::null(), PCWSTR::null(), std::ptr::null(), if secure { WINHTTP_FLAG_SECURE } else { WINHTTP_OPEN_REQUEST_FLAGS(0) }))?;
-        WinHttpSetTimeouts(request.0, 15_000, 15_000, 120_000, if socket { 0 } else { 120_000 }).ok()?;
+        // The city's window waits for what comes out of a friend's box.
+        let most = if path.starts_with("/box/") { 8_000 } else { 120_000 };
+        WinHttpSetTimeouts(request.0, most.min(15_000), most.min(15_000), most, if socket { 0 } else { most }).ok()?;
         if socket {
             WinHttpSetOption(Some(request.0), WINHTTP_OPTION_UPGRADE_TO_WEB_SOCKET, None).ok()?;
         }

@@ -4,7 +4,7 @@ use crate::launch::Launch;
 use crate::quick::Part;
 use crate::paint::{font, Area, Colour, Font, Ink, Paint, Pixels, Side, Step, AMBER, DIM, EMBER, ICE, LIGHT};
 use crate::words::{self, l};
-use crate::{city, lock, media, news, phone, files, shell, taskbar, update, watch, App, Facts, Stage, Window, DOCTOR, JOBS, KAVRA, LAUNCH, LOOK, NEWS, PHONE, SETTINGS, TOWN};
+use crate::{city, lock, media, news, phone, files, shell, taskbar, update, watch, App, Facts, Stage, Window, DOCTOR, FRIENDS, JOBS, KAVRA, LAUNCH, LOOK, NEWS, PHONE, SETTINGS, TOWN};
 use kavra_core::choices::Target;
 use kavra_core::door::{Answer, Ask};
 use kavra_core::market::Quote;
@@ -119,6 +119,10 @@ unsafe extern "system" fn hear(window: HWND, message: u32, first: WPARAM, second
                 }
             }
             return LRESULT(1);
+        }
+        FRIENDS => {
+            crate::friends::ask();
+            return LRESULT(0);
         }
         TOWN => {
             crate::town::ask();

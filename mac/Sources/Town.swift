@@ -285,6 +285,16 @@ final class TownWindow: NSObject, NSWindowDelegate, WKScriptMessageHandlerWithRe
         case "town_keep":
             guard let all = body["looks"] as? JSON, let data = try? JSONSerialization.data(withJSONObject: all), data.count < 2_000_000 else { return replyHandler(false, nil) }
             replyHandler((try? data.write(to: looks, options: .atomic)) != nil, nil)
+        case "friends":
+            store.friends.ask(body["wish"] as? JSON ?? [:]) { replyHandler($0, nil) }
+        case "friends_copy":
+            // Only the link of an invitation.
+            let link = body["text"] as? String ?? "", good = link.hasPrefix("\(Relay.shared)/friend/#") && link.utf8.count < 200
+            if good {
+                NSPasteboard.general.clearContents()
+                NSPasteboard.general.setString(link, forType: .string)
+            }
+            replyHandler(good, nil)
         case "town_web":
             // What the page in the browser shows stands behind the # of its address, and that part never leaves the browser.
             let data = body["data"] as? String ?? "", plain = (4..<2000).contains(data.utf8.count) && data.range(of: "^[A-Za-z0-9_-]+$", options: .regularExpression) != nil

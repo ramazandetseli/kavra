@@ -1,0 +1,12 @@
+:root { font-family: "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, sans-serif; font-size: 17px; line-height: 1.5; color: #edf2fa; background: #0d1017; -webkit-font-smoothing: antialiased }
+* { box-sizing: border-box; margin: 0; padding: 0 }
+body { min-height: 100vh; display: grid; place-items: center; padding: 28px 22px }
+main { width: 100%; max-width: 460px; display: grid; gap: 18px }
+h1 { font-size: 26px; font-weight: 600; line-height: 1.25; letter-spacing: -.3px }
+p, li { color: #c3cad6 }
+ol { padding-left: 22px; display: grid; gap: 8px }
+button { font: inherit; font-weight: 600; min-height: 48px; border: 0; border-radius: 12px; background: #edf2fa; color: #0b0d13; cursor: pointer }
+button:hover { background: #fff } button:disabled { background: #1d222d; color: #aab4c6; cursor: default }
+#safe { font-size: 15px; color: #aab4c6 }
+a { color: #7dbaff; justify-self: start }
+:focus-visible { outline: 2px solid #7dbaff; outline-offset: 3px }

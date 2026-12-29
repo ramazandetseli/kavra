@@ -25,6 +25,7 @@ dialog { margin: auto; width: 380px; padding: 24px; border: 0; border-radius: 16
 @keyframes hook { 50% { transform: translateY(16px) } } .hook { animation: hook 2.6s ease-in-out infinite }
 @keyframes wave { 50% { transform: rotate(-38deg) } } .wave { animation: wave .7s ease-in-out infinite; transform-box: fill-box; transform-origin: 0 100% }
 @media (prefers-reduced-motion: reduce) { .hook, .wave { animation: none } }
+@media (max-width: 1070px) { #town { flex-basis: 150px } }
 @media (max-width: 760px) { body { grid-template-columns: minmax(0, 1fr) 270px } header p { display: none } }
 
 h1 { font-size: 18px; font-weight: 600 } .top { display: flex; align-items: center; justify-content: space-between; gap: 10px }

@@ -130,8 +130,8 @@ fn run() {
             did = some;
             if let Some(news) = news {
                 *lock(&KAVRA.notice) = Some(match news {
-                    News::Met(name) => l(format!("{name} is here. Open your city and compare the signs"), format!("{name} geldi. Şehrini açıp işaretleri karşılaştır")),
-                    News::Friend(name) => l(format!("You can visit {name}'s city now"), format!("Artık {name} adlı arkadaşının şehrini gezebilirsin")),
+                    News::Met(name) => l(format!("{name} is here. Open your city"), format!("{name} geldi. Şehrini aç")),
+                    News::Friend(name) => l(format!("{name} shows you the city now"), format!("{name} artık şehrini gösteriyor")),
                 });
                 crate::news();
             }

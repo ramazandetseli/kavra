@@ -602,7 +602,8 @@ final class FriendKeeper {
     private func save() {
         let form = JSONEncoder()
         form.outputFormatting = .sortedKeys
-        guard let book, let data = try? form.encode(book), data != kept else { return }
+        // Whoever has only looked leaves no file.
+        guard let book, book.busy || !book.me.isEmpty || !kept.isEmpty, let data = try? form.encode(book), data != kept else { return }
         let files = FileManager.default, new = file.deletingPathExtension().appendingPathExtension("new")
         try? files.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
         try? files.removeItem(at: new)
@@ -629,8 +630,8 @@ final class FriendKeeper {
         if let news {
             let words: String
             switch news {
-            case .met(let name): words = L("\(name) is here. Open your city and compare the signs.", "\(name) geldi. Şehrini açıp işaretleri karşılaştır.")
-            case .friend(let name): words = L("You can visit \(name)'s city now.", "Artık \(name) adlı arkadaşının şehrini gezebilirsin.")
+            case .met(let name): words = L("\(name) is here. Open your city.", "\(name) geldi. Şehrini aç.")
+            case .friend(let name): words = L("\(name) shows you the city now.", "\(name) artık şehrini gösteriyor.")
             }
             DispatchQueue.main.async { self.store.tell(words) }
         }

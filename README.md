@@ -47,7 +47,7 @@ Do you use Claude Code, Codex, Antigravity, Cursor or another AI tool that write
 | How full your Claude and Codex limits are | yes | yes |
 | Token doctor: where the tokens go, and a fresh chat with short notes when one has grown too big | yes | yes |
 | Your city: every project becomes a house that grows with your finished jobs, and you design it. In 3D in your browser | yes | yes |
-| Friends visit each other's cities and see how many jobs were finished. Locked from computer to computer, and no names of projects unless you allow it | yes | yes |
+| Friends visit each other's cities and see how many jobs were finished. Locked from computer to computer, and no names of projects unless you allow it. For now in the trial version | yes | yes |
 | A greeting that says what you finished and goes on with your last project | yes | yes |
 | Tokens of Cursor, limit of Antigravity | | yes |
 | Your latest work, one click from its folder | yes | yes |

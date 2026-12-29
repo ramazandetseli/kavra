@@ -47,7 +47,7 @@ Claude Code, Codex, Antigravity, Cursor gibi kod yazan bir yapay zeka mı kullan
 | Claude ve Codex limitinin ne kadar dolduğu | var | var |
 | Token Doktoru: token'lar nereye gidiyor, sohbet şişince kısa özetle yeni sohbet | var | var |
 | Şehrin: her projen bir ev olur, iş bitirdikçe büyür, tasarımı senin. Tarayıcıda 3D | var | var |
-| Arkadaşlar birbirinin şehrini gezer, kaç iş bittiğini görür. Bilgisayardan bilgisayara kilitli gider, proje adları sen açmadıkça gizli | var | var |
+| Arkadaşlar birbirinin şehrini gezer, kaç iş bittiğini görür. Bilgisayardan bilgisayara kilitli gider, proje adları sen açmadıkça gizli. Şimdilik deneme sürümünde | var | var |
 | Karşılama: ne bitirdiğini söyler, son projene devam ettirir | var | var |
 | Cursor'ın token'ları, Antigravity'nin limiti | | var |
 | Son işlerin, klasörü bir tık uzakta | var | var |

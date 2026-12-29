@@ -13,7 +13,7 @@ use windows::Win32::Foundation::{HWND, POINT, RECT};
 use windows::Win32::Graphics::Gdi::{GetMonitorInfoW, MonitorFromPoint, MonitorFromWindow, MONITORINFO, MONITOR_DEFAULTTONEAREST, MONITOR_DEFAULTTOPRIMARY};
 use windows::Win32::UI::Accessibility::{SetWinEventHook, HWINEVENTHOOK};
 use windows::Win32::UI::HiDpi::{GetDpiForMonitor, MDT_EFFECTIVE_DPI};
-use windows::Win32::UI::WindowsAndMessaging::{GetWindowRect, IsIconic, IsZoomed, SetWindowPos, HWND_TOPMOST, SWP_ASYNCWINDOWPOS, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE};
+use windows::Win32::UI::WindowsAndMessaging::{GetWindowLongPtrW, GetWindowRect, GWL_STYLE, WS_CAPTION, IsIconic, IsZoomed, SetWindowPos, HWND_TOPMOST, SWP_ASYNCWINDOWPOS, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE};
 
 static STIRRED: AtomicBool = AtomicBool::new(true);
 /// A window has a new title. Some programs change theirs many times a second, so this one waits.
@@ -121,8 +121,8 @@ fn filled(front: HWND, screen: RECT) -> bool {
         return false;
     }
     let mut place = RECT::default();
-    // A normal window that is as big as it can be reaches a little over the edges. A game or a film ends exactly there.
-    let big = unsafe { IsZoomed(front).as_bool() && GetWindowRect(front, &mut place).is_ok() } && place.left < screen.left && place.top < screen.top;
+    // A normal window that is as big as it can be reaches a little over the edges, or still has its title. A game or a film ends exactly there.
+    let big = unsafe { IsZoomed(front).as_bool() && GetWindowRect(front, &mut place).is_ok() } && (place.left < screen.left && place.top < screen.top || unsafe { GetWindowLongPtrW(front, GWL_STYLE) } as u32 & WS_CAPTION.0 == WS_CAPTION.0);
     !big && unsafe {
         MonitorFromWindow(front, MONITOR_DEFAULTTONEAREST) == MonitorFromPoint(POINT::default(), MONITOR_DEFAULTTOPRIMARY) && GetWindowRect(front, &mut place).is_ok() && place.left <= screen.left && place.top <= screen.top && place.right >= screen.right && place.bottom >= screen.bottom
     }
@@ -184,8 +184,10 @@ fn windows() {
         }
         // The Windows taskbar comes to the top with every click on it, so the island follows.
         if raise {
-            unsafe {
-                let _ = SetWindowPos(handle, Some(HWND_TOPMOST), 0, 0, 0, 0, SWP_NOACTIVATE | SWP_NOMOVE | SWP_NOSIZE | SWP_ASYNCWINDOWPOS);
+            for window in [handle, HWND(KAVRA.crown.load(Relaxed) as *mut _)].into_iter().filter(|window| !window.is_invalid()) {
+                unsafe {
+                    let _ = SetWindowPos(window, Some(HWND_TOPMOST), 0, 0, 0, 0, SWP_NOACTIVATE | SWP_NOMOVE | SWP_NOSIZE | SWP_ASYNCWINDOWPOS);
+                }
             }
         }
         if !ours {

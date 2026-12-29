@@ -435,6 +435,7 @@ pub fn run() -> Result<()> {
         let _ = windows::Win32::System::RemoteDesktop::WTSRegisterSessionNotification(window, windows::Win32::System::RemoteDesktop::NOTIFY_FOR_THIS_SESSION);
         // The island at the top is a window of its own, so neither has to be as big as the screen.
         let top = CreateWindowExW(styles, w!("KavraBar"), w!("Kavra Top"), WS_POPUP, 0, 0, 1, 1, None, None, Some(program), None)?;
+        KAVRA.crown.store(top.0 as isize, Relaxed);
         let mut bar = Bar::new(window, top, settings, stage)?;
         bar.snow();
         watch::listen();

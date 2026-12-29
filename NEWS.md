@@ -1,3 +1,15 @@
+# 0.41.1
+
+## English
+
+- Windows: the pills at the top come now wherever the mouse rests at the top edge, not only in the middle. Only the corner with the button that closes a window stays free.
+- They also come over windows that fill the whole screen but are no game or film.
+
+## Türkçe
+
+- Windows: üstteki kapsüller artık fare üst kenarın neresinde beklerse beklesin geliyor, sadece ortada değil. Yalnız pencere kapatma düğmesinin olduğu köşe boş kalıyor.
+- Ekranı tamamen kaplayan ama oyun ya da film olmayan pencerelerin üstünde de geliyorlar.
+
 # 0.41.0
 
 ## English

@@ -191,6 +191,8 @@ pub struct Kavra {
     pub covered: AtomicBool,
     /// The window in front lies where the pills at the top hang.
     pub lofty: AtomicBool,
+    /// The window of the pills at the top.
+    pub crown: AtomicIsize,
     /// The wallpaper, tiny and blurred.
     pub glass: Mutex<Option<Arc<Pixels>>>,
     /// The panel is open, so its content has to be fresh.

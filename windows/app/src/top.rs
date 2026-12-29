@@ -18,8 +18,8 @@ use windows::Win32::UI::WindowsAndMessaging::*;
 
 pub const TIMER: usize = 8;
 const GLASS: Colour = Colour(0, 0.0042);
-/// Where the mouse can rest to bring them, while nothing is shown.
-const STRIP: f32 = 420.0;
+/// The middle of the edge, where the mouse is seldom by chance.
+const MIDDLE: f32 = 420.0;
 /// How far they hang below the edge of the screen, and how high they are.
 const GAP: f32 = 8.0;
 const PILL: f32 = 34.0;
@@ -227,13 +227,24 @@ impl Bar {
         Area::new(left.max(8.0).round(), GAP + PILL + 8.0, wide, tall)
     }
 
+    /// Where the mouse can rest to bring them, while nothing is shown: the whole edge, but not over the button that closes a window.
+    fn top_strip(&self) -> Area {
+        Area::new(0.0, 0.0, self.wide() - 170.0, 2.0)
+    }
+
+    /// How long it has to rest there. Over the tabs of a browser a little longer.
+    fn top_patience(&self, x: f32) -> Duration {
+        let near = (x - self.wide() / 2.0).abs() < MIDDLE / 2.0 || !KAVRA.lofty.load(Relaxed);
+        Duration::from_millis(if near { 240 } else { 450 })
+    }
+
     /// Whether the mouse counts as being there.
     fn top_inside(&self, x: f32, y: f32) -> bool {
         // The way from the edge down to a pill counts too.
         let near = |area: Area| Area::new(area.x - 8.0, 0.0, area.w + 16.0, area.y + area.h + 8.0).holds(x, y);
         match self.top_view() {
             View::Away => false,
-            View::Rest | View::Line => Area::new(self.top_left(STRIP), 0.0, STRIP, if self.top.armed.is_some() { 6.0 } else { 2.0 }).holds(x, y),
+            View::Rest | View::Line => Area { h: if self.top.armed.is_some() { 6.0 } else { 2.0 }, ..self.top_strip() }.holds(x, y),
             _ => near(self.top_area()) || self.top_crown() && self.top_flanks().into_iter().any(near),
         }
     }
@@ -280,7 +291,7 @@ impl Bar {
         }
         // The bar hears many news that change nothing up here.
         let view = self.top_view();
-        let stands = (self.top_left(STRIP), self.scale());
+        let stands = (self.wide(), self.scale());
         let says = if matches!(view, View::Open | View::Note | View::Peek) { format!("{:?} {:?} {:?} {:?} {:?}", self.top.flanks, words::clock(chrono::Local::now()), self.tray, self.song, self.counts()) } else { String::new() };
         let glass = lock(&KAVRA.glass).as_ref().map_or(0, |glass| std::sync::Arc::as_ptr(glass) as usize);
         if self.top.glass != glass {
@@ -365,7 +376,7 @@ impl Bar {
                 self.top.blocked = true;
             }
             let since = *self.top.armed.get_or_insert_with(Instant::now);
-            if self.top.through && !self.top.blocked && since.elapsed() >= Duration::from_millis(240) {
+            if self.top.through && !self.top.blocked && since.elapsed() >= self.top_patience(x) {
                 self.top.peek = true;
                 self.top_through(false);
                 watch::rouse();
@@ -464,7 +475,7 @@ impl Bar {
             return Ok(());
         }
         let area = self.top_area();
-        let strip = Area::new(self.top_left(STRIP), 0.0, STRIP, 2.0);
+        let strip = self.top_strip();
         let mut scene = strip.with(Area::new(area.x - 18.0, 0.0, area.w + 36.0, area.y + area.h + if area.h > 6.0 { 22.0 } else { 4.0 }));
         let sides = self.top.sides.value > 0.0;
         if sides {
@@ -691,7 +702,7 @@ impl Bar {
             Word::Greet(word) => format!("{} {}", word.title, word.text),
             other => said(other).0,
         });
-        let strip = self.top_left(STRIP) + STRIP / 2.0;
+        let strip = self.wide() / 2.0;
         serde_json::json!({ "view": format!("{:?}", self.top_view()), "word": word, "spots": spots, "edge": [strip * scale, 0.0], "tall": self.top.tall.value, "pill": [(self.top_area().x + self.top_area().w / 2.0) * scale, (self.top_area().y + self.top_area().h / 2.0) * scale], "pinned": self.top.pinned, "glass": self.top.glass != 0, "sides": self.top.sides.value, "stays": self.top_stays(), "song": self.song.as_ref().map(|song| (&song.title, song.playing)), "cover": lock(&KAVRA.cover).is_some(), "high": self.quick.as_ref().map(|quick| quick.high) })
     }
 

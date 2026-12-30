@@ -1,6 +1,6 @@
 [package]
 name = "kavra"
-version = "0.41.1"
+version = "0.41.2"
 edition = "2021"
 license = "MIT"
 

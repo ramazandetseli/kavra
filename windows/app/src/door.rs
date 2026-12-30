@@ -51,7 +51,7 @@ impl Handle {
     }
 }
 
-fn alive(id: u32) -> bool {
+pub fn alive(id: u32) -> bool {
     id > 4 && process(id).is_some_and(|process| process.alive())
 }
 

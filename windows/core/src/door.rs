@@ -119,9 +119,11 @@ pub fn visible(text: &str) -> String {
 
 /// Whether a command can delete something. Rather too careful than not enough.
 pub fn deletes(command: &str) -> bool {
-    const PATTERNS: [&str; 15] = [
+    const PATTERNS: [&str; 16] = [
         r"(^|[^\w.-])(rm|rmdir|unlink|shred|srm|trash|truncate|mkfs\S*|diskutil|sudo|doas|dd)(\s|;|&|\||\)|$)",
-        r"(^|[^\w.-])(del|erase|rd|ri|format|diskpart|remove-item|clear-content|clear-recyclebin)(\.exe)?(\s|;|&|\||\)|$)",
+        r"(^|[^\w.-])(del|erase|rd|ri|diskpart|remove-item|clear-content|clear-recyclebin|format-volume|clear-disk)(\.exe)?(\s|;|&|\||\)|$)",
+        // The program that empties a drive, but not `npm run format`.
+        r"(^|[;&|({\n\\/]|\s/\s*[ck]|\s-c(ommand)?)\s*format(\.com|\.exe)?\s([^;&|]*\s)?[a-z]:",
         r"::delete\(|\.delete\(",
         r"\s-delete\b",
         r"\bgit\b[^;&|]*\b(clean|restore)\b",
@@ -197,10 +199,10 @@ mod tests {
 
     #[test]
     fn dangers() {
-        for bad in ["rm -rf dist", "del /q x", "Remove-Item -Recurse x", "cmd /c \"rd /s x\"", "git reset --hard", "r\\m x", "ls; RM x", "git push -f", "[IO.File]::Delete('x')", "$(rm x)", "git branch -D x", "robocopy a b /MIR", "/bin/rm x", "find . -delete"] {
+        for bad in ["rm -rf dist", "del /q x", "Remove-Item -Recurse x", "cmd /c \"rd /s x\"", "git reset --hard", "r\\m x", "ls; RM x", "git push -f", "[IO.File]::Delete('x')", "$(rm x)", "git branch -D x", "robocopy a b /MIR", "/bin/rm x", "find . -delete", "format d:", "echo y | format /q D:", "cmd /c \"format d: /q\"", "C:\\Windows\\System32\\format.com e:", "powershell -Command 'format e:'", "Format-Volume -DriveLetter D"] {
             assert!(deletes(bad), "{bad}");
         }
-        for good in ["npm run build", "git status", "echo format-table", "dotnet format-x", "cargo test", "git push", "python order.py", "ls C:/rd-notes"] {
+        for good in ["npm run build", "git status", "echo format-table", "dotnet format-x", "cargo test", "git push", "python order.py", "ls C:/rd-notes", "npm run format", "dart format .", "ruff format C:/work/app", "npx biome format --write", "git log --format %h"] {
             assert!(!deletes(good), "{good}");
         }
     }

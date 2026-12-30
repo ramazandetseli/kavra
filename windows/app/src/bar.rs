@@ -36,6 +36,8 @@ const GONE: usize = 4;
 const NOTE: usize = 5;
 const DONE: usize = 6;
 const SNOW: usize = 7;
+/// Number 8 belongs to the top.
+const THERE: usize = 9;
 /// It snows for a while, and then only the snow on the bar stays. So it costs next to nothing.
 const SNOWS: Duration = Duration::from_secs(25);
 const RESTS: Duration = Duration::from_secs(600);
@@ -813,6 +815,7 @@ impl Bar {
             Event::Tick(crate::top::TIMER) => self.top_tick(),
             Event::Tick(LOW) => self.look_low(),
             Event::Tick(OUTSIDE) => self.outside(),
+            Event::Tick(THERE) => self.look_there(),
             Event::Tick(GONE) => {
                 self.stop(GONE);
                 if self.leaving {
@@ -1066,6 +1069,23 @@ impl Bar {
         self.wake();
     }
 
+    /// Runs only while the mouse counts as being on the bar. Windows says once that it has left, and not at all if it was gone
+    /// before Windows was asked for that. Then the icons would stay big, and a bar that hides would stay there.
+    fn look_there(&mut self) {
+        if self.mouse.is_none() {
+            return self.stop(THERE);
+        }
+        if self.held.is_some() || self.grow.goal == 0.0 {
+            return;
+        }
+        let (point, x, y) = self.cursor();
+        let on = unsafe { WindowFromPoint(point) } == self.window && self.under(x, y) != Under::Nothing;
+        if !on {
+            self.tracked = false;
+            self.away();
+        }
+    }
+
     fn moved(&mut self) {
         if !self.tracked {
             let mut about = TRACKMOUSEEVENT { cbSize: std::mem::size_of::<TRACKMOUSEEVENT>() as u32, dwFlags: TME_LEAVE, hwndTrack: unsafe { WindowFromPoint(self.cursor().0) }, dwHoverTime: 0 };
@@ -1113,6 +1133,7 @@ impl Bar {
         }
         if self.mouse.is_none() {
             self.snow();
+            self.timer(THERE, 120);
         }
         self.mouse = Some((x, y));
         self.grow.goal = 1.0;

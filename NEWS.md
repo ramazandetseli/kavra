@@ -1,3 +1,21 @@
+# 0.41.2
+
+## English
+
+- Windows: the bar that hides by itself could stay on the screen with big icons after the mouse had left. It hides again now, however quickly the mouse goes.
+- Windows: Stop on the phone works at once now, also while Kavra still copies the project. And a job no longer brings the question of a stopped one with it.
+- Windows: the copies made before each job take at most about 5 GB together, and what Unity can make again is left out. What an undo moved aside is thrown away after 30 days.
+- Windows: `npm run format` and commands like it no longer count as deleting.
+- Mac: nothing new in this version.
+
+## Türkçe
+
+- Windows: kendiliğinden gizlenen bar, fare gittikten sonra büyük ikonlarla ekranda kalabiliyordu. Artık fare ne kadar hızlı giderse gitsin gizleniyor.
+- Windows: Telefondaki Durdur artık hemen çalışıyor, Kavra projeyi kopyalarken bile. Durdurulan işin sorusu da sonraki işte yeniden gelmiyor.
+- Windows: İşlerden önce alınan kopyalar toplam en fazla 5 GB kadar yer tutuyor, Unity'nin yeniden yapabildiği dosyalar kopyalanmıyor. Geri al'ın kenara koydukları 30 gün sonra siliniyor.
+- Windows: `npm run format` gibi komutlar artık silme sayılmıyor.
+- Mac: bu sürümde yenilik yok.
+
 # 0.41.1
 
 ## English

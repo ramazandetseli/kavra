@@ -440,7 +440,9 @@ fn usage() -> Option<String> {
     let start = Instant::now();
     while child.try_wait().ok()?.is_none() {
         if start.elapsed() > Duration::from_secs(60) {
-            let _ = child.kill();
+            // Not only the shell: Claude Code runs under it and would stay.
+            crate::jobs::kill(child.id());
+            let _ = child.wait();
             return None;
         }
         sleep(Duration::from_millis(200));

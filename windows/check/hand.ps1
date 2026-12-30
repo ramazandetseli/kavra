@@ -25,6 +25,8 @@ public static class Hand {
 [void][Hand]::SetProcessDPIAware()
 switch ($what) {
   'move' { [void][Hand]::SetCursorPos($x - 40, $y); Start-Sleep -Milliseconds 120; foreach ($step in 1..8) { [void][Hand]::SetCursorPos($x - 40 + 5 * $step, $y); Start-Sleep -Milliseconds 25 } }
+  # Over something and away again at once, many times, as a hand that only passes by.
+  'flick' { foreach ($step in 1..80) { [void][Hand]::SetCursorPos($x, $y); $clock = [Diagnostics.Stopwatch]::StartNew(); while ($clock.Elapsed.TotalMilliseconds -lt ($step % 16)) { }; [void][Hand]::SetCursorPos(300, 200); Start-Sleep -Milliseconds 5 } }
   'click' { [Hand]::mouse_event(2, 0, 0, 0, [UIntPtr]::Zero); Start-Sleep -Milliseconds 60; [Hand]::mouse_event(4, 0, 0, 0, [UIntPtr]::Zero) }
   'right' { [Hand]::mouse_event(8, 0, 0, 0, [UIntPtr]::Zero); Start-Sleep -Milliseconds 60; [Hand]::mouse_event(16, 0, 0, 0, [UIntPtr]::Zero) }
   'photo' { $size = [Windows.Forms.Screen]::PrimaryScreen.Bounds; $map = New-Object Drawing.Bitmap $size.Width, $size.Height; $ink = [Drawing.Graphics]::FromImage($map); $ink.CopyFromScreen(0, 0, 0, 0, $map.Size); $map.Save($file) }

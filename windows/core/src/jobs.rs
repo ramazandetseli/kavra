@@ -115,6 +115,33 @@ pub fn request(raw: &Value) -> Option<(String, String)> {
     Some((tool.into(), crate::door::visible(&text)))
 }
 
+/// Folders that can be made again, and that make a project big. `beside` is what lies next to them.
+pub fn again(name: &str, beside: &[String]) -> bool {
+    const ALWAYS: [&str; 6] = ["node_modules", "target", ".venv", "venv", "__pycache__", ".gradle"];
+    // These names are only something of Unity's where Unity's other folders are too.
+    const UNITY: [&str; 4] = ["Library", "Temp", "Logs", "obj"];
+    let there = |name: &str| beside.iter().any(|one| one == name);
+    ALWAYS.contains(&name) || UNITY.iter().any(|one| one.eq_ignore_ascii_case(name)) && there("Assets") && there("ProjectSettings")
+}
+
+/// Which copies may go: the time, the size, and whether a job still needs it. The newest ones stay, as many as fit.
+pub fn surplus(copies: &[(i64, u64, bool)], most: usize, room: u64) -> Vec<i64> {
+    let mut all = copies.to_vec();
+    all.sort_by_key(|one| (!one.2, std::cmp::Reverse(one.0)));
+    let (mut count, mut size, mut full) = (0, 0u64, false);
+    let mut old = Vec::new();
+    for (time, long, needed) in all {
+        full |= count >= most || size.saturating_add(long) > room;
+        if full && !needed {
+            old.push(time);
+        } else {
+            count += 1;
+            size = size.saturating_add(long);
+        }
+    }
+    old
+}
+
 pub fn verdict(yes: bool, reason: &str) -> String {
     let decision = if yes { json!({ "behavior": "allow" }) } else { json!({ "behavior": "deny", "message": reason }) };
     json!({ "hookSpecificOutput": { "hookEventName": "PermissionRequest", "decision": decision } }).to_string()
@@ -133,6 +160,17 @@ mod tests {
         assert_eq!(events(r#"{"type":"rate_limit_event","rate_limit_info":{"status":"rejected","resetsAt":5}}"#), [Event::Limit(Some(5))]);
         assert_eq!(events(r#"{"type":"rate_limit_event","rate_limit_info":{"isUsingOverage":true}}"#), [Event::Paid]);
         assert!(events("no").is_empty());
+    }
+
+    #[test]
+    fn copies() {
+        let unity = ["Assets", "Library", "ProjectSettings"].map(String::from);
+        assert!(again("Library", &unity) && again("node_modules", &[]));
+        assert!(!again("Library", &["Library".into()]) && !again("Assets", &unity) && !again("src", &unity));
+        assert_eq!(surplus(&[(1, 5, false), (2, 5, false), (3, 5, true)], 2, 99), [1], "the oldest goes");
+        assert_eq!(surplus(&[(1, 5, false), (2, 50, false), (3, 60, true)], 20, 100), [2, 1], "too much room");
+        assert_eq!(surplus(&[(1, 90, true), (2, 5, false), (3, 90, true)], 1, 10), [2], "what is needed stays");
+        assert!(surplus(&[(1, 5, true), (2, 5, false)], 20, 100).is_empty());
     }
 
     #[test]

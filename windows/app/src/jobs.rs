@@ -5,7 +5,7 @@ use crate::words::l;
 use crate::{lock, KAVRA};
 use kavra_core::risk::{risks, Place, Risk};
 use kavra_core::queue::{split, Queue, Wish, MARGIN, MOST as LINE};
-use kavra_core::jobs::{SHOWN, clip, events, look, request, rules, verdict, Event};
+use kavra_core::jobs::{SHOWN, again, clip, events, look, request, rules, surplus, verdict, Event};
 use serde_json::{json, Value};
 use std::collections::{BTreeSet, HashMap};
 use std::io::{BufRead, BufReader, Read, Write};
@@ -43,6 +43,8 @@ struct Job {
     /// What was asked last, and the place in the line it came from.
     goal: String,
     wish: Option<Wish>,
+    /// Grows with every start, so that one that was stopped and still tidies up does not speak for the next one.
+    round: u32,
 }
 
 /// Why a job did not finish.
@@ -192,7 +194,7 @@ pub fn press(saved: &Saved, data: &str, message: i64) -> bool {
                 let mut desk = lock(&DESK);
                 desk.next += 1;
                 let id = desk.next;
-                desk.jobs.insert(id, Job { name: name(&path), path, state: State::Finished, session: None, doing: String::new(), answer: String::new(), files: BTreeSet::new(), copy: None, process: 0, card: 0, goal: String::new(), wish: None });
+                desk.jobs.insert(id, Job { name: name(&path), path, state: State::Finished, session: None, doing: String::new(), answer: String::new(), files: BTreeSet::new(), copy: None, process: 0, card: 0, goal: String::new(), wish: None, round: 0 });
                 id
             };
             start(saved.clone(), id, goal);
@@ -242,8 +244,8 @@ pub fn press(saved: &Saved, data: &str, message: i64) -> bool {
             let job = lock(&DESK).jobs.get(&id).cloned();
             if let Some(job) = job.filter(|job| job.state != State::Running && job.copy.is_some()) {
                 let text = l(
-                    format!("Put {} back to how it was before this job? Your own changes since then go back too. What disappears is moved into Kavra's folder, not deleted.", job.name),
-                    format!("{} bu işten önceki haline dönsün mü? O zamandan beri senin yaptıkların da geri alınır. Kaybolan dosyalar silinmez, Kavra'nın klasörüne taşınır.", job.name),
+                    format!("Put {} back to how it was before this job? Your own changes since then go back too. What disappears is moved into Kavra's folder and stays there for 30 days.", job.name),
+                    format!("{} bu işten önceki haline dönsün mü? O zamandan beri senin yaptıkların da geri alınır. Kaybolan dosyalar Kavra'nın klasörüne taşınır ve 30 gün orada kalır.", job.name),
                 );
                 saved.write(&text, Some(json!({ "inline_keyboard": [[button(l("Yes, undo", "Evet, geri al"), format!("back:{id}")), button(l("No", "Hayır"), "drop:0".into())]] })));
             }
@@ -251,6 +253,10 @@ pub fn press(saved: &Saved, data: &str, message: i64) -> bool {
         ("back", Some(id)) => {
             let job = lock(&DESK).jobs.get(&id).cloned();
             if let Some((job, copy)) = job.filter(|job| job.state != State::Running).and_then(|job| job.copy.clone().map(|copy| (job, copy))) {
+                if !copy.is_dir() {
+                    saved.rewrite(message, l("The copy from before this job is no longer there, because newer ones took its place. I changed nothing.", "Bu işten önceki yedek artık yok, yerini yenileri aldı. Hiçbir şeye dokunmadım."), None);
+                    return true;
+                }
                 saved.rewrite(message, l("Undoing…", "Geri alıyorum…"), None);
                 let text = match restore(&copy, &job.path) {
                     Ok(aside) => l(format!("{} is back to how it was before the job. What was there in between is in {}", job.name, aside.display()), format!("{} işten önceki haline döndü. Aradaki hali burada: {}", job.name, aside.display())),
@@ -303,13 +309,16 @@ fn asks() -> PathBuf {
 }
 
 fn start(saved: Saved, id: u32, goal: String) {
-    {
+    let round = {
         let mut desk = lock(&DESK);
         let Some(job) = desk.jobs.get_mut(&id).filter(|job| job.state != State::Running) else { return };
         (job.state, job.doing, job.answer) = (State::Running, String::new(), String::new());
         job.goal = goal.clone();
         job.files.clear();
-    }
+        job.process = 0;
+        job.round += 1;
+        job.round
+    };
     std::thread::spawn(move || {
         crate::words::to_phone();
         crate::lid::tend();
@@ -318,18 +327,25 @@ fn start(saved: Saved, id: u32, goal: String) {
         change(id, |job| job.card = card);
         // One that goes on after the limit keeps the copy from before it began, so undo takes all of it back.
         let kept = job.wish.as_ref().and_then(|wish| wish.copy.clone()).filter(|copy| copy.is_dir());
-        let end = match kept.map_or_else(|| save(&job.path), Ok) {
+        let end = match kept.map_or_else(|| save(&job.path, &|| runs(id, round)), Ok) {
+            // Somebody pressed Stop while the copy was made.
+            _ if !runs(id, round) => Err(End::Trouble(String::new())),
             Err(trouble) => {
                 note(&format!("backup: {trouble}"));
                 Err(End::Trouble(l(format!("I could not make a copy of {} first, so I did not start. Is it very big, or is the disk full?", job.name), format!("{} önce yedeklenemedi, bu yüzden başlamadım. Çok büyük olabilir ya da disk dolu olabilir.", job.name))))
             }
             Ok(copy) => {
                 change(id, |job| job.copy = Some(copy));
-                run(&saved, id, &goal)
+                run(&saved, id, round, &goal)
             }
         };
+        // It was stopped and has already begun anew. That one tells the rest.
+        if lock(&DESK).jobs.get(&id).is_none_or(|job| job.round != round) {
+            return;
+        }
         change(id, |job| {
-            if job.state == State::Running {
+            let stopped = job.state != State::Running;
+            if !stopped {
                 job.state = match &end {
                     Ok(()) => State::Finished,
                     Err(End::Limit(_)) => State::Waiting,
@@ -337,7 +353,7 @@ fn start(saved: Saved, id: u32, goal: String) {
                 };
             }
             job.process = 0;
-            if let Err(End::Trouble(trouble)) = &end {
+            if let (Err(End::Trouble(trouble)), false) = (&end, stopped) {
                 job.answer = trouble.clone();
             }
         });
@@ -448,7 +464,7 @@ fn pump() {
         desk.queue.hold = None;
         if wish.path.is_dir() {
             desk.queue.now = Some(wish.clone());
-            let job = desk.jobs.entry(wish.id).or_insert_with(|| Job { name: wish.name.clone(), path: wish.path.clone(), state: State::Finished, session: None, doing: String::new(), answer: String::new(), files: BTreeSet::new(), copy: None, process: 0, card: 0, goal: String::new(), wish: None });
+            let job = desk.jobs.entry(wish.id).or_insert_with(|| Job { name: wish.name.clone(), path: wish.path.clone(), state: State::Finished, session: None, doing: String::new(), answer: String::new(), files: BTreeSet::new(), copy: None, process: 0, card: 0, goal: String::new(), wish: None, round: 0 });
             job.session = wish.session.clone().or(job.session.take());
             job.wish = Some(wish.clone());
         }
@@ -611,7 +627,12 @@ fn change(id: u32, act: impl FnOnce(&mut Job)) {
     }
 }
 
-fn run(saved: &Saved, id: u32, goal: &str) -> Result<(), End> {
+/// Whether this start of the job still goes on.
+fn runs(id: u32, round: u32) -> bool {
+    lock(&DESK).jobs.get(&id).is_some_and(|job| job.state == State::Running && job.round == round)
+}
+
+fn run(saved: &Saved, id: u32, round: u32, goal: &str) -> Result<(), End> {
     let wrong = |trouble: std::io::Error| {
         note(&format!("job: {trouble}"));
         End::Trouble(l("Claude Code could not be started. Is it installed and signed in?", "Claude Code başlatılamadı. Kurulu ve oturumu açık mı?").to_string())
@@ -629,11 +650,17 @@ fn run(saved: &Saved, id: u32, goal: &str) -> Result<(), End> {
     let claude = crate::shell::on_path("claude").ok_or_else(|| End::Trouble(l("Claude Code could not be started. Is it installed and signed in?", "Claude Code başlatılamadı. Kurulu ve oturumu açık mı?").to_string()))?;
     let line = format!("/D /S /C \"\"{}\" -p --setting-sources \"\" --strict-mcp-config --output-format stream-json --verbose --permission-mode acceptEdits --append-system-prompt \"{how}\" --settings \"{}\"{resume}\"", claude.display(), settings.display());
     let mut child = Command::new("cmd").raw_arg(line).current_dir(&job.path).env("KAVRA_JOB", "1").env(crate::shell::STRICT.0, crate::shell::STRICT.1).stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::null()).creation_flags(NO_WINDOW).spawn().map_err(wrong)?;
-    change(id, |job| job.process = child.id());
+    // Whoever pressed Stop in this very moment could not know the process yet.
+    let on = lock(&DESK).jobs.get_mut(&id).filter(|job| job.state == State::Running && job.round == round).map(|job| job.process = child.id()).is_some();
+    if !on {
+        kill(child.id());
+        let _ = child.wait();
+        return Err(End::Trouble(String::new()));
+    }
     let watching = saved.clone();
     std::thread::spawn(move || {
         crate::words::to_phone();
-        ask_phone(&watching, id);
+        ask_phone(&watching, id, round);
     });
     if let Some(mut input) = child.stdin.take() {
         let _ = input.write_all(goal.as_bytes());
@@ -643,6 +670,10 @@ fn run(saved: &Saved, id: u32, goal: &str) -> Result<(), End> {
     let mut told = Instant::now();
     let mut shown = String::new();
     for line in BufReader::new(child.stdout.take().ok_or(End::Trouble(String::new()))?).lines().map_while(Result::ok) {
+        if !runs(id, round) {
+            // What it still says belongs to nobody.
+            continue;
+        }
         for event in events(&line) {
             match event {
                 Event::Session(session) => change(id, |job| job.session = Some(session)),
@@ -676,7 +707,8 @@ fn run(saved: &Saved, id: u32, goal: &str) -> Result<(), End> {
     }
 }
 
-fn kill(process: u32) {
+/// Ends a program with everything that it has started.
+pub fn kill(process: u32) {
     if process > 4 {
         let _ = Command::new("taskkill").args(["/T", "/F", "/PID", &process.to_string()]).creation_flags(NO_WINDOW).stdout(Stdio::null()).stderr(Stdio::null()).status();
     }
@@ -717,9 +749,14 @@ fn changes(job: &Job) -> String {
 
 // ---- permission from the phone
 
-fn ask_phone(saved: &Saved, id: u32) {
+/// Whether Claude Code still waits for this answer. The name of a question begins with the process that asks it.
+fn waits(key: &str) -> bool {
+    key.split('-').next().and_then(|process| process.parse().ok()).is_some_and(crate::door::alive)
+}
+
+fn ask_phone(saved: &Saved, id: u32, round: u32) {
     let mut asked = std::collections::HashSet::new();
-    while lock(&DESK).jobs.get(&id).is_some_and(|job| job.state == State::Running) {
+    while runs(id, round) {
         for file in std::fs::read_dir(asks()).into_iter().flatten().flatten().map(|file| file.path()).filter(|file| file.extension().is_some_and(|end| end == "json")) {
             let Some(ask) = std::fs::read(&file).ok().and_then(|data| serde_json::from_slice::<Value>(&data).ok()) else { continue };
             let path = lock(&DESK).jobs.get(&id).map(|job| job.path.clone()).unwrap_or_default();
@@ -728,6 +765,11 @@ fn ask_phone(saved: &Saved, id: u32) {
                 continue;
             }
             let key = file.file_stem().map(|name| name.to_string_lossy().into_owned()).unwrap_or_default();
+            // A job that was stopped leaves its question behind.
+            if !waits(&key) {
+                let _ = std::fs::remove_file(&file);
+                continue;
+            }
             if !asked.insert(key.clone()) {
                 continue;
             }
@@ -761,7 +803,7 @@ fn question(ask: &Value, project: &Path) -> (String, Vec<Risk>) {
 fn decide(saved: &Saved, key: &str, yes: bool, sure: bool, message: i64) {
     let good = !key.is_empty() && key.chars().all(|letter| letter.is_ascii_digit() || letter == '-');
     let ask = asks().join(format!("{key}.json"));
-    let Some(raw) = std::fs::read(&ask).ok().filter(|_| good).and_then(|data| serde_json::from_slice::<Value>(&data).ok()) else {
+    let Some(raw) = std::fs::read(&ask).ok().filter(|_| good && waits(key)).and_then(|data| serde_json::from_slice::<Value>(&data).ok()) else {
         return saved.rewrite(message, l("This request is over.", "Bu isteğin süresi geçmiş."), None);
     };
     let detail = raw["detail"].as_str().unwrap_or("");
@@ -820,23 +862,26 @@ pub fn guard() {
 
 // ---- the copy
 
-/// These can be made again, and they are what makes a project big.
-const SKIP: [&str; 6] = ["node_modules", "target", ".venv", "venv", "__pycache__", ".gradle"];
 const MOST: u64 = 2_000_000_000;
+/// All copies together. The newest stays in any case, and so do those that a job still needs.
+const ROOM: u64 = 5_000_000_000;
+/// What an undo has moved aside is kept for so many days.
+const DAYS: i64 = 30;
 
 fn files(place: &Path) -> Result<Vec<(PathBuf, u64)>, String> {
     let (mut all, mut size) = (Vec::new(), 0);
     let mut next = vec![PathBuf::new()];
     while let Some(inside) = next.pop() {
-        for one in std::fs::read_dir(place.join(&inside)).map_err(|trouble| trouble.to_string())? {
-            let one = one.map_err(|trouble| trouble.to_string())?;
+        let all_here = std::fs::read_dir(place.join(&inside)).and_then(Iterator::collect::<std::io::Result<Vec<_>>>).map_err(|trouble| trouble.to_string())?;
+        let names: Vec<String> = all_here.iter().map(|one| one.file_name().to_string_lossy().into_owned()).collect();
+        for one in all_here {
             let about = one.file_type().map_err(|trouble| trouble.to_string())?;
             let path = inside.join(one.file_name());
             if about.is_symlink() {
                 continue;
             }
             if about.is_dir() {
-                if !SKIP.iter().any(|skip| one.file_name() == *skip) {
+                if !again(&one.file_name().to_string_lossy(), &names) {
                     next.push(path);
                 }
             } else {
@@ -852,26 +897,76 @@ fn files(place: &Path) -> Result<Vec<(PathBuf, u64)>, String> {
     Ok(all)
 }
 
-fn save(project: &Path) -> Result<PathBuf, String> {
-    let backups = folder().join("backups");
-    let copy = backups.join(chrono::Local::now().timestamp_millis().to_string());
-    for (file, _) in files(project)? {
-        let to = copy.join(&file);
-        std::fs::create_dir_all(to.parent().unwrap_or(&copy)).map_err(|trouble| trouble.to_string())?;
-        std::fs::copy(project.join(&file), to).map_err(|trouble| format!("{}: {trouble}", file.display()))?;
+fn size_of(copy: &Path) -> PathBuf {
+    copy.with_extension("size")
+}
+
+fn save(project: &Path, go: &dyn Fn() -> bool) -> Result<PathBuf, String> {
+    let copy = folder().join("backups").join(chrono::Local::now().timestamp_millis().to_string());
+    let done = fill(project, &copy, go);
+    if done.is_err() {
+        // Half a copy is of no use to anybody, and this one is Kavra's own.
+        let _ = std::fs::remove_dir_all(&copy);
     }
-    std::fs::create_dir_all(&copy).map_err(|trouble| trouble.to_string())?;
-    // The last twenty are enough. These are Kavra's own copies.
-    let mut old: Vec<PathBuf> = std::fs::read_dir(&backups).into_iter().flatten().flatten().map(|one| one.path()).filter(|path| path.file_name().is_some_and(|name| name.to_string_lossy().parse::<i64>().is_ok())).collect();
-    old.sort();
-    let extra = old.len().saturating_sub(20);
-    old.into_iter().take(extra).for_each(|path| drop(std::fs::remove_dir_all(path)));
+    let size = done?;
+    let _ = std::fs::write(size_of(&copy), size.to_string());
+    tidy(&copy);
     Ok(copy)
+}
+
+fn fill(project: &Path, copy: &Path, go: &dyn Fn() -> bool) -> Result<u64, String> {
+    std::fs::create_dir_all(copy).map_err(|trouble| trouble.to_string())?;
+    let mut size = 0;
+    for (file, long) in files(project)? {
+        if !go() {
+            return Err("stopped".into());
+        }
+        let to = copy.join(&file);
+        std::fs::create_dir_all(to.parent().unwrap_or(copy)).map_err(|trouble| trouble.to_string())?;
+        std::fs::copy(project.join(&file), to).map_err(|trouble| format!("{}: {trouble}", file.display()))?;
+        size += long;
+    }
+    Ok(size)
+}
+
+/// Throws away the oldest of Kavra's own copies when there are too many or they take too much room.
+fn tidy(newest: &Path) {
+    let dated = |place: &Path| -> Vec<(i64, PathBuf)> { std::fs::read_dir(place).into_iter().flatten().flatten().filter_map(|one| Some((one.file_name().to_str()?.parse().ok()?, one.path()))).collect() };
+    let needed: Vec<PathBuf> = {
+        let desk = lock(&DESK);
+        let running = desk.jobs.values().filter(|job| job.state == State::Running).filter_map(|job| job.copy.clone());
+        running.chain(desk.queue.wishes.iter().chain(&desk.queue.now).filter_map(|wish| wish.copy.clone())).chain([newest.to_path_buf()]).collect()
+    };
+    let copies = dated(&folder().join("backups"));
+    let known: Vec<(i64, u64, bool)> = copies
+        .iter()
+        .map(|(time, path)| {
+            // Copies from before 0.41.2 did not write down how big they are.
+            let size = std::fs::read_to_string(size_of(path)).ok().and_then(|text| text.trim().parse().ok()).unwrap_or_else(|| {
+                let size = files(path).map_or(MOST, |all| all.iter().map(|(_, long)| long).sum());
+                let _ = std::fs::write(size_of(path), size.to_string());
+                size
+            });
+            (*time, size, needed.contains(path))
+        })
+        .collect();
+    let old = surplus(&known, 20, ROOM);
+    for (_, path) in copies.iter().filter(|(time, _)| old.contains(time)) {
+        if std::fs::remove_dir_all(path).is_ok() {
+            let _ = std::fs::remove_file(size_of(path));
+        }
+    }
+    let long_ago = chrono::Local::now().timestamp_millis() - DAYS * 86_400_000;
+    for (_, path) in dated(&folder().join("undone")).iter().filter(|(time, _)| *time < long_ago) {
+        let _ = std::fs::remove_dir_all(path);
+    }
 }
 
 /// Puts the copy back. Whatever is different now is moved aside first, so nothing is ever lost.
 fn restore(copy: &Path, project: &Path) -> Result<PathBuf, String> {
     let wrong = |trouble: std::io::Error| trouble.to_string();
+    // Without the copy everything would count as different, and the whole project would be moved away.
+    let kept = files(copy)?;
     let aside = folder().join("undone").join(chrono::Local::now().timestamp_millis().to_string());
     std::fs::create_dir_all(&aside).map_err(wrong)?;
     let same = |file: &Path| {
@@ -886,7 +981,7 @@ fn restore(copy: &Path, project: &Path) -> Result<PathBuf, String> {
             std::fs::remove_file(project.join(&file)).map_err(wrong)?;
         }
     }
-    for (file, _) in files(copy)? {
+    for (file, _) in kept {
         let to = project.join(&file);
         // A job could have put a link in the way that leads out of the project.
         for part in file.ancestors().filter(|part| !part.as_os_str().is_empty()).map(|part| project.join(part)) {

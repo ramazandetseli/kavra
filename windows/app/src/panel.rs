@@ -118,6 +118,15 @@ impl Bar {
             let version = &release.version;
             all.push(("ready", l(format!("Update: Kavra {version} is here"), format!("Güncelleme var: Kavra {version}")), vec![("ready now", l("Update", "Güncelle"), Act::Ready(true))]));
         }
+        if let Some((_, word)) = self.hello.as_ref().filter(|(key, _)| *key == kavra_core::greet::key(chrono::Local::now())) {
+            let mut pills = vec![("hello later", l("Close", "Kapat"), Act::Greeted)];
+            let mut text = word.text.clone();
+            if let Some((key, name)) = &word.next {
+                pills.insert(0, ("hello next", l("Go on", "Devam et"), Act::House(key.clone())));
+                text += &format!(" · {name}");
+            }
+            all.push(("hello", text, pills));
+        }
         if let Some(big) = &self.facts.big {
             let (name, size) = (&big.line.name, l(words::short(big.line.context), words::long(big.line.context)));
             let mut pills = vec![("fresh", l("New chat", "Yeni sohbet"), Act::Fresh), ("carry", l("Copy notes", "Özeti kopyala"), Act::Carry), ("hush", l("Not now", "Kalsın"), Act::Hush)];
@@ -252,7 +261,7 @@ impl Bar {
             y += STRIP;
             let place = Area::new(left - 8.0, y - 6.0, right - left + 16.0, STRIP - 8.0);
             self.paint.fill(place, 11.0, AMBER.solid(0.13));
-            let (act, hint) = if name == "ready" { (Act::Ready(false), l("See what is new", "Yenilikleri gör")) } else { (Act::Doctor, l("Every new message carries all of it along. See where the tokens go", "Her yeni mesaj bunların hepsini taşır. Token'lar nereye gidiyor, gör")) };
+            let (act, hint) = if name == "ready" { (Act::Ready(false), l("See what is new", "Yenilikleri gör")) } else if name == "hello" { (Act::Town, l("My city: every project is a house", "Şehrim: her projen bir ev")) } else { (Act::Doctor, l("Every new message carries all of it along. See where the tokens go", "Her yeni mesaj bunların hepsini taşır. Token'lar nereye gidiyor, gör")) };
             if self.hot(name, place, Some(act), hint.into()) {
                 self.paint.fill(place, 11.0, AMBER.solid(0.08));
             }

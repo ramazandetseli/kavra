@@ -56,7 +56,7 @@ Claude Code, Codex, Antigravity, Cursor gibi kod yazan bir yapay zeka mı kullan
 | Resim ve PDF dönüştürme | var | var |
 | Telefon: haber, iş verme, dosya, canlı ekran | var | var |
 | Çubuğun yerine geçen bar, arama, ses ve Wi-Fi | var | |
-| Müzik, token, Bluetooth ve hızlı ayarlar için üstte cam kapsüller | var | |
+| Barda müzik, dikkat isteyen uygulamada işaret | var | |
 | Telefon: selfie, sesli mesaj | | var |
 | Dudakla, fısıltıyla ve trackpad'in yanına vurarak yönetme | | var |
 | Word dosyaları, videolar, çeviri | | var |

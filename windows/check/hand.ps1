@@ -17,6 +17,9 @@ public static class Hand {
   [DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr window);
   [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
   [StructLayout(LayoutKind.Sequential)] public struct Cursor { public int size, flags; public IntPtr shape; public int x, y; }
+  [StructLayout(LayoutKind.Sequential)] public struct Blink { public uint size; public IntPtr window; public uint how, count, pause; }
+  [DllImport("user32.dll")] public static extern bool FlashWindowEx(ref Blink blink);
+  public static void Call(IntPtr window) { var blink = new Blink(); blink.size = (uint)Marshal.SizeOf(blink); blink.window = window; blink.how = 2; blink.count = 3; FlashWindowEx(ref blink); }
   [DllImport("user32.dll")] public static extern bool GetCursorInfo(ref Cursor cursor);
   public static int Shown() { var cursor = new Cursor(); cursor.size = Marshal.SizeOf(cursor); GetCursorInfo(ref cursor); return cursor.flags; }
   [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern int GetWindowText(IntPtr window, StringBuilder text, int size);
@@ -65,6 +68,8 @@ switch ($what) {
       "$root$end=" + (Get-ItemProperty $key -ErrorAction SilentlyContinue).Value + ' ' + ((Get-ChildItem $key -ErrorAction SilentlyContinue | ForEach-Object { $_.PSChildName }) -join ',')
     } }
   }
+  # Notepad wants attention, as a chat with a new message does.
+  'call' { [Hand]::Call([Hand]::FindWindow('Notepad', [NullString]::Value)) }
   'windows' { (Get-Process | Where-Object { $_.MainWindowTitle } | ForEach-Object { $_.MainWindowTitle }) -join '|' }
   'at' { $kind = New-Object Text.StringBuilder 300; $spot = New-Object Drawing.Point $x, $y; $window = [Hand]::GetAncestor([Hand]::WindowFromPoint($spot), 2); [void][Hand]::GetClassName($window, $kind, 300); $kind.ToString() }
   'key' { [Hand]::keybd_event($x, 0, 0, [UIntPtr]::Zero); [Hand]::keybd_event($x, 0, 2, [UIntPtr]::Zero) }

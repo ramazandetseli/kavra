@@ -49,8 +49,6 @@ static TURN: AtomicU32 = AtomicU32::new(0);
 
 pub struct Quick {
     pub part: Part,
-    /// It was opened from the island at the top, so it hangs there.
-    pub high: bool,
     pub spots: Vec<Spot>,
     /// The slider under the pressed mouse, and where it is.
     slide: Option<(Option<String>, Area)>,
@@ -154,24 +152,18 @@ impl Bar {
             Under::Tray => Some(self.tray_part(x)),
             Under::Clock => Some(Part::Time),
             Under::Bell => Some(Part::Bell),
-            Under::Top(Some(at)) => match self.top.spots.get(*at)?.act {
-                Some(Act::High(part)) => Some(part),
-                _ => None,
-            },
             _ => None,
         }
     }
 
     pub fn show_quick(&mut self, part: Part) {
-        self.show_quick_at(part, false);
-    }
-
-    pub fn show_quick_at(&mut self, part: Part, high: bool) {
+        // The panel is made of the wallpaper, which may be another one by now.
+        std::thread::spawn(crate::glass::look);
         self.close_quick(false);
         self.close_all();
         let turn = TURN.fetch_add(1, Relaxed) + 1;
         *lock(&SHARED) = Shared::default();
-        self.quick = Some(Quick { part, high, spots: vec![], slide: None, level: None, key: String::new(), seen: false, before: None, since: Instant::now(), month: 0, day: None, skip: 0 });
+        self.quick = Some(Quick { part, spots: vec![], slide: None, level: None, key: String::new(), seen: false, before: None, since: Instant::now(), month: 0, day: None, skip: 0 });
         let thread = std::thread::spawn(move || {
             match part {
                 Part::Time => beat(turn),
@@ -186,11 +178,7 @@ impl Bar {
             }
         });
         lock(&SHARED).thread = Some(thread.thread().clone());
-        if high {
-            self.top_done();
-        } else {
-            self.show_now();
-        }
+        self.show_now();
         self.watch_outside();
         self.wake();
     }
@@ -203,9 +191,6 @@ impl Bar {
         self.pointed = None;
         if let Some(before) = quick.before.filter(|before| back && !before.is_invalid() && !shell::ours(*before)) {
             shell::focus(before.0 as isize);
-        }
-        if quick.high {
-            self.top_back();
         }
         self.decide();
         self.wake();
@@ -436,15 +421,11 @@ impl Bar {
 
     pub fn quick_area(&self) -> Area {
         let part = self.quick.as_ref().map_or(Part::Net, |quick| quick.part);
-        let high = self.quick.as_ref().is_some_and(|quick| quick.high);
         let (kind, size) = match part {
             Part::Time => (Kind::Clock, 312.0),
             Part::Bell => (Kind::Bell, 384.0),
             _ => (Kind::Tray, WIDE),
         };
-        if high {
-            return self.top_panel(size, self.quick_tall(part));
-        }
         let (x, wide) = self.place(kind).unwrap_or((self.wide(), 0.0));
         let middle = x + match part {
             Part::Sound => 34.0,

@@ -1,4 +1,4 @@
-//! The frosted glass of the things at the top. Really looking through a window costs a picture of the whole screen again and again.
+//! The frosted glass of the panels for the network, the sound, the clock and the bell. Really looking through a window costs a picture of the whole screen again and again.
 //! So the glass is the wallpaper, once, tiny and blurred: a few kilobytes that never change while it stays the same.
 use crate::paint::Pixels;
 use crate::{lock, news, shell, KAVRA};

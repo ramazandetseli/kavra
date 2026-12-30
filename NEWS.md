@@ -1,3 +1,21 @@
+# 0.41.3
+
+## English
+
+- Windows: the pills at the top of the screen are gone. They said what the bar says already, and they covered your windows.
+- Windows: the song stands on the bar now, while something plays: its picture, a button to stop it and one for the next song.
+- Windows: an app that wants your attention gets a red mark on its icon, for example when a message comes. It goes away when you look at the window.
+- Windows: the island greets you and says when a Bluetooth device comes or goes. Open it to go on with your last project.
+- Mac: nothing new in this version.
+
+## Türkçe
+
+- Windows: ekranın üstündeki kapsüller kalktı. Barda zaten olanı bir daha gösteriyor, pencerelerinin üstünü kapatıyorlardı.
+- Windows: Bir şey çalarken şarkı artık barda duruyor: kapağı, durdurma düğmesi ve sonraki şarkı düğmesi.
+- Windows: Dikkatini isteyen uygulamanın ikonunda kırmızı bir işaret çıkıyor, mesela mesaj gelince. O pencereye bakınca kayboluyor.
+- Windows: Karşılamayı ve Bluetooth cihazının bağlanıp ayrıldığını artık ada söylüyor. Adayı açıp son projene devam edebilirsin.
+- Mac: bu sürümde yenilik yok.
+
 # 0.41.2
 
 ## English

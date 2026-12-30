@@ -5,6 +5,7 @@
 compile_error!("Kavra Bar is for Windows. The Mac app is in the mac folder.");
 
 mod bar;
+mod blue;
 mod center;
 mod city;
 mod config;
@@ -24,7 +25,6 @@ mod panel;
 mod phone;
 mod shell;
 mod taskbar;
-mod top;
 mod touch;
 mod tunnel;
 mod town;
@@ -32,6 +32,7 @@ mod tray;
 mod air;
 mod alive;
 mod quick;
+mod song;
 mod sound;
 mod update;
 mod watch;
@@ -152,12 +153,8 @@ pub struct Kavra {
     pub song: Mutex<Option<media::Song>>,
     /// The picture of the record that plays.
     pub cover: Mutex<Option<Arc<Pixels>>>,
-    /// A Bluetooth device that has just come, or gone.
-    pub blue: Mutex<Option<(String, bool)>>,
     /// A word to whoever has just come back.
     pub greet: Mutex<Option<kavra_core::greet::Word>>,
-    /// The island at the top is open.
-    pub crowned: AtomicBool,
     pub said: Mutex<Option<String>>,
     /// A job that is done, for the island.
     pub notice: Mutex<Option<String>>,
@@ -189,10 +186,6 @@ pub struct Kavra {
     /// Something fills the whole screen, such as a game.
     pub full: AtomicBool,
     pub covered: AtomicBool,
-    /// The window in front lies where the pills at the top hang.
-    pub lofty: AtomicBool,
-    /// The window of the pills at the top.
-    pub crown: AtomicIsize,
     /// The wallpaper, tiny and blurred.
     pub glass: Mutex<Option<Arc<Pixels>>>,
     /// The panel is open, so its content has to be fresh.
@@ -223,6 +216,7 @@ pub fn change(act: impl FnOnce(&mut Settings)) {
         settings.save();
     }
     watch::stir();
+    watch::rouse();
     phone::state();
     news();
 }

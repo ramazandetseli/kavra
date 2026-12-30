@@ -83,7 +83,7 @@ pub fn start() {
     let _ = SONGS.set(panel[3].thread().clone());
     std::thread::spawn(|| {
         shell::free();
-        crate::top::blue();
+        crate::blue::listen();
     });
     std::thread::spawn(logs);
     lock(&KAVRA.sleepers).extend(panel.iter().map(|one| one.thread().clone()));
@@ -184,10 +184,8 @@ fn windows() {
         }
         // The Windows taskbar comes to the top with every click on it, so the island follows.
         if raise {
-            for window in [handle, HWND(KAVRA.crown.load(Relaxed) as *mut _)].into_iter().filter(|window| !window.is_invalid()) {
-                unsafe {
-                    let _ = SetWindowPos(window, Some(HWND_TOPMOST), 0, 0, 0, 0, SWP_NOACTIVATE | SWP_NOMOVE | SWP_NOSIZE | SWP_ASYNCWINDOWPOS);
-                }
+            unsafe {
+                let _ = SetWindowPos(handle, Some(HWND_TOPMOST), 0, 0, 0, 0, SWP_NOACTIVATE | SWP_NOMOVE | SWP_NOSIZE | SWP_ASYNCWINDOWPOS);
             }
         }
         if !ours {
@@ -225,9 +223,6 @@ fn windows() {
         }
         let covered = known.contains(&front) && touches(HWND(front as *mut _), deep(26.0));
         fresh |= KAVRA.covered.swap(covered, Relaxed) != covered;
-        let screen = lock(&KAVRA.stage).screen;
-        let lofty = known.contains(&front) && touches(HWND(front as *mut _), RECT { bottom: screen.top + 60, ..screen });
-        fresh |= KAVRA.lofty.swap(lofty, Relaxed) != lofty;
         if fresh {
             news();
         }
@@ -483,15 +478,15 @@ fn prices() {
     }
 }
 
-/// The song is only on the panel, so nobody asks for it while the panel is closed.
+/// The song stands on the bar. An island on the Windows taskbar shows it only on its panel, so then nobody asks while that is closed.
 fn songs() {
     shell::free();
     let mut ear = media::Ear::default();
     let mut known: Option<(String, String)> = None;
     loop {
-        let (music, top) = { let settings = lock(&KAVRA.settings); (settings.music, settings.top != "off" && settings.agreed()) };
-        let looked = KAVRA.looked_at.load(Relaxed) || KAVRA.crowned.load(Relaxed);
-        if !(music && (top || looked)) {
+        let (music, bar) = { let settings = lock(&KAVRA.settings); (settings.music, settings.taskbar && settings.agreed()) };
+        let looked = KAVRA.looked_at.load(Relaxed);
+        if !(music && (bar || looked)) {
             if lock(&KAVRA.song).take().is_some() {
                 news();
             }

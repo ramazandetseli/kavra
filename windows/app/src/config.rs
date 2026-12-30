@@ -59,8 +59,8 @@ pub struct Settings {
     pub door: bool,
     /// Prices on the panel.
     pub market: bool,
-    /// The island at the top of the screen, for music and Bluetooth: "off", "middle" when the mouse comes, or "always".
-    pub top: String,
+    /// The island says when a Bluetooth device comes or goes.
+    pub blue: bool,
     /// A word in the morning, at noon, in the evening and at night.
     pub greet: bool,
     /// Snow around New Year.
@@ -118,7 +118,7 @@ impl Default for Settings {
             done: true,
             door: false,
             market: false,
-            top: "middle".into(),
+            blue: true,
             greet: true,
             season: true,
             taskbar: false,
@@ -222,6 +222,7 @@ impl Settings {
             "done" => &mut self.done,
             "door" => &mut self.door,
             "market" => &mut self.market,
+            "blue" => &mut self.blue,
             "greet" => &mut self.greet,
             "season" => &mut self.season,
             "updates" => &mut self.updates,
@@ -231,10 +232,6 @@ impl Settings {
     }
 
     fn tidy(mut self) -> Settings {
-        // Up to 0.40.0 it was one island that could stand at the right.
-        if self.top == "right" {
-            self.top = "middle".into();
-        }
         self.icon = self.icon.clamp(24.0, 64.0);
         self.grow = self.grow.clamp(1.0, 2.4);
         self.gap = self.gap.clamp(2.0, 20.0);

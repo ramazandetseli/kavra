@@ -329,6 +329,8 @@ if (first.length > 1) {
 
 await page.evaluate(() => save({ hide: "always" })); await nap(300); hand("move", 300, 200); await is(now => now.down === 1 && !now.shown, "the bar hides"); await nap(1000); photo("10-hidden.png")
 hand("move", 512, full - 1); await is(now => now.down === 0 && now.shown, "the bar comes back at the edge")
+hand("flick", ...item("start").at); await is(now => now.down === 1 && !now.shown && now.grow === 0, "however quickly the mouse leaves, no icon stays big and the bar hides")
+hand("move", 512, full - 1); await is(now => now.down === 0 && now.shown, "and it comes back again")
 await page.evaluate(() => save({ hide: "never" })); await nap(1500); hand("move", 300, 200)
 hand("close", 0, 0, "Kavra settings"); await until(() => !hand("windows").includes("Kavra settings"), "the settings close"); await nap(6000); say(true, `after that all of Kavra takes ${hand("web")} MB`)
 say(true, `cost of the Kavra bar${state().snows ? " while it snows" : ""}: ` + hand("cost", kavra.pid, 20)); await nap(28_000); say(true, "cost of the Kavra bar at rest: " + hand("cost", kavra.pid, 60))

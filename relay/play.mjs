@@ -1,6 +1,6 @@
 // Connects the built app to the relay like a person does: node play.mjs <Kavra>
 import { spawn } from "node:child_process"
-import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs"
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { generateKeyPairSync, sign } from "node:crypto"
 import { createRequire } from "node:module"
 import { join } from "node:path"
@@ -87,6 +87,15 @@ if (windows) {
   writeFileSync(join(project, "keep.txt"), "mine too")
   await ask({ data: pressed("Undo") }, says("back to how it was"), "undo asks first"); await ask({ data: pressed("Yes, undo") }, one => one.method === "editMessageText" && one.body.text.includes("What was there in between"), "it is undone")
   say(readFileSync(join(project, "keep.txt"), "utf8") === "mine" && existsSync(join(home, "Kavra/undone")) && readdirSync(join(home, "Kavra/undone"), { recursive: true }).some(name => name.endsWith("keep.txt")), "and nothing is lost")
+
+  // Stop while a question waits: the question goes with the job, and the next job does not ask it again.
+  await ask({ text: "/job first" }, says("Where should I do it?"), "another job"); await ask({ data: pressed("shop") }, says("npm test"), "it asks"); await ask({ data: pressed("Stop") }, says("Stopped: shop"), "it can be stopped while it asks")
+  await ask({ text: "/job second" }, says("Where should I do it?"), "and one after it"); const before = said.length; await ask({ data: pressed("shop") }, says("npm test"), "that asks too"); await nap(3000)
+  say(said.slice(before).filter(says("asks for permission")).length === 1, "only its own question comes"); await ask({ data: pressed("Refuse") }, says("Done: shop"), "and it ends")
+  // Stop while the copy is made: it takes a while with so many files, and nothing may begin after it.
+  const many = join(project, "many"); mkdirSync(many); for (let at = 0; at < 8000; at++) writeFileSync(join(many, at + ".txt"), "x"); writeFileSync(join(project, "a.txt"), "untouched")
+  await ask({ text: "/job too late" }, says("Where should I do it?"), "a job in a big project"); await ask({ data: pressed("shop") }, says("Working on shop"), "it makes a copy first"); await ask({ data: pressed("Stop") }, says("Stopped: shop"), "Stop counts already then"); await nap(5000)
+  say(readFileSync(join(project, "a.txt"), "utf8") === "untouched", "and Claude Code never starts"); rmSync(many, { recursive: true })
 
   // The live screen, as Telegram's browser would open it.
   const place = () => said.findLast(one => JSON.stringify(one.body?.reply_markup ?? "").includes("web_app"))?.body.reply_markup.inline_keyboard[0][0].web_app.url

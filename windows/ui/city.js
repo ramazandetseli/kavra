@@ -264,7 +264,7 @@ $("share").onclick = () => {
 }
 
 // Friends. Everything about them comes from the bar: this page neither knows their keys nor the server.
-let among = false, circle = { me: "", friends: [] }, turn = Promise.resolve(), sure = ""
+let among = false, naming = false, circle = { me: "", friends: [] }, turn = Promise.resolve(), sure = ""
 const friend = id => circle.friends.find(one => one.id === id)
 const today = () => { const now = new Date(); return Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()) }
 /// The seven days up to today. What the friend has sent may be some days old.
@@ -316,12 +316,13 @@ function row(one) {
 const remove = async id => { if (sure !== id) { sure = id; return panel() } sure = ""; await greet({ do: "no", id }); if (guest) leave(); tell(L("Removed. From now on nothing of yours is sent there.", "Çıkarıldı. Bundan sonra senden ona hiçbir şey gitmez.")) }
 /// The friends beside the map.
 function people(fresh = false) {
-  if (!fresh && document.activeElement?.closest("#side input[type=text]")?.value) return
-  const spot = $("side").scrollTop, back = make("div", { class: "top" }, make("h1", {}, L("Friends", "Arkadaşlar")), button(L("Back", "Geri"), () => { among = false; tell(""); all() }, { id: "back" }))
+  // Somebody writes a name or a link here, or is about to.
+  if (!fresh && ($("me") || document.activeElement?.closest("#side input[type=text]")?.value)) return
+  const spot = $("side").scrollTop, back = make("div", { class: "top" }, make("h1", {}, L("Friends", "Arkadaşlar")), button(L("Back", "Geri"), () => { among = naming = false; tell(""); all() }, { id: "back" }))
   const field = (id, words, most, done) => make("input", { id, type: "text", class: "box", maxlength: most, autocomplete: "off", spellcheck: "false", placeholder: words, "aria-label": words, onkeydown: event => { if (event.key === "Enter") done() } })
   const about = make("details", {}, make("summary", {}, L("What do friends see?", "Arkadaşların ne görür?")), lines(L("They see your houses, the number of finished jobs and the tokens of the week. Names of projects only if you turn that on for a friend.", "Evlerini, biten iş sayını ve haftalık token'ını görürler. Proje adlarını ancak o arkadaşın için açarsan."), L("They never see code, chats, file names or folders. It is locked on this computer, and the server in between cannot open it.", "Kodunu, sohbetlerini, dosya adlarını ve klasörlerini asla görmezler. Bilgiler bu bilgisayarda kilitlenir, aradaki sunucu açamaz.")))
-  if (!circle.me) {
-    const save = async () => { if (name.value.trim()) await greet({ do: "me", name: name.value }) }, name = field("me", L("Your name", "Adın"), 24, save)
+  if (!circle.me || naming) {
+    const save = async () => { if (!name.value.trim()) return; naming = false; await greet({ do: "me", name: name.value }) }, name = field("me", L("Your name", "Adın"), 24, save); name.value = circle.me
     $("side").replaceChildren(back, lines(L("You and a friend can visit each other's cities and see how many jobs were finished. Nothing is sent before you add somebody.", "Arkadaşınla birbirinizin şehrini gezer, kaç iş bittiğini görürsünüz. Birini eklemeden hiçbir şey gönderilmez.")), make("section", {}, make("h2", {}, L("The name your friends see", "Arkadaşlarının göreceği ad")), name), button(L("Go on", "Devam"), save, { class: "strong", id: "begin" }), about); return
   }
   const join = async () => { if (!link.value.trim()) return; const now = await greet({ do: "join", link: link.value }); tell(now?.good ? L("Found. Now the other computer answers, that takes a few seconds.", "Tamam. Şimdi öbür bilgisayar cevap verecek, birkaç saniye sürer.") : L("This is no link from Kavra. Copy all of it and try again.", "Bu bir Kavra linki değil. Tamamını kopyalayıp yeniden dene.")) }
@@ -329,7 +330,7 @@ function people(fresh = false) {
   const list = [...circle.friends].sort((a, b) => order[a.stage] - order[b.stage] || total(b.city ? week(b.city) : []) - total(a.city ? week(a.city) : []) || a.name.localeCompare(b.name))
   $("side").replaceChildren(back, ...(list.length ? list.map(row) : [lines(L("Nobody is here yet. Make a link and send it to a friend, or paste the one you got.", "Burada henüz kimse yok. Link yapıp arkadaşına gönder ya da sana gelen linki yapıştır."))]),
     ...(circle.full ? [lines(L("There is room for 30 friends.", "En fazla 30 arkadaş olur."))] : [button(L("Make a link for a friend", "Arkadaşın için link yap"), async () => { const now = await greet({ do: "invite" }); if (now?.good) tell(L("The link is ready. Copy it and send it.", "Link hazır. Kopyalayıp gönder.")) }, { id: "invite", class: list.length ? "soft" : "strong" }), make("form", { class: "join", onsubmit: event => { event.preventDefault(); join() } }, link, make("button", { class: "soft", id: "join", type: "submit" }, L("Add", "Ekle")))]), about,
-    make("div", { class: "end" }, button(L(`My name: ${circle.me}`, `Adım: ${circle.me}`), () => { circle.me = ""; people(true); $("me").focus() }, { id: "rename" })))
+    make("div", { class: "end" }, button(L(`My name: ${circle.me}`, `Adım: ${circle.me}`), () => { naming = true; people(true); $("me").select() }, { id: "rename" })))
   $("side").scrollTop = spot
 }
 /// Beside the city of a friend.
@@ -343,7 +344,7 @@ function visitor() {
     make("label", { class: "check" }, names, L(`${one.name} may see the names of my projects`, `${one.name} benim proje adlarımı görsün`)),
     make("div", { class: "end" }, button(sure === one.id ? L("Really remove?", "Emin misin?") : L("Remove this friend", "Arkadaşlıktan çıkar"), () => remove(one.id), { id: "remove" })), make("p", { class: "small" }, L(`Sent on ${new Date(one.city.at * 1000).toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short" })}`, `Son bilgi: ${new Date(one.city.at * 1000).toLocaleString("tr-TR", { dateStyle: "medium", timeStyle: "short" })}`)))
 }
-$("people").textContent = L("Friends", "Arkadaşlar"); $("people").onclick = () => { if (guest) return leave(); among = !among; sure = ""; tell(""); document.activeElement?.blur(); all(); greet() }
+$("people").textContent = L("Friends", "Arkadaşlar"); $("people").onclick = () => { if (guest) return leave(); among = !among; naming = false; sure = ""; tell(""); document.activeElement?.blur(); all(); greet() }
 
 document.oncontextmenu = event => event.preventDefault()
 invoke("town_looks").then(kept => { if (kept?.all) looks = { town: "", ...kept }; $("town").value = looks.town; panel(); consult() })

@@ -359,7 +359,7 @@ say(hand("taskbar") === "True" && over() === "KavraBar", "with the island on it"
 await press(item("island").at, "right"); await is(now => now.menu, "the island's menu"); await press(spot("menu", "Use the Kavra bar").at); await until(() => hand("taskbar") === "False", "and away again"); await nap(1000)
 // Explorer breaks down
 { const friend = helper("friend", "120"); await is(now => now.signs.includes("Kavra friend"), "a program with an icon", 40000); hand("move", 300, 60)
-  const back = hand("crash"); say(!back.endsWith("taskbar 0"), "Explorer ends and comes back: " + back); await is(now => now.signs.includes("Kavra friend"), "the icons come back with it", 40000); await until(() => hand("taskbar") === "False" && hand("trap") === "Kavra icons", "and everything is as before"); await until(() => Number(hand("area").split(" ")[1]) === work, "also the room for the bar", 40000); say(true, "area: " + hand("area")) }
+  const back = hand("crash"); say(!back.endsWith("taskbar 0"), "Explorer ends and comes back: " + back); await is(now => now.signs.includes("Kavra friend"), "the icons come back with it", 40000); await until(() => hand("taskbar") === "False" && hand("trap") === "Kavra icons", "and everything is as before"); await until(() => Number(hand("area").split(" ")[1]) === work, "also the room for the bar", 40000); say(true, "area: " + hand("area"))
   friend.kill(); await nap(1500) }
 kavra.kill(); await until(() => hand("taskbar") === "True", "Kavra is killed and the Windows taskbar comes back")
 // a small laptop on its battery: 819 by 614, which is less than a 1366 by 768 screen at 125%

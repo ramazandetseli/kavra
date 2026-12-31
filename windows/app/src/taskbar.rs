@@ -73,6 +73,13 @@ pub fn hide() {
     }
 }
 
+/// A new Explorer shows its taskbar as it was before. It has to take no room again.
+pub fn thin() {
+    if let Ok(old) = std::fs::read_to_string(memory()) {
+        state(old.trim().parse().unwrap_or(0) | ABS_AUTOHIDE);
+    }
+}
+
 pub fn show() {
     for bar in bars() {
         unsafe {

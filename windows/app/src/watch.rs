@@ -103,6 +103,15 @@ fn screen() -> (RECT, f32) {
     }
 }
 
+/// Where the part of the main screen ends that windows may fill.
+fn free() -> i32 {
+    unsafe {
+        let mut about = MONITORINFO { cbSize: std::mem::size_of::<MONITORINFO>() as u32, ..Default::default() };
+        let _ = GetMonitorInfoW(MonitorFromPoint(POINT::default(), MONITOR_DEFAULTTOPRIMARY), &mut about);
+        about.rcWork.bottom
+    }
+}
+
 pub fn stage(only: bool) -> Stage {
     let (screen, scale) = screen();
     let stage = Stage { screen, scale, floor: screen.bottom, small: None, away: false };
@@ -148,6 +157,8 @@ fn windows() {
     let mut known: Vec<isize> = Vec::new();
     let mut kept: Option<Option<RECT>> = None;
     let mut looked: Option<Instant> = None;
+    // Since when the room for the bar is not as big as it was asked for, and how often Kavra asked again.
+    let mut lost: Option<(Instant, u32)> = None;
     loop {
         let settings = lock(&KAVRA.settings).clone();
         let peeking = KAVRA.peek.load(Relaxed) > chrono::Local::now().timestamp();
@@ -171,6 +182,19 @@ fn windows() {
                 taskbar::reserve(handle, room);
             }
             kept = Some(room);
+        }
+        // An Explorer that starts again forgets it, and may say so before it is ready to listen.
+        match room.filter(|room| !peeking && free() > room.top + 1) {
+            None => lost = None,
+            Some(_) => {
+                let (since, times) = *lost.get_or_insert_with(|| (Instant::now(), 0));
+                if times < 5 && since.elapsed() > Duration::from_secs(2 << times) {
+                    taskbar::thin();
+                    taskbar::reserve(handle, None);
+                    taskbar::reserve(handle, Some(deep(30.0)));
+                    lost = Some((Instant::now(), times + 1));
+                }
+            }
         }
 
         let front = shell::front();

@@ -1,3 +1,21 @@
+# 0.41.4
+
+## English
+
+- Windows: rest the mouse on an app on the bar and you see its windows, small, above it. A click brings one up, the cross or the middle button closes it. A window that is down shows its last picture.
+- Windows: the hidden icons of Windows are on the bar, behind a small arrow: Steam, Discord and all the others. A click opens the program, a right click its own menu.
+- Windows: if you have more than one keyboard language, the bar shows which one is on, such as TR or EN. A click changes it, a right click lists them all.
+- Windows: you can turn each of the three off in the settings, under the bar.
+- Mac: nothing new in this version.
+
+## Türkçe
+
+- Windows: Fareyi bardaki bir uygulamanın üstünde tutunca pencereleri üstünde küçük küçük görünüyor. Tıklayınca o pencere öne geliyor, çarpı ya da orta tuş kapatıyor. Küçültülmüş pencere son görüntüsüyle duruyor.
+- Windows: Windows'un gizli simgeleri artık barda, küçük bir okun arkasında: Steam, Discord ve diğerleri. Tıklayınca program açılıyor, sağ tıklayınca kendi menüsü geliyor.
+- Windows: Birden çok klavye dilin varsa bar hangisinin açık olduğunu gösteriyor, mesela TR ya da EN. Tıklayınca değişiyor, sağ tıklayınca hepsi listeleniyor.
+- Windows: Üçünü de ayarlarda bar bölümünden kapatabilirsin.
+- Mac: bu sürümde yenilik yok.
+
 # 0.41.3
 
 ## English

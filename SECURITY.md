@@ -14,6 +14,7 @@ Kavra can show your screen to your phone and start jobs on your computer. So thi
 - The password of a wireless network goes to Windows and nowhere else.
 - A laptop sleeps when its lid closes, unless you choose otherwise under Jobs. When Kavra keeps it awake, it locks the screen as soon as the lid closes.
 - On Windows, Kavra reads your notifications only if you allow it, and only while the panel of the bell is open. It does not keep them, write them down or send them to the phone. If you open that panel while the live screen is on, the phone sees it like everything else on the screen.
+- On Windows, Kavra takes a small picture of an app's windows while you rest the mouse on it, or when you put one down from the bar. The pictures stay in the memory until Kavra or the window closes, and go nowhere. A window that does not want to be photographed stays empty. To show the hidden icons, Kavra hears what programs tell the Windows taskbar about them and passes it on unchanged. You can turn both off in the settings.
 - When a chat has grown too big, Kavra can write short notes of it for a new one. It makes them on your computer, takes out the keys and passwords it recognises, and throws them away after a day. It cannot recognise every secret. The new chat reads them, so they go to your AI like everything else you write to it.
 - The city in 3D is a page in your browser. Your houses and their names stand in the link behind the #, a part that browsers never send to a server. The page may not talk to anybody. The link that you copy there leaves the names out. Whoever has a link can see the city in it.
 
@@ -42,6 +43,7 @@ Kavra ekranını telefonuna gösterebilir ve bilgisayarında iş başlatabilir. 
 - Wi-Fi şifresi Windows'a gider, başka yere gitmez.
 - Laptop, kapağı kapanınca uyur. İşler bölümünden başka türlü seçersen Kavra onu uyanık tutar ama kapak kapanır kapanmaz ekranı kilitler.
 - Windows'ta Kavra bildirimlerini sadece izin verirsen ve sadece zilin paneli açıkken okur. Saklamaz, bir yere yazmaz, telefona göndermez. Canlı ekran açıkken o paneli açarsan telefon ekrandaki her şey gibi onu da görür.
+- Windows'ta Kavra, fareyi bir uygulamanın üstünde tutunca ya da pencereyi bardan küçültünce o uygulamanın pencerelerinin küçük bir görüntüsünü alır. Görüntüler Kavra ya da pencere kapanana kadar bellekte kalır, hiçbir yere gitmez. Görüntüsünün alınmasını istemeyen pencere boş kalır. Gizli simgeleri göstermek için programların Windows çubuğuna simgeleri hakkında söylediklerini duyar ve aynen iletir. İkisini de ayarlardan kapatabilirsin.
 - Sohbet çok şişince Kavra yenisi için kısa bir özet yazabilir. Özeti bilgisayarında hazırlar, tanıdığı anahtar ve şifreleri çıkarır, bir gün sonra siler. Her gizli bilgiyi tanıyamaz. Yeni sohbet özeti okur, yani yapay zekana yazdığın her şey gibi o da ona gider.
 - 3D şehir, tarayıcında açılan bir sayfadır. Evlerin ve adları linkte # işaretinden sonra durur, tarayıcılar o kısmı hiçbir sunucuya göndermez. Sayfa kimseyle konuşamaz. Oradan kopyaladığın linkte adlar yoktur. Link kimdeyse o şehri görebilir.
 

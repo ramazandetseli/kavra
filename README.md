@@ -98,6 +98,8 @@ To change it, right-click the island. There you also turn features on and off.
 
 ![Claude Code asks for permission on Windows, Allow is pressed, then it asks a question and an answer is picked](docs/ask-en.webp)
 
+**Your windows** appear small above an app while the mouse rests on it. The hidden icons of Windows and the language of the keyboard are on the bar too.
+
 **Search, sound and Wi-Fi** are on the Kavra bar. The Windows key opens the search: it finds apps, projects and files, and does sums. A click on the sound or the Wi-Fi sign opens a small panel. The clock opens a calendar. The bell opens your notifications, with Bluetooth, airplane mode, focus and more below them. Kavra shows notifications only if you allow it, reads them only while that panel is open, and neither keeps nor sends them.
 
 ![The search finds an app and does a sum, then the volume and the Wi-Fi networks open from the bar](docs/quick-en.webp)

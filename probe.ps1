@@ -19,7 +19,7 @@ public static class P {
   [DllImport("shlwapi", SetLastError=true)] public static extern IntPtr SHLockShared(IntPtr h, uint p);
   [DllImport("shlwapi")] public static extern bool SHUnlockShared(IntPtr p);
   [DllImport("user32")] public static extern bool DestroyWindow(IntPtr w);
-  static Proc keep; public static IntPtr real, trap; public static bool talk = true; static Control pump;
+  static Proc keep; public static IntPtr real, trap; public static bool talk = true;
   static IntPtr Hear(IntPtr w, uint m, IntPtr a, IntPtr b) {
     if (m != 0x4a) return DefWindowProcW(w, m, a, b);
     var c = (Copy)Marshal.PtrToStructure(b, typeof(Copy)); IntPtr r = IntPtr.Zero;

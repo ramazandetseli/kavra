@@ -525,6 +525,46 @@ fn picture(item: &IShellItemImageFactory, size: i32) -> Option<Pixels> {
     }
 }
 
+/// The picture behind an icon that another program made.
+pub fn of_icon(icon: windows::Win32::UI::WindowsAndMessaging::HICON) -> Option<Pixels> {
+    use windows::Win32::UI::WindowsAndMessaging::{GetIconInfo, ICONINFO};
+    unsafe {
+        let mut about = ICONINFO::default();
+        GetIconInfo(icon, &mut about).ok()?;
+        let mut size = BITMAP::default();
+        GetObjectW(about.hbmMask.into(), std::mem::size_of::<BITMAP>() as i32, Some(&mut size as *mut _ as *mut _));
+        // Without colours the picture stands below its mask.
+        let plain = about.hbmColor.is_invalid();
+        let (wide, tall) = (size.bmWidth, if plain { size.bmHeight / 2 } else { size.bmHeight });
+        let screen = GetDC(None);
+        let read = |bitmap, high: i32| {
+            let mut info = BITMAPINFO { bmiHeader: BITMAPINFOHEADER { biSize: std::mem::size_of::<BITMAPINFOHEADER>() as u32, biWidth: wide, biHeight: -high, biPlanes: 1, biBitCount: 32, ..Default::default() }, ..Default::default() };
+            let mut data = vec![0u8; (wide * high * 4).max(0) as usize];
+            (GetDIBits(screen, bitmap, 0, high as u32, Some(data.as_mut_ptr() as *mut _), &mut info, DIB_RGB_COLORS) > 0).then_some(data)
+        };
+        let fits = (1..=512).contains(&wide) && (1..=512).contains(&tall);
+        let mask = fits.then(|| read(about.hbmMask, size.bmHeight)).flatten();
+        let data = if !fits || plain { None } else { read(about.hbmColor, tall) };
+        ReleaseDC(None, screen);
+        let _ = DeleteObject(about.hbmMask.into());
+        if !plain {
+            let _ = DeleteObject(about.hbmColor.into());
+        }
+        let mask = mask?;
+        let room = (wide * tall * 4) as usize;
+        let mut data = if plain { mask.get(room..room * 2)?.to_vec() } else { data? };
+        // Old icons say only in the mask what is seen.
+        let own = !plain && data.chunks_exact(4).any(|pixel| pixel[3] != 0);
+        for (pixel, hide) in data.chunks_exact_mut(4).zip(mask.chunks_exact(4)) {
+            pixel.swap(0, 2);
+            if !own {
+                pixel[3] = if hide[0] == 0 { 255 } else { 0 };
+            }
+        }
+        Some(Pixels { data, width: wide as u32, height: tall as u32 })
+    }
+}
+
 /// An old program has only a small icon, and Windows puts it in the middle of a big, empty frame.
 fn lost(picture: &Pixels) -> bool {
     let (wide, tall) = (picture.width, picture.height);

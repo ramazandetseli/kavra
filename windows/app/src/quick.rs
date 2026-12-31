@@ -26,6 +26,8 @@ pub enum Part {
     Time,
     /// The notifications and the switches of Windows.
     Bell,
+    /// The icons that programs keep beside the clock.
+    More,
 }
 
 /// What the panel and the thread behind it share.
@@ -64,6 +66,10 @@ pub struct Quick {
     pub day: Option<chrono::NaiveDate>,
     /// How far the list of notifications is moved.
     pub skip: usize,
+    /// The icon that was clicked, when, and the window that was in front.
+    pub tapped: Option<(usize, Instant, isize)>,
+    /// The number of each picture as it was drawn.
+    pub turns: std::collections::HashMap<String, u64>,
 }
 
 impl Drop for Quick {
@@ -152,6 +158,7 @@ impl Bar {
             Under::Tray => Some(self.tray_part(x)),
             Under::Clock => Some(Part::Time),
             Under::Bell => Some(Part::Bell),
+            Under::More => Some(Part::More),
             _ => None,
         }
     }
@@ -163,10 +170,11 @@ impl Bar {
         self.close_all();
         let turn = TURN.fetch_add(1, Relaxed) + 1;
         *lock(&SHARED) = Shared::default();
-        self.quick = Some(Quick { part, spots: vec![], slide: None, level: None, key: String::new(), seen: false, before: None, since: Instant::now(), month: 0, day: None, skip: 0 });
+        self.quick = Some(Quick { part, spots: vec![], slide: None, level: None, key: String::new(), seen: false, before: None, since: Instant::now(), month: 0, day: None, skip: 0, tapped: None, turns: Default::default() });
         let thread = std::thread::spawn(move || {
             match part {
                 Part::Time => beat(turn),
+                Part::More => {}
                 Part::Bell => {
                     shell::free();
                     gather(turn)
@@ -187,6 +195,7 @@ impl Bar {
         let Some(quick) = self.quick.take() else { return };
         TURN.fetch_add(1, Relaxed);
         crate::center::forget();
+        crate::hidden::unseen();
         stir();
         self.pointed = None;
         if let Some(before) = quick.before.filter(|before| back && !before.is_invalid() && !shell::ours(*before)) {
@@ -399,6 +408,7 @@ impl Bar {
         match part {
             Part::Time => return 390.0,
             Part::Bell => return self.center_tall(),
+            Part::More => return self.hidden_size().1,
             _ => {}
         }
         let shared = lock(&SHARED);
@@ -424,12 +434,13 @@ impl Bar {
         let (kind, size) = match part {
             Part::Time => (Kind::Clock, 312.0),
             Part::Bell => (Kind::Bell, 384.0),
+            Part::More => (Kind::More, self.hidden_size().0),
             _ => (Kind::Tray, WIDE),
         };
         let (x, wide) = self.place(kind).unwrap_or((self.wide(), 0.0));
         let middle = x + match part {
             Part::Sound => 34.0,
-            Part::Time | Part::Bell => wide / 2.0,
+            Part::Time | Part::Bell | Part::More => wide / 2.0,
             _ => 9.0_f32.min(wide),
         };
         let tall = self.quick_tall(part);
@@ -457,6 +468,7 @@ impl Bar {
         let (title, page) = match quick.part {
             Part::Sound => (l("Sound", "Ses"), "ms-settings:sound"),
             Part::Bell => (l("Notifications", "Bildirimler"), "ms-settings:notifications"),
+            Part::More => (l("Hidden icons", "Gizli simgeler"), "ms-settings:taskbar"),
             _ => ("Wi-Fi", "ms-settings:network-wifi"),
         };
         self.paint.text(title, Area::new(left, area.y + 14.0, 160.0, 28.0), font(15.0, 600), LIGHT);
@@ -466,6 +478,7 @@ impl Bar {
         match quick.part {
             Part::Sound => self.draw_sound(&mut quick, area),
             Part::Bell => self.draw_center(&mut quick, area),
+            Part::More => self.draw_hidden(&mut quick, area),
             _ => self.draw_air(&mut quick, area),
         }
         self.paint.unclip();

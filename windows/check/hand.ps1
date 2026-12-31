@@ -9,6 +9,14 @@ public static class Hand {
   [DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y);
   [DllImport("user32.dll")] public static extern void mouse_event(uint flags, int x, int y, uint data, UIntPtr extra);
   [DllImport("user32.dll")] public static extern IntPtr FindWindow(string kind, string name);
+  [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern IntPtr FindWindowEx(IntPtr over, IntPtr after, string kind, string name);
+  delegate bool Each(IntPtr window, IntPtr nothing);
+  [DllImport("user32.dll")] static extern bool EnumWindows(Each each, IntPtr nothing);
+  public static string Titles() { var all = new StringBuilder(); EnumWindows((window, nothing) => { var text = new StringBuilder(300); if (IsWindowVisible(window) && GetWindowText(window, text, 300) > 0) all.Append(text).Append('|'); return true; }, IntPtr.Zero); return all.ToString(); }
+  public static IntPtr Real() { var ours = FindWindowEx(IntPtr.Zero, IntPtr.Zero, "Shell_TrayWnd", "Kavra icons"); var next = FindWindowEx(IntPtr.Zero, IntPtr.Zero, "Shell_TrayWnd", null); return next == ours && ours != IntPtr.Zero ? FindWindowEx(IntPtr.Zero, next, "Shell_TrayWnd", null) : next; }
+  [DllImport("user32.dll")] public static extern IntPtr GetKeyboardLayout(uint thread);
+  [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern IntPtr LoadKeyboardLayout(string name, uint flags);
+  [DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr window, IntPtr id);
   [DllImport("user32.dll")] public static extern IntPtr WindowFromPoint(System.Drawing.Point spot);
   [DllImport("user32.dll")] public static extern IntPtr GetAncestor(IntPtr window, uint which);
   [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern int GetClassName(IntPtr window, StringBuilder text, int size);
@@ -33,7 +41,19 @@ switch ($what) {
   'click' { [Hand]::mouse_event(2, 0, 0, 0, [UIntPtr]::Zero); Start-Sleep -Milliseconds 60; [Hand]::mouse_event(4, 0, 0, 0, [UIntPtr]::Zero) }
   'right' { [Hand]::mouse_event(8, 0, 0, 0, [UIntPtr]::Zero); Start-Sleep -Milliseconds 60; [Hand]::mouse_event(16, 0, 0, 0, [UIntPtr]::Zero) }
   'photo' { $size = [Windows.Forms.Screen]::PrimaryScreen.Bounds; $map = New-Object Drawing.Bitmap $size.Width, $size.Height; $ink = [Drawing.Graphics]::FromImage($map); $ink.CopyFromScreen(0, 0, 0, 0, $map.Size); $map.Save($file) }
-  'taskbar' { [Hand]::IsWindowVisible([Hand]::FindWindow('Shell_TrayWnd', $null)) }
+  # The one of Windows. Kavra keeps a window of the same class before it.
+  'taskbar' { [Hand]::IsWindowVisible([Hand]::Real()) }
+  'trap' { $text = New-Object Text.StringBuilder 300; [void][Hand]::GetWindowText([Hand]::FindWindow('Shell_TrayWnd', $null), $text, 300); $text.ToString() }
+  # A program with an icon beside the clock and two windows. A click on the icon renames the first one, its menu the second one.
+  'friend' {
+    $icon = New-Object Windows.Forms.NotifyIcon; $map = New-Object Drawing.Bitmap 32, 32; $ink = [Drawing.Graphics]::FromImage($map); $ink.Clear('Transparent'); $ink.FillEllipse([Drawing.Brushes]::HotPink, 2, 2, 28, 28); $icon.Icon = [Drawing.Icon]::FromHandle($map.GetHicon()); $icon.Text = 'Kavra friend'
+    $forms = foreach ($about in @(@('Kavra one', 'SteelBlue', 120), @('Kavra two', 'SeaGreen', 260))) { $form = New-Object Windows.Forms.Form; $form.Text = $about[0]; $form.BackColor = $about[1]; $form.StartPosition = 'Manual'; $form.Bounds = New-Object Drawing.Rectangle $about[2], $about[2], 420, 260; $word = New-Object Windows.Forms.Label; $word.Text = $about[0]; $word.Font = New-Object Drawing.Font 'Arial', 40; $word.ForeColor = 'White'; $word.AutoSize = $true; $word.Location = New-Object Drawing.Point 30, 70; $form.Controls.Add($word); $form.Show(); $form }
+    $menu = New-Object Windows.Forms.ContextMenuStrip; $hello = $menu.Items.Add('Say hello'); $hello.Add_Click({ $forms[1].Text = 'Kavra menu' }); $icon.ContextMenuStrip = $menu; $icon.Add_MouseClick({ if ($_.Button -eq 'Left') { $forms[0].Text = 'Kavra clicked' } }); $icon.Add_MouseDoubleClick({ $forms[0].Text = 'Kavra twice' }); $icon.Visible = $true
+    $end = (Get-Date).AddSeconds($x); while ((Get-Date) -lt $end) { [Windows.Forms.Application]::DoEvents(); Start-Sleep -Milliseconds 20 }; $icon.Visible = $false
+  }
+  # A second language for the keyboard, and which one the window in front has.
+  'tongues' { $all = Get-WinUserLanguageList; $all.Add('tr-TR'); Set-WinUserLanguageList $all -Force; [void][Hand]::LoadKeyboardLayout('0000041f', 128); ($all | ForEach-Object LanguageTag) -join ',' }
+  'spoken' { '{0:x4}' -f ([Hand]::GetKeyboardLayout([Hand]::GetWindowThreadProcessId([Hand]::GetForegroundWindow(), [IntPtr]::Zero)).ToInt64() -band 0xffff) }
   'front' { $text = New-Object Text.StringBuilder 300; [void][Hand]::GetWindowText([Hand]::GetForegroundWindow(), $text, 300); $text.ToString() }
   'full' { $form = New-Object Windows.Forms.Form; $form.Text = 'A game'; $form.FormBorderStyle = 'None'; $form.BackColor = 'DarkGreen'; $form.Bounds = [Windows.Forms.Screen]::PrimaryScreen.Bounds; $form.StartPosition = 'Manual'; $form.TopMost = $true; $form.Add_Shown({ $form.Activate() }); $clock = New-Object Windows.Forms.Timer; $clock.Interval = $x * 1000; $clock.Add_Tick({ $form.Close() }); $clock.Start(); [void]$form.ShowDialog() }
   'drag' { $to = $file.Split(',') | ForEach-Object { [int][double]$_ }; [void][Hand]::SetCursorPos($x, $y); Start-Sleep -Milliseconds 500; [Hand]::mouse_event(2, 0, 0, 0, [UIntPtr]::Zero); foreach ($step in 1..20) { [void][Hand]::SetCursorPos($x + ($to[0] - $x) * $step / 20, $y + ($to[1] - $y) * $step / 20); Start-Sleep -Milliseconds 25 }; Start-Sleep -Milliseconds 300; [Hand]::mouse_event(4, 0, 0, 0, [UIntPtr]::Zero) }
@@ -70,6 +90,7 @@ switch ($what) {
   }
   # Notepad wants attention, as a chat with a new message does.
   'call' { [Hand]::Call([Hand]::FindWindow('Notepad', [NullString]::Value)) }
+  'titles' { [Hand]::Titles() }
   'windows' { (Get-Process | Where-Object { $_.MainWindowTitle } | ForEach-Object { $_.MainWindowTitle }) -join '|' }
   'at' { $kind = New-Object Text.StringBuilder 300; $spot = New-Object Drawing.Point $x, $y; $window = [Hand]::GetAncestor([Hand]::WindowFromPoint($spot), 2); [void][Hand]::GetClassName($window, $kind, 300); $kind.ToString() }
   'key' { [Hand]::keybd_event($x, 0, 0, [UIntPtr]::Zero); [Hand]::keybd_event($x, 0, 2, [UIntPtr]::Zero) }

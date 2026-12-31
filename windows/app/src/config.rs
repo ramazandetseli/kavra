@@ -59,6 +59,12 @@ pub struct Settings {
     pub door: bool,
     /// Prices on the panel.
     pub market: bool,
+    /// Small pictures of the windows above an app.
+    pub glance: bool,
+    /// The icons that programs keep beside the clock.
+    pub hidden: bool,
+    /// The language of the keyboard.
+    pub tongue: bool,
     /// The island says when a Bluetooth device comes or goes.
     pub blue: bool,
     /// A word in the morning, at noon, in the evening and at night.
@@ -118,6 +124,9 @@ impl Default for Settings {
             done: true,
             door: false,
             market: false,
+            glance: true,
+            hidden: true,
+            tongue: true,
             blue: true,
             greet: true,
             season: true,

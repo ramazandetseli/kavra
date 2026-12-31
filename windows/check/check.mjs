@@ -63,6 +63,8 @@ const kavra = spawn(program, { env, stdio: "ignore" }), folder = join(home, "Kav
 // The bar writes down where everything is each time it comes to rest.
 const state = () => { for (let left = 20; left; left--) try { return JSON.parse(readFileSync(join(folder, "state.json"), "utf8")) } catch { Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 30) } return {} }
 const is = (test, text, time) => until(() => test(state()), text, time)
+// The titles of all windows that belong to an app on the bar.
+const titles = () => hand("titles")
 const photo = name => hand("photo", 0, 0, join(out, name))
 // Right after a click the bar may still be on its way, so these two wait for it.
 const patient = find => { for (let left = 100; left; left--) { const found = find(); if (found) return found; Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 50) } throw Error("not there: " + find) }
@@ -154,6 +156,23 @@ await nap(1500); hand("move", 300, 200); hand("click"); await is(now => now.rise
   await until(() => consoles() === before, "the consoles are closed again", 30000); await nap(2500) }
 await press(item("notepad").at, "right"); await is(now => now.menu?.length > 3, "a right click opens the menu"); hand("move", ...spot("menu", "Keep").at); await nap(300); photo("6-menu.png")
 hand("move", 300, 200); hand("click"); await is(now => !now.menu, "and a click elsewhere closes it")
+
+// the icons beside the clock, the pictures of windows and the language of the keyboard
+{ say(hand("trap") === "Kavra icons", "Kavra hears about the icons beside the clock"); say(true, "there already: " + JSON.stringify(state().signs))
+  const friend = helper("friend", "400"); await is(now => now.signs.includes("Kavra friend"), "a program puts its icon beside the clock", 40000)
+  hand("move", ...item("more").at); await nap(500); photo("6-more.png"); await press(item("more").at); await is(now => now.quick?.some(spot => spot.name === "Kavra friend"), "a click on the arrow shows it"); hand("move", ...spot("quick", "Kavra friend").at); await nap(700); photo("6-signs.png"); say(state().over <= 0, "all of it is on the screen")
+  hand("click"); await until(() => titles().includes("Kavra clicked"), "a click arrives at the program")
+  if (!state().quick) await press(item("more").at)
+  await press(spot("quick", "Kavra friend").at, "right"); await is(now => !now.quick, "a right click makes room for its menu"); await nap(900); photo("6-signs-menu.png"); hand("type", 0, 0, "{DOWN}{ENTER}"); await until(() => titles().includes("Kavra menu"), "and the menu works")
+  hand("move", 300, 60); await is(now => now.grow === 0, "the bar rests"); hand("move", ...item("powershell").at); await is(now => now.glance?.windows === 2 && now.glance.pictures === 2, "a mouse that rests on an app sees both of its windows"); await nap(500); photo("6-glance.png"); say(state().over <= 0, "all of it is on the screen")
+  const [cx, cy] = spot("cards", "Kavra menu").at; hand("move", item("powershell").at[0], cy + 60); hand("move", cx, cy); await nap(900); say(state().glance, "they stay while the mouse is on them"); photo("6-glance-on.png"); hand("click"); await until(() => hand("front") === "Kavra menu", "a click brings that window up"); await is(now => !now.glance, "and the pictures go")
+  hand("move", ...item("powershell").at); await is(now => now.glance, "they come again"); hand("move", 300, 60); await is(now => !now.glance, "and go when the mouse leaves")
+  hand("move", ...item("powershell").at); await is(now => now.glance, "once more"); await press(state().cards[state().cards.findIndex(spot => spot.name.includes("Kavra menu")) + 1].at); await is(now => now.glance?.windows === 1, "the cross closes that window, and the other one stays"); hand("move", 300, 60); await is(now => !now.glance, "away")
+  await press(item("powershell").at); await until(() => /Kavra (clicked|twice)/.test(hand("front")), "a click on the app brings its window up"); say(!state().glance, "without pictures"); hand("move", 300, 60); await press(item("powershell").at); await nap(900); hand("move", 300, 60); await is(now => now.grow === 0, "a second one puts it down"); hand("move", ...item("powershell").at); await is(now => now.glance?.pictures === 1, "a window that is down keeps its last picture"); await nap(400); photo("6-glance-low.png")
+  hand("move", 300, 60); friend.kill(); await is(now => !now.signs.includes("Kavra friend"), "a program that ended leaves no icon"); await is(now => !now.glance, "and no picture")
+  say(true, "languages: " + hand("tongues")); await is(now => now.tongues.length > 1 && now.items.some(item => item.key === "tongue"), "a second language of the keyboard shows a sign"); await press(item("notepad").at); if (!/notepad/i.test(hand("front"))) await press(item("notepad").at); await nap(1500)
+  const first = state().tongue, before = hand("spoken"); say(true, JSON.stringify([first, before, hand("front"), state().tongues])); await press(item("tongue").at); await is(now => now.tongue !== first, "a click changes it"); const then = hand("spoken"); say(then !== before && [before, then].sort().join() === "0409,041f", "in the window that has the keyboard: " + before + " > " + then); photo("6-tongue.png")
+  await press(item("tongue").at); await is(now => now.tongue === first, "another click changes it back"); await press(item("tongue").at, "right"); await is(now => now.menu?.some(spot => /T.rk/.test(spot.name)), "a right click lists them"); await nap(300); photo("6-tongues.png"); hand("move", 300, 200); hand("click"); await is(now => !now.menu, "closed"); if (hand("spoken") !== before) say(false, "it did not stay: " + hand("spoken")) }
 
 // Kavra's own search
 mkdirSync(join(home, "Documents"), { recursive: true }); writeFileSync(join(home, "Documents/Kavra note to myself.txt"), "x")

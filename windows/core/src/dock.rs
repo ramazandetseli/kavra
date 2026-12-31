@@ -45,6 +45,10 @@ pub enum Kind {
     /// The song that plays, with two buttons.
     Song,
     Island,
+    /// The icons that the Windows taskbar keeps beside the clock.
+    More,
+    /// The language of the keyboard.
+    Tongue,
     /// The network, the sound and the battery.
     Tray,
     Clock,
@@ -80,6 +84,8 @@ pub struct Shape {
     pub start: bool,
     pub song: Option<f32>,
     pub island: Option<f32>,
+    pub more: bool,
+    pub tongue: Option<f32>,
     pub tray: Option<f32>,
     pub clock: Option<f32>,
     pub bell: bool,
@@ -101,7 +107,7 @@ impl Row {
         for app in 0..apps {
             put(Kind::App(app), shape.icon);
         }
-        if shape.song.is_some() || shape.island.is_some() || shape.tray.is_some() || shape.clock.is_some() || shape.bell {
+        if shape.song.is_some() || shape.island.is_some() || shape.more || shape.tongue.is_some() || shape.tray.is_some() || shape.clock.is_some() || shape.bell {
             put(Kind::Line, 1.0);
         }
         if let Some(width) = shape.song {
@@ -109,6 +115,12 @@ impl Row {
         }
         if let Some(width) = shape.island {
             put(Kind::Island, width);
+        }
+        if shape.more {
+            put(Kind::More, 14.0);
+        }
+        if let Some(width) = shape.tongue {
+            put(Kind::Tongue, width);
         }
         if let Some(width) = shape.tray {
             put(Kind::Tray, width);
@@ -162,7 +174,7 @@ mod tests {
     use super::*;
 
     fn row() -> Row {
-        Row::new(7, &Shape { icon: 34.0, gap: 8.0, start: true, song: None, island: Some(90.0), tray: None, clock: Some(60.0), bell: false, desk: false })
+        Row::new(7, &Shape { icon: 34.0, gap: 8.0, start: true, song: None, island: Some(90.0), more: false, tongue: None, tray: None, clock: Some(60.0), bell: false, desk: false })
     }
 
     #[test]
@@ -170,15 +182,21 @@ mod tests {
         let row = row();
         assert_eq!(row.items.len(), 11);
         assert!((row.width - (8.0 + 8.0 * 42.0 + 9.0 + 98.0 + 60.0 + 8.0)).abs() < 0.01);
-        assert_eq!(Row::new(2, &Shape { icon: 30.0, gap: 4.0, start: false, song: None, island: None, tray: None, clock: None, bell: false, desk: false }).width, 8.0 + 34.0 + 30.0 + 8.0);
+        assert_eq!(Row::new(2, &Shape { icon: 30.0, gap: 4.0, start: false, song: None, island: None, more: false, tongue: None, tray: None, clock: None, bell: false, desk: false }).width, 8.0 + 34.0 + 30.0 + 8.0);
     }
 
     #[test]
     fn song_stands_before_the_island() {
-        let shape = |song| Shape { icon: 34.0, gap: 8.0, start: true, song, island: Some(90.0), tray: None, clock: None, bell: false, desk: false };
+        let shape = |song| Shape { icon: 34.0, gap: 8.0, start: true, song, island: Some(90.0), more: false, tongue: None, tray: None, clock: None, bell: false, desk: false };
         let (with, without) = (Row::new(1, &shape(Some(78.0))), Row::new(1, &shape(None)));
         assert_eq!(with.items.iter().map(|item| item.kind).collect::<Vec<_>>(), [Kind::Start, Kind::App(0), Kind::Line, Kind::Song, Kind::Island]);
         assert_eq!(with.width - without.width, 86.0);
+    }
+
+    #[test]
+    fn signs_stand_before_the_network() {
+        let row = Row::new(0, &Shape { icon: 34.0, gap: 8.0, start: false, song: None, island: None, more: true, tongue: Some(20.0), tray: Some(18.0), clock: None, bell: false, desk: false });
+        assert_eq!(row.items.iter().map(|item| item.kind).collect::<Vec<_>>(), [Kind::Line, Kind::More, Kind::Tongue, Kind::Tray]);
     }
 
     #[test]

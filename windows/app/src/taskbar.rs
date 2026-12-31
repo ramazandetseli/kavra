@@ -11,8 +11,21 @@ fn about(window: HWND) -> APPBARDATA {
     APPBARDATA { cbSize: std::mem::size_of::<APPBARDATA>() as u32, hWnd: window, ..Default::default() }
 }
 
-fn first() -> Option<HWND> {
-    unsafe { FindWindowW(w!("Shell_TrayWnd"), PCWSTR::null()).ok() }
+/// The name of the window that Kavra puts before the taskbar to hear about the icons beside the clock.
+pub const OURS: PCWSTR = w!("Kavra icons");
+
+/// The taskbar of Windows itself.
+pub fn first() -> Option<HWND> {
+    let ours = unsafe { FindWindowW(w!("Shell_TrayWnd"), OURS).unwrap_or_default() };
+    let mut after = None;
+    for _ in 0..8 {
+        let next = unsafe { FindWindowExW(None, after, w!("Shell_TrayWnd"), PCWSTR::null()).ok().filter(|next| !next.is_invalid())? };
+        if next != ours {
+            return Some(next);
+        }
+        after = Some(next);
+    }
+    None
 }
 
 fn bars() -> Vec<HWND> {

@@ -447,6 +447,19 @@ impl Paint {
         Some(bitmap)
     }
 
+    /// The same with round corners. The size is the one of the picture itself.
+    pub fn rounded(&self, picture: &ID2D1Bitmap, size: (f32, f32), area: Area, round: f32, solid: f32) {
+        let about = D2D1_BITMAP_BRUSH_PROPERTIES { extendModeX: D2D1_EXTEND_MODE_CLAMP, extendModeY: D2D1_EXTEND_MODE_CLAMP, interpolationMode: D2D1_BITMAP_INTERPOLATION_MODE_LINEAR };
+        let place = D2D1_BRUSH_PROPERTIES { opacity: solid * self.fade, transform: Matrix3x2 { M11: area.w / size.0, M12: 0.0, M21: 0.0, M22: area.h / size.1, M31: area.x, M32: area.y } };
+        if let Some(target) = &self.target {
+            unsafe {
+                if let Ok(brush) = target.CreateBitmapBrush(picture, Some(&about), Some(&place)) {
+                    target.FillRoundedRectangle(&D2D1_ROUNDED_RECT { rect: area.rect(), radiusX: round, radiusY: round }, &brush);
+                }
+            }
+        }
+    }
+
     pub fn put(&self, picture: &ID2D1Bitmap, area: Area, solid: f32) {
         if let Some(target) = &self.target {
             unsafe { target.DrawBitmap(picture, Some(&area.rect()), solid * self.fade, D2D1_BITMAP_INTERPOLATION_MODE_LINEAR, None) };

@@ -37,6 +37,8 @@ const NOTE: usize = 5;
 const DONE: usize = 6;
 const SNOW: usize = 7;
 const THERE: usize = 8;
+const REST: usize = 9;
+const TONGUE: usize = 10;
 /// It snows for a while, and then only the snow on the bar stays. So it costs next to nothing.
 const SNOWS: Duration = Duration::from_secs(25);
 const RESTS: Duration = Duration::from_secs(600);
@@ -65,6 +67,8 @@ enum Event {
     Drop(Vec<PathBuf>, (i32, i32)),
     /// This window wants attention.
     Calls(isize),
+    /// The language of the keyboard may be another one.
+    Tongue,
     Quit,
 }
 
@@ -76,6 +80,8 @@ static CREATED: AtomicU32 = AtomicU32::new(0);
 static SHELL: AtomicU32 = AtomicU32::new(0);
 /// HSHELL_FLASH: the button of a window begins to blink.
 const CALLS: usize = 0x8006;
+/// HSHELL_LANGUAGE: the keyboard speaks another language.
+const SPOKEN: usize = 8;
 
 unsafe extern "system" fn hear(window: HWND, message: u32, first: WPARAM, second: LPARAM) -> LRESULT {
     let event = match message {
@@ -159,10 +165,11 @@ unsafe extern "system" fn hear(window: HWND, message: u32, first: WPARAM, second
             return LRESULT(0);
         }
         _ if message == SHELL.load(Relaxed) && message != 0 => {
-            if first.0 != CALLS {
-                return LRESULT(0);
+            match first.0 {
+                CALLS => Event::Calls(second.0),
+                SPOKEN => Event::Tongue,
+                _ => return LRESULT(0),
             }
-            Event::Calls(second.0)
         }
         _ if message == CREATED.load(Relaxed) => {
             // Explorer started again and forgot the room that the bar keeps.
@@ -277,6 +284,10 @@ pub enum Act {
     Toss(Option<u32>),
     /// Opens the app that sent a notification.
     Follow(String),
+    /// One of the hidden icons, by its place in the panel.
+    Sign(usize),
+    /// Another language for the keyboard.
+    Tongue(isize),
     /// A switch of Windows below the notifications.
     Tile(&'static str),
     /// The newer version, from the line at the top of the panel. True installs it at once.
@@ -327,6 +338,12 @@ pub enum Under {
     Panel(Option<usize>),
     Cloud,
     Song(crate::song::Part),
+    /// The hidden icons.
+    More,
+    /// The language of the keyboard.
+    Tongue,
+    /// The pictures of an app's windows.
+    Glance(Option<usize>),
 }
 
 pub struct Bar {
@@ -356,6 +373,11 @@ pub struct Bar {
     pub hello: Option<(String, kavra_core::greet::Word)>,
     /// Windows that ask for attention.
     calls: Vec<isize>,
+    pub glance: Option<crate::glance::Glance>,
+    pub rest: crate::glance::Rest,
+    pub tongues: Vec<crate::tongue::Tongue>,
+    /// The one that the keyboard speaks now.
+    pub tongue: isize,
     glass: usize,
     pub shelf: Vec<PathBuf>,
     /// When it last began to snow.
@@ -511,6 +533,10 @@ impl Bar {
             rested: None,
             hello: None,
             calls: vec![],
+            glance: None,
+            rest: Default::default(),
+            tongues: vec![],
+            tongue: 0,
             glass: 0,
             shelf: vec![],
             snowing: Instant::now(),
@@ -553,7 +579,9 @@ impl Bar {
             bar.rise.goal = 1.0;
             bar.busy = true;
         }
+        bar.hear_tongue();
         bar.arrange();
+        bar.timer(TONGUE, 1000);
         Ok(bar)
     }
 
@@ -588,6 +616,42 @@ impl Bar {
 
     pub fn scale(&self) -> f32 {
         self.stage.scale
+    }
+
+    pub fn rest_timer(&self, on: bool) {
+        if on { self.timer(REST, 50) } else { self.stop(REST) }
+    }
+
+    /// The place of an app on the bar, and its windows.
+    pub fn app(&self, key: &str) -> Option<(usize, Vec<Window>)> {
+        self.apps.iter().enumerate().find(|(_, app)| app.key == key).map(|(at, app)| (at, app.windows.clone()))
+    }
+
+    /// The middle of something on the bar while nothing is magnified.
+    pub fn middle(&self, kind: Kind) -> Option<f32> {
+        self.row.items.iter().find(|item| item.kind == kind).map(|item| self.left + (item.from + item.to) / 2.0)
+    }
+
+    pub fn icon_size(&self) -> f32 {
+        self.icon
+    }
+
+    /// Nothing but the bar itself is there, and nothing is carried.
+    pub fn alone(&self) -> bool {
+        !self.panel_open && self.menu.is_none() && self.launch.is_none() && self.quick.is_none() && self.held.is_none()
+    }
+
+    pub fn called(&self, window: isize) -> bool {
+        self.calls.contains(&window)
+    }
+
+    pub fn ink(&self) -> Colour {
+        self.look().ink
+    }
+
+    /// The mouse is on this part of the bar.
+    pub fn over(&self, from: f32, wide: f32) -> bool {
+        self.quick.is_none() && self.grow.goal > 0.0 && self.mouse.is_some_and(|(at, _)| (from - 4.0..from + wide + 4.0).contains(&at))
     }
 
     fn timer(&self, id: usize, wait: u32) {
@@ -649,6 +713,7 @@ impl Bar {
         let clock = self.paint.measure(&self.time.0.clone(), font(13.0, 600), 400.0).0.max(self.paint.measure(&self.time.1.clone(), font(11.0, 400), 400.0).0) + 6.0;
         self.widths = (width.ceil().max(54.0), clock.ceil());
         let tray = self.tray_width();
+        let tongue = self.tongue_shows().then(|| self.spoken().map(|one| one.short.clone())).flatten().map(|short| self.paint.measure(&short, font(12.0, 600), 100.0).0.ceil().max(16.0));
         self.icon = self.settings.icon as f32;
         let mut song = self.stage.small.is_none() && self.song_shows();
         loop {
@@ -659,6 +724,8 @@ impl Bar {
                 start: whole && self.settings.start,
                 song: song.then_some(crate::song::WIDE),
                 island: (!whole || self.settings.island).then_some(self.widths.0),
+                more: whole && self.settings.hidden && crate::hidden::some(),
+                tongue: tongue.filter(|_| whole),
                 tray: tray.filter(|_| whole && self.settings.tray),
                 clock: (whole && self.settings.clock).then_some(self.widths.1),
                 bell: whole && self.settings.bell,
@@ -737,6 +804,9 @@ impl Bar {
         if let Some(quick) = self.quick.as_ref().filter(|_| self.quick_area().holds(x, y)) {
             return Under::Quick(quick.spots.iter().rposition(|spot| spot.area.holds(x, y)));
         }
+        if let Some(glance) = self.glance.as_ref().filter(|_| self.glance_area().is_some_and(|area| area.holds(x, y))) {
+            return Under::Glance(glance.spots.iter().rposition(|spot| spot.area.holds(x, y)));
+        }
         if let Some(launch) = self.launch.as_ref().filter(|_| self.launch_area().holds(x, y)) {
             return Under::Launch(launch.spots.iter().position(|spot| spot.area.holds(x, y)));
         }
@@ -750,6 +820,9 @@ impl Bar {
             return Under::Cloud;
         }
         if !self.zone().holds(x, y) {
+            if self.glance_way().is_some_and(|way| way.holds(x, y)) {
+                return Under::Glance(None);
+            }
             return Under::Nothing;
         }
         let half = self.settings.gap as f32 / 2.0;
@@ -770,6 +843,8 @@ impl Bar {
                 Kind::Tray => Under::Tray,
                 Kind::Clock => Under::Clock,
                 Kind::Bell => Under::Bell,
+                Kind::More => Under::More,
+                Kind::Tongue => Under::Tongue,
                 Kind::Desk => Under::Desk,
                 Kind::Line => Under::Bar,
             };
@@ -797,8 +872,16 @@ impl Bar {
             Event::Menu => self.context(),
             Event::Middle => {
                 let (_, x, y) = self.cursor();
-                if let Under::App(key) = self.under(x, y) {
-                    self.act(Act::Launch(key));
+                match self.under(x, y) {
+                    Under::App(key) => self.act(Act::Launch(key)),
+                    // The middle button closes, as it does with the pages of a browser.
+                    Under::Glance(Some(at)) => {
+                        let close = self.glance.as_ref().and_then(|glance| glance.spots.get(at | 1)).and_then(|spot| spot.act.clone());
+                        if let Some(act) = close {
+                            self.act(act);
+                        }
+                    }
+                    _ => {}
                 }
             }
             Event::Wheel(lines) => {
@@ -828,6 +911,14 @@ impl Bar {
             Event::Tick(LOW) => self.look_low(),
             Event::Tick(OUTSIDE) => self.outside(),
             Event::Tick(THERE) => self.look_there(),
+            Event::Tick(REST) => self.look_rest(),
+            Event::Tongue | Event::Tick(TONGUE) => {
+                // What Windows says comes a moment before it is true.
+                self.timer(TONGUE, if matches!(event, Event::Tongue) { 120 } else { 1000 });
+                if self.settings.taskbar && self.shown && self.hear_tongue() {
+                    self.arrange();
+                }
+            }
             Event::Tick(GONE) => {
                 self.stop(GONE);
                 if self.leaving {
@@ -916,6 +1007,8 @@ impl Bar {
         self.icons = lock(&KAVRA.icons).clone();
         self.marks = lock(&KAVRA.marks).clone();
         self.hear_song();
+        self.hear_tongue();
+        self.hidden_done();
         // Whoever looks at a window has heard it. One that is gone wants nothing more.
         let front = KAVRA.front.load(Relaxed);
         self.calls.retain(|id| *id != front && self.apps.iter().any(|app| app.windows.iter().any(|window| window.id == *id)));
@@ -1052,7 +1145,7 @@ impl Bar {
 
     pub fn decide(&mut self) {
         let full = KAVRA.full.load(Relaxed);
-        let hide = self.wanted() && !self.near && self.mouse.is_none() && !self.panel_open && self.launch.is_none() && self.quick.is_none() && self.menu.is_none() && self.held.is_none() && (full || !self.settings.asking());
+        let hide = self.wanted() && !self.near && self.mouse.is_none() && !self.panel_open && self.launch.is_none() && self.quick.is_none() && self.glance.is_none() && self.menu.is_none() && self.held.is_none() && (full || !self.settings.asking());
         if !hide {
             self.leaving = false;
             if self.down.goal > 0.0 {
@@ -1141,14 +1234,15 @@ impl Bar {
         }
         let under = self.under(x, y);
         let pointed = match under {
-            Under::Row(at) | Under::Panel(Some(at)) | Under::Launch(Some(at)) | Under::Quick(Some(at)) => Some(at),
+            Under::Row(at) | Under::Panel(Some(at)) | Under::Launch(Some(at)) | Under::Quick(Some(at)) | Under::Glance(Some(at)) => Some(at),
             _ => None,
         };
         if pointed != self.pointed {
             self.pointed = pointed;
             self.dirty = true;
         }
-        let on = matches!(under, Under::Bar | Under::Start | Under::App(_) | Under::Song(_) | Under::Island | Under::Tray | Under::Clock | Under::Bell | Under::Desk);
+        self.rest_on(&under);
+        let on = matches!(under, Under::Bar | Under::Start | Under::App(_) | Under::Song(_) | Under::Island | Under::More | Under::Tongue | Under::Tray | Under::Clock | Under::Bell | Under::Desk);
         if !on || self.panel_open || self.menu.is_some() || self.launch.is_some() || self.quick.is_some() {
             if self.grow.goal > 0.0 || self.named.is_some() {
                 self.grow.goal = 0.0;
@@ -1167,6 +1261,8 @@ impl Bar {
             Under::Start => Some(Kind::Start),
             Under::App(key) => self.apps.iter().position(|app| app.key == *key).map(Kind::App),
             Under::Song(_) => Some(Kind::Song),
+            Under::More => Some(Kind::More),
+            Under::Tongue => Some(Kind::Tongue),
             _ => None,
         };
         self.decide();
@@ -1304,6 +1400,18 @@ impl Bar {
             }
             Under::Clock => self.show_quick(Part::Time),
             Under::Bell => self.show_quick(Part::Bell),
+            Under::More => self.show_quick(Part::More),
+            Under::Tongue if self.tongues.len() == 2 => self.next_tongue(),
+            Under::Tongue => self.show_tongues(),
+            Under::Glance(Some(at)) => {
+                let act = self.glance.as_ref().and_then(|glance| glance.spots.get(at)).and_then(|spot| spot.act.clone());
+                if let Some(act) = act {
+                    if matches!(act, Act::Focus(_)) {
+                        self.close_glance();
+                    }
+                    self.act(act);
+                }
+            }
             Under::Cloud => aside(crate::weekly::open),
             Under::Song(crate::song::Part::Toggle) => self.act(Act::Play("toggle")),
             Under::Song(crate::song::Part::Next) => self.act(Act::Play("next")),
@@ -1339,8 +1447,19 @@ impl Bar {
         match app.windows.as_slice() {
             [] => self.act(Act::Launch(app.key)),
             // The front window goes down, any other window comes up.
-            [one] if KAVRA.front.load(Relaxed) == one.id => shell::minimize(one.id),
-            [one] => self.act(Act::Focus(one.id)),
+            [one] if KAVRA.front.load(Relaxed) == one.id => {
+                self.quiet(key);
+                self.put_down(one.id);
+            }
+            [one] => {
+                self.quiet(key);
+                self.act(Act::Focus(one.id));
+            }
+            _ if self.settings.glance => {
+                if self.glance.as_ref().is_none_or(|glance| glance.key != key) {
+                    self.show_glance(key);
+                }
+            }
             many => self.show_menu(Kind::App(at), rows(many)),
         }
     }
@@ -1377,6 +1496,16 @@ impl Bar {
                 }
                 return self.show_menu(Kind::App(at), all);
             }
+            // The program shows its own menu.
+            Under::Quick(Some(at)) => {
+                let act = self.quick.as_ref().and_then(|quick| quick.spots.get(at)).and_then(|spot| spot.act.clone());
+                if let Some(Act::Sign(at)) = act {
+                    self.tap_sign(at, true);
+                }
+                return;
+            }
+            Under::Tongue => return self.show_tongues(),
+            Under::More => Kind::More,
             Under::Start => Kind::Start,
             Under::Tray => Kind::Tray,
             Under::Clock => Kind::Clock,
@@ -1427,7 +1556,14 @@ impl Bar {
         self.show_menu(kind, all);
     }
 
+    fn show_tongues(&mut self) {
+        let mut all: Vec<_> = self.tongues.iter().map(|one| Some((one.name.clone(), Act::Tongue(one.id)))).collect();
+        all.extend([None, Some((l("Keyboard settings", "Klavye ayarları").into(), Act::Start("ms-settings:regionlanguage".into())))]);
+        self.show_menu(Kind::Tongue, all);
+    }
+
     fn show_menu(&mut self, kind: Kind, rows: Vec<Option<(String, Act)>>) {
+        self.close_glance();
         self.close_quick(false);
         self.open_panel(false);
         self.pointed = None;
@@ -1462,6 +1598,7 @@ impl Bar {
         self.pointed = None;
         KAVRA.looked_at.store(on, Relaxed);
         if on {
+            self.close_glance();
             self.snow();
             self.offer = lock(&KAVRA.offer).clone();
             self.hole = lock(&KAVRA.hole).clone();
@@ -1564,6 +1701,7 @@ impl Bar {
 
     pub fn close_all(&mut self) {
         self.menu = None;
+        self.close_glance();
         self.close_quick(false);
         self.open_panel(false);
         self.pointed = None;
@@ -1800,6 +1938,8 @@ impl Bar {
                 self.hello = None;
                 self.wake();
             }
+            Act::Sign(at) => self.tap_sign(at, false),
+            Act::Tongue(id) => crate::tongue::choose(id),
             Act::Dark => crate::live::dark(),
             Act::Slide(_) => {}
             Act::Ready(now) => {
@@ -1923,6 +2063,9 @@ impl Bar {
         if low {
             scene = scene.with(self.quick_area().grown(18.0));
         }
+        if let Some((area, way)) = self.glance_area().zip(self.glance_way()) {
+            scene = scene.with(area.grown(18.0)).with(way);
+        }
         if self.hop.is_some() {
             scene = scene.with(Area::new(from, bar.y - self.icon * 0.4, 1.0, 1.0));
         }
@@ -1950,6 +2093,8 @@ impl Bar {
             let on = self.mouse.map(|(x, _)| x).filter(|_| self.grow.goal > 0.0);
             let ink = self.look().ink;
             self.draw_song(on, ink);
+            self.draw_more(ink);
+            self.draw_tongue();
             self.draw_tray();
             self.draw_clock();
             self.draw_bell();
@@ -1964,6 +2109,7 @@ impl Bar {
             self.paint.frame(area, 8.0, 1.0, Colour(0xffffff, 0.09));
             self.paint.text(&text, Area::new(area.x + 10.0, area.y, area.w - 19.0, area.h), font(12.0, 500), LIGHT);
         }
+        self.draw_glance();
         self.draw_menu();
         self.draw_launch();
         if low {
@@ -2086,7 +2232,7 @@ impl Bar {
         let middle = (self.floor() - self.edge() - self.tall() / 2.0).round();
         // The sign under the mouse, or the one whose panel is open.
         let under = self.mouse.map(|(x, _)| x).filter(|x| self.grow.goal > 0.0 && (from - 4.0..from + wide + 4.0).contains(x)).map(|x| self.tray_part(x));
-        if let Some(part) = self.quick.as_ref().map(|quick| quick.part).or(under).filter(|part| !matches!(part, Part::Time | Part::Bell)) {
+        if let Some(part) = self.quick.as_ref().map(|quick| quick.part).or(under).filter(|part| !matches!(part, Part::Time | Part::Bell | Part::More)) {
             let after = if self.tray.sound.is_some() { 46.5 } else { 22.5 };
             let (one, two) = match part {
                 Part::Net => (-5.0, 22.5),
@@ -2137,7 +2283,7 @@ impl Bar {
     }
 
     /// Under the mouse, or its panel is open.
-    fn lit(&self, part: Part, from: f32, wide: f32) -> bool {
+    pub fn lit(&self, part: Part, from: f32, wide: f32) -> bool {
         self.quick.as_ref().map_or(self.grow.goal > 0.0 && self.mouse.is_some_and(|(at, _)| (from - 4.0..from + wide + 4.0).contains(&at)), |quick| quick.part == part)
     }
 
@@ -2260,7 +2406,7 @@ impl Bar {
 
     /// A cloud above the island, while nothing else is open there.
     fn cloud_area(&self) -> Option<Area> {
-        let free = !self.panel_open && self.rise.value <= 0.0 && self.menu.is_none() && self.launch.is_none() && self.quick.is_none() && !self.settings.asking();
+        let free = !self.panel_open && self.rise.value <= 0.0 && self.menu.is_none() && self.launch.is_none() && self.quick.is_none() && self.glance.is_none() && !self.settings.asking();
         if !self.cloud || !free {
             return None;
         }
@@ -2292,13 +2438,17 @@ impl Bar {
     fn label(&mut self) -> Option<(Area, String)> {
         let kind = self.named.filter(|_| self.settings.names && self.held.is_none() && self.menu.is_none() && !self.panel_open && self.down.value < 0.01)?;
         let text = match kind {
+            // The pictures have the names of the windows.
+            Kind::App(_) if self.glance.is_some() => return None,
             Kind::App(at) => self.apps.get(at)?.name.clone(),
             Kind::Song => self.song_name()?,
+            Kind::More => l("Hidden icons", "Gizli simgeler").into(),
+            Kind::Tongue => self.spoken()?.name.clone(),
             _ => l("Start", "Başlat").into(),
         };
         let (x, icon) = self.place(kind)?;
         // Only icons grow, so what stands beside them is as high as it always is.
-        let high = if kind == Kind::Song { self.icon } else { icon };
+        let high = if matches!(kind, Kind::Song | Kind::More | Kind::Tongue) { self.icon } else { icon };
         let wide = (self.paint.measure(&text, font(12.0, 500), 400.0).0 + 21.0).ceil().min(260.0);
         let left = (x + icon / 2.0 - wide / 2.0).clamp(6.0, (self.wide() - wide - 6.0).max(6.0));
         Some((Area::new(left.round(), (self.floor() - self.edge() - 11.0 - high - 39.0).round(), wide, 27.0), text))
@@ -2327,6 +2477,11 @@ impl Bar {
                         self.paint.line((x, y), (x + 4.0, y + 4.0), 1.6, ICE);
                         self.paint.line((x + 4.0, y + 4.0), (x + 11.0, y - 4.0), 1.6, ICE);
                     }
+                }
+                if matches!(act, Act::Tongue(id) if *id == self.tongue) {
+                    let (x, y) = (place.x + 10.0, y + 16.0);
+                    self.paint.line((x, y), (x + 4.0, y + 4.0), 1.6, ICE);
+                    self.paint.line((x + 4.0, y + 4.0), (x + 11.0, y - 4.0), 1.6, ICE);
                 }
                 self.paint.text(text, Area::new(place.x + 10.0 + indent, y, place.w - 18.0 - indent, 31.0), font(13.0, 400), LIGHT);
                 at += 1;
@@ -2360,9 +2515,11 @@ impl Bar {
         areas.extend(self.menu.as_ref().map(|menu| menu.area));
         areas.extend(self.launch.is_some().then(|| self.launch_area()));
         areas.extend(self.quick.is_some().then(|| self.quick_area()));
+        areas.extend(self.glance_area());
         // How far something reaches over an edge of the screen.
         let over = areas.iter().map(|area| (-area.x).max(-area.y).max(area.x + area.w - self.wide())).fold(0.0, f32::max);
         let state = serde_json::json!({
+            "glance": self.glance_state(), "cards": self.glance.as_ref().map(|glance| spots(&glance.spots)), "signs": crate::hidden::state(), "tongue": self.spoken().map(|one| one.short.clone()), "tongues": self.tongues.iter().map(|one| one.name.clone()).collect::<Vec<_>>(),
             "date": self.time.1, "over": over, "saving": crate::tray::saving(), "tray": [self.tray.net.map(i32::from), self.tray.sound.map(i32::from), self.tray.battery.map(|(left, _)| i32::from(left))],
             "ready": lock(&KAVRA.ready).as_ref().map(|release| release.version.clone()), "center": crate::center::state(), "lid": crate::lid::state(), "leaf": self.quick.as_ref().map(|quick| (quick.month, quick.day.map(|day| day.to_string()))), "quick": self.quick.as_ref().map(|quick| spots(&quick.spots)), "items": items.collect::<Vec<_>>(), "icon": self.icon, "grow": self.grow.value, "down": self.down.value, "rise": self.rise.value, "shown": self.shown, "full": KAVRA.full.load(Relaxed),
             "name": self.named.is_some(), "menu": self.menu.as_ref().map(|menu| spots(&menu.spots)), "panel": spots(&self.spots), "pill": self.pill.iter().map(|(tool, text, _)| format!("{tool} {text}")).collect::<Vec<_>>(),
@@ -2383,7 +2540,7 @@ fn settings_window(tab: Option<&str>) {
 }
 
 fn switches(rows: &[Option<(String, Act)>]) -> bool {
-    rows.iter().flatten().any(|(_, act)| matches!(act, Act::Flip(_)))
+    rows.iter().flatten().any(|(_, act)| matches!(act, Act::Flip(_) | Act::Tongue(_)))
 }
 
 fn rows(windows: &[Window]) -> Vec<Option<(String, Act)>> {

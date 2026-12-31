@@ -90,6 +90,8 @@ switch ($what) {
   }
   # Notepad wants attention, as a chat with a new message does.
   'call' { [Hand]::Call([Hand]::FindWindow('Notepad', [NullString]::Value)) }
+  # Explorer breaks down, and Windows starts it again.
+  'crash' { $old = (Get-Process explorer).Id; Stop-Process -Name explorer -Force; foreach ($second in 1..30) { Start-Sleep 1; if ([Hand]::Real() -ne [IntPtr]::Zero -and (Get-Process explorer -ErrorAction SilentlyContinue)) { break }; if ($second -eq 15) { Start-Process explorer } }; "after $second s, taskbar $([Hand]::Real())" }
   'titles' { [Hand]::Titles() }
   'windows' { (Get-Process | Where-Object { $_.MainWindowTitle } | ForEach-Object { $_.MainWindowTitle }) -join '|' }
   'at' { $kind = New-Object Text.StringBuilder 300; $spot = New-Object Drawing.Point $x, $y; $window = [Hand]::GetAncestor([Hand]::WindowFromPoint($spot), 2); [void][Hand]::GetClassName($window, $kind, 300); $kind.ToString() }

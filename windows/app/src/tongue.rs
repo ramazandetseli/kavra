@@ -87,11 +87,15 @@ pub fn choose(id: isize) {
             false
         };
         let asked = unsafe { PostMessageW(Some(front), WM_INPUTLANGCHANGEREQUEST, WPARAM(0), LPARAM(id)) }.is_ok();
-        if !(asked && done(240)) {
+        // The first time a program needs a moment to load the keys. Asking twice would bring the old language back.
+        if !(asked && done(1200)) {
             // Some programs do not listen to that. The keys of Windows itself go through all languages.
-            for _ in 0..list().len() {
+            for _ in 1..list().len() {
+                if shell::front() != front {
+                    break;
+                }
                 shell::keys(&[VK_LWIN, VIRTUAL_KEY(VK_SPACE.0)]);
-                if done(300) {
+                if done(700) {
                     break;
                 }
             }

@@ -43,7 +43,7 @@ switch ($what) {
   'photo' { $size = [Windows.Forms.Screen]::PrimaryScreen.Bounds; $map = New-Object Drawing.Bitmap $size.Width, $size.Height; $ink = [Drawing.Graphics]::FromImage($map); $ink.CopyFromScreen(0, 0, 0, 0, $map.Size); $map.Save($file) }
   # The one of Windows. Kavra keeps a window of the same class before it.
   'taskbar' { [Hand]::IsWindowVisible([Hand]::Real()) }
-  'trap' { $text = New-Object Text.StringBuilder 300; [void][Hand]::GetWindowText([Hand]::FindWindow('Shell_TrayWnd', $null), $text, 300); $text.ToString() }
+  'trap' { $text = New-Object Text.StringBuilder 300; [void][Hand]::GetWindowText([Hand]::FindWindow('Shell_TrayWnd', [NullString]::Value), $text, 300); $text.ToString() }
   # A program with an icon beside the clock and two windows. A click on the icon renames the first one, its menu the second one.
   'friend' {
     $icon = New-Object Windows.Forms.NotifyIcon; $map = New-Object Drawing.Bitmap 32, 32; $ink = [Drawing.Graphics]::FromImage($map); $ink.Clear('Transparent'); $ink.FillEllipse([Drawing.Brushes]::HotPink, 2, 2, 28, 28); $icon.Icon = [Drawing.Icon]::FromHandle($map.GetHicon()); $icon.Text = 'Kavra friend'

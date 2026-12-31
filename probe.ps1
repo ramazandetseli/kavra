@@ -26,7 +26,7 @@ public static class P {
     if (c.what == IntPtr.Zero && talk) { var s = new StringBuilder("   appbar " + c.size + ":"); for (int i = 0; i + 4 <= c.size; i += 4) s.Append(" " + Marshal.ReadInt32(c.data, i).ToString("x"));
       int h = c.size >= 52 ? Marshal.ReadInt32(c.data, 48) : 0; if (h != 0) { foreach (var id in new uint[] { (uint)Process.GetCurrentProcess().Id }) { var p = SHLockShared((IntPtr)h, id); s.Append(" | lock48 by us " + (p != IntPtr.Zero)); if (p != IntPtr.Zero) SHUnlockShared(p); } } Console.WriteLine(s); }
     var ok = SendMessageTimeoutW(real, m, a, b, 2, 4000, out r); if (c.what == IntPtr.Zero && talk) Console.WriteLine("   sent " + ok + " answer " + r + " error " + Marshal.GetLastWin32Error()); return r; }
-  public static void Trap() { var ready = new ManualResetEvent(false); var t = new Thread(() => { real = FindWindowW("Shell_TrayWnd", null); keep = Hear; var c = new Class { proc = keep, name = "Shell_TrayWnd" }; RegisterClassW(ref c); trap = CreateWindowExW(0x08000088, "Shell_TrayWnd", "trap", 0x80000000, 0, 0, 0, 0, IntPtr.Zero, IntPtr.Zero, IntPtr.Zero, IntPtr.Zero); SetWindowPos(trap, (IntPtr)(-1), 0, 0, 0, 0, 0x13); ready.Set(); Application.Run(); }); t.IsBackground = true; t.Start(); ready.WaitOne(); Console.WriteLine("trap " + trap + " real " + real + " first " + FindWindowW("Shell_TrayWnd", null)); }
+  public static void Begin() { var ready = new ManualResetEvent(false); var t = new Thread(() => { real = FindWindowW("Shell_TrayWnd", null); keep = Hear; var c = new Class { proc = keep, name = "Shell_TrayWnd" }; RegisterClassW(ref c); trap = CreateWindowExW(0x08000088, "Shell_TrayWnd", "trap", 0x80000000, 0, 0, 0, 0, IntPtr.Zero, IntPtr.Zero, IntPtr.Zero, IntPtr.Zero); SetWindowPos(trap, (IntPtr)(-1), 0, 0, 0, 0, 0x13); ready.Set(); Application.Run(); }); t.IsBackground = true; t.Start(); ready.WaitOne(); Console.WriteLine("trap " + trap + " real " + real + " first " + FindWindowW("Shell_TrayWnd", null)); }
   public static ulong Bar(uint m, IntPtr w, int top) { var d = new Data(); d.size = Marshal.SizeOf(d); d.window = w; d.edge = 3; d.rc.L = 0; d.rc.R = 1024; d.rc.T = top; d.rc.B = 768; var r = SHAppBarMessage(m, ref d); Console.WriteLine("  ABM " + m + " > " + r + " rc " + d.rc.L + " " + d.rc.T + " " + d.rc.R + " " + d.rc.B + " window " + d.window); return (ulong)r; }
   public static ulong State(int s) { var d = new Data(); d.size = Marshal.SizeOf(d); d.window = real == IntPtr.Zero ? FindWindowW("Shell_TrayWnd", null) : real; d.l = (IntPtr)s; return (ulong)SHAppBarMessage(10, ref d); }
 }
@@ -40,7 +40,7 @@ $form = New-Object Windows.Forms.Form; $form.ShowInTaskbar = $false; $w = $form.
 Area 'start'; [void][P]::State(1); Area 'explorer hides itself'; [void][P]::ShowWindow([P]::FindWindowW('Shell_TrayWnd', [NullString]::Value), 0)
 [void][P]::Bar(0, $w, 700); [void][P]::Bar(3, $w, 700); Area 'A: bar without a trap'
 [void][P]::Bar(1, $w, 700); Area 'removed'
-[P]::Trap(); [void][P]::Bar(0, $w, 700); [void][P]::Bar(3, $w, 700); Area 'B: bar through the trap'
+[P]::Begin(); [void][P]::Bar(0, $w, 700); [void][P]::Bar(3, $w, 700); Area 'B: bar through the trap'
 [void][P]::Bar(5, $w, 0); [void][P]::Bar(1, $w, 700); Area 'removed'
 [void][P]::ShowWindow([P]::trap, 0); [void][P]::SetWindowPos([P]::trap, [IntPtr]1, 0, 0, 0, 0, 0x13); "first now $([P]::FindWindowW('Shell_TrayWnd', [NullString]::Value)) trap $([P]::trap)"
 Stop-Process -Name explorer -Force; Start-Sleep 8; $new = [P]::FindWindowW('Shell_TrayWnd', [NullString]::Value); "new explorer $new"; Area 'after the crash'

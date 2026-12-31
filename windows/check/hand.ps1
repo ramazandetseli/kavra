@@ -10,6 +10,9 @@ public static class Hand {
   [DllImport("user32.dll")] public static extern void mouse_event(uint flags, int x, int y, uint data, UIntPtr extra);
   [DllImport("user32.dll")] public static extern IntPtr FindWindow(string kind, string name);
   [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern IntPtr FindWindowEx(IntPtr over, IntPtr after, string kind, string name);
+  [StructLayout(LayoutKind.Sequential)] public struct About { public int size; public IntPtr window; public uint call, edge; public int left, top, right, bottom; public IntPtr more; }
+  [DllImport("shell32.dll")] static extern UIntPtr SHAppBarMessage(uint what, ref About about);
+  public static string Place() { var about = new About(); about.size = Marshal.SizeOf(about); var said = SHAppBarMessage(5, ref about); return IntPtr.Size * 8 + " bits: " + said + " " + about.left + "," + about.top + "," + about.right + "," + about.bottom; }
   delegate bool Each(IntPtr window, IntPtr nothing);
   [DllImport("user32.dll")] static extern bool EnumWindows(Each each, IntPtr nothing);
   public static string Titles() { var all = new StringBuilder(); EnumWindows((window, nothing) => { var text = new StringBuilder(300); if (IsWindowVisible(window) && GetWindowText(window, text, 300) > 0) all.Append(text).Append('|'); return true; }, IntPtr.Zero); return all.ToString(); }
@@ -92,6 +95,8 @@ switch ($what) {
   'call' { [Hand]::Call([Hand]::FindWindow('Notepad', [NullString]::Value)) }
   # Explorer breaks down, and Windows starts it again.
   'crash' { $old = (Get-Process explorer).Id; Stop-Process -Name explorer -Force; foreach ($second in 1..30) { Start-Sleep 1; if ([Hand]::Real() -ne [IntPtr]::Zero -and (Get-Process explorer -ErrorAction SilentlyContinue)) { break }; if ($second -eq 15) { Start-Process explorer } }; "after $second s, taskbar $([Hand]::Real())" }
+  # Where the taskbar says it is, asked by a program.
+  'place' { [Hand]::Place() }
   'titles' { [Hand]::Titles() }
   'windows' { (Get-Process | Where-Object { $_.MainWindowTitle } | ForEach-Object { $_.MainWindowTitle }) -join '|' }
   'at' { $kind = New-Object Text.StringBuilder 300; $spot = New-Object Drawing.Point $x, $y; $window = [Hand]::GetAncestor([Hand]::WindowFromPoint($spot), 2); [void][Hand]::GetClassName($window, $kind, 300); $kind.ToString() }

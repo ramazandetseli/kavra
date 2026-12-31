@@ -159,6 +159,7 @@ hand("move", 300, 200); hand("click"); await is(now => !now.menu, "and a click e
 
 // the icons beside the clock, the pictures of windows and the language of the keyboard
 { say(hand("trap") === "Kavra icons", "Kavra hears about the icons beside the clock"); say(true, "there already: " + JSON.stringify(state().signs))
+  { const old = execFileSync("C:/Windows/SysWOW64/WindowsPowerShell/v1.0/powershell.exe", ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", join(here, "hand.ps1"), "place", "0", "0", "x"], { encoding: "utf8" }).trim(), now = hand("place"); say(/: 1 0,\d+,1024,\d+$/.test(now) && /: 1 0,\d+,1024,\d+$/.test(old), "other programs still learn where the taskbar is: " + now + " | " + old) }
   const friend = helper("friend", "400"); await is(now => now.signs.includes("Kavra friend"), "a program puts its icon beside the clock", 40000)
   hand("move", ...item("more").at); await nap(500); photo("6-more.png"); await press(item("more").at); await is(now => now.quick?.some(spot => spot.name === "Kavra friend"), "a click on the arrow shows it"); hand("move", ...spot("quick", "Kavra friend").at); await nap(700); photo("6-signs.png"); say(state().over <= 0, "all of it is on the screen")
   hand("click"); await until(() => titles().includes("Kavra clicked"), "a click arrives at the program")

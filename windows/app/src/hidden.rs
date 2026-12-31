@@ -17,8 +17,9 @@ use windows::core::{w, PCWSTR};
 use windows::Win32::Foundation::{CloseHandle, HANDLE, HWND, LPARAM, LRESULT, WAIT_OBJECT_0, WPARAM};
 use windows::Win32::System::DataExchange::COPYDATASTRUCT;
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
-use windows::Win32::System::Threading::{OpenProcess, PROCESS_SYNCHRONIZE};
+use windows::Win32::System::Threading::{GetCurrentProcessId, OpenProcess, PROCESS_SYNCHRONIZE};
 use windows::Win32::UI::Input::KeyboardAndMouse::GetDoubleClickTime;
+use windows::Win32::UI::Shell::{SHAllocShared, SHFreeShared, SHLockShared, SHUnlockShared};
 use windows::Win32::UI::WindowsAndMessaging::*;
 
 const CELL: f32 = 44.0;
@@ -115,11 +116,48 @@ fn pass(message: u32, first: WPARAM, second: LPARAM) -> LRESULT {
     LRESULT(answer as isize)
 }
 
+/// Programs also ask the taskbar for its place, or for room on the screen as Kavra does. What they ask lies in a memory that was
+/// opened for the window they found, which is Kavra's. So Explorer gets a copy that is open for it, and the answer goes back.
+unsafe fn hand_on(parcel: &COPYDATASTRUCT, data: &[u8], first: WPARAM, second: LPARAM) -> LRESULT {
+    // After the bar itself (40 letters) and the number of the message comes the memory.
+    const PLACE: std::ops::Range<usize> = 48..56;
+    let memory = if data.len() == 64 { usize::from_le_bytes(data[PLACE].try_into().unwrap_or_default()) } else { 0 };
+    if memory == 0 {
+        return pass(WM_COPYDATA, first, second);
+    }
+    let mut them = 0;
+    GetWindowThreadProcessId(HWND(REAL.load(Relaxed) as *mut _), Some(&mut them));
+    let ours = SHLockShared(HANDLE(memory as *mut _), GetCurrentProcessId()) as *mut u8;
+    if ours.is_null() {
+        return LRESULT(0);
+    }
+    let size = (*(ours as *const u32)).clamp(4, 40);
+    let mut answer = LRESULT(0);
+    let copy = SHAllocShared(Some(ours as *const _), size, them);
+    if !copy.is_invalid() {
+        let mut data = data.to_vec();
+        data[PLACE].copy_from_slice(&(copy.0 as usize).to_le_bytes());
+        let parcel = COPYDATASTRUCT { lpData: data.as_mut_ptr() as *mut _, ..*parcel };
+        answer = pass(WM_COPYDATA, first, LPARAM(&parcel as *const _ as isize));
+        let theirs = SHLockShared(copy, them) as *const u8;
+        if !theirs.is_null() {
+            std::ptr::copy_nonoverlapping(theirs, ours, size as usize);
+            let _ = SHUnlockShared(theirs as *const _);
+        }
+        let _ = SHFreeShared(copy, them);
+    }
+    let _ = SHUnlockShared(ours as *const _);
+    answer
+}
+
 unsafe extern "system" fn hear(own: HWND, message: u32, first: WPARAM, second: LPARAM) -> LRESULT {
     match message {
         WM_COPYDATA if second.0 != 0 => {
             let parcel = &*(second.0 as *const COPYDATASTRUCT);
             let data = if parcel.lpData.is_null() { &[][..] } else { std::slice::from_raw_parts(parcel.lpData as *const u8, parcel.cbData as usize) };
+            if parcel.dwData == 0 {
+                return hand_on(parcel, data, first, second);
+            }
             let about = if parcel.dwData == 1 { signs::read(data) } else { None };
             let mut answer = pass(message, first, second);
             if let Some(about) = about {

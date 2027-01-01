@@ -26,7 +26,7 @@ use windows::Win32::UI::WindowsAndMessaging::*;
 /// The mark on everything that Kavra presses for the other computer.
 pub const OURS: usize = 0x4b61_7673;
 /// The other side says something at least once a second.
-const SILENT: Duration = Duration::from_secs(4);
+const SILENT: Duration = Duration::from_secs(7);
 
 // ---- what stays on the disk
 
@@ -167,6 +167,8 @@ static SENT_BUTTONS: AtomicU8 = AtomicU8::new(0);
 static HELD: Mutex<(BTreeSet<u16>, u8)> = Mutex::new((BTreeSet::new(), 0));
 /// The number of the last copy that is already on both.
 static COPY: AtomicU32 = AtomicU32::new(0);
+/// Held while something from there is put down here, so that nobody takes it for something that the person has copied.
+static PASTES: Mutex<()> = Mutex::new(());
 
 #[derive(Clone)]
 struct Line {
@@ -653,8 +655,13 @@ fn copies(out: Arc<Out>, open: Arc<AtomicBool>) {
         }
         // A program often puts several things there, one after the other.
         std::thread::sleep(Duration::from_millis(120));
-        let number = unsafe { GetClipboardSequenceNumber() };
-        COPY.store(number, SeqCst);
+        {
+            let _quiet = lock(&PASTES);
+            let number = unsafe { GetClipboardSequenceNumber() };
+            if COPY.swap(number, SeqCst) == number {
+                continue;
+            }
+        }
         if !lock(&LINE).as_ref().is_some_and(|line| line.copies) || secret() {
             continue;
         }
@@ -665,10 +672,13 @@ fn copies(out: Arc<Out>, open: Arc<AtomicBool>) {
 }
 
 fn paste(kind: Kind, data: Vec<u8>) {
+    // Before the lock, because a big picture takes a while.
+    let picture = (kind == Kind::Picture).then(|| shell::decode_png(data.as_slice())).flatten();
+    let _quiet = lock(&PASTES);
     let Ok(mut board) = arboard::Clipboard::new() else { return };
     let done = match kind {
         Kind::Text => String::from_utf8(data).ok().is_some_and(|text| board.set_text(text.replace('\n', "\r\n")).is_ok()),
-        Kind::Picture => shell::decode_png(data.as_slice()).is_some_and(|picture| board.set_image(arboard::ImageData { width: picture.width as usize, height: picture.height as usize, bytes: picture.data.into() }).is_ok()),
+        Kind::Picture => picture.is_some_and(|picture| board.set_image(arboard::ImageData { width: picture.width as usize, height: picture.height as usize, bytes: picture.data.into() }).is_ok()),
     };
     drop(board);
     COPY.store(unsafe { GetClipboardSequenceNumber() }, SeqCst);

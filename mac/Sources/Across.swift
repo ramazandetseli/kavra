@@ -360,7 +360,7 @@ final class Wired {
     private let gate = NSLock()
     private var shut = false
 
-    init(_ handle: Int32, wait: Int = 4) {
+    init(_ handle: Int32, wait: Int = 7) {
         self.handle = handle
         var yes: Int32 = 1, time = timeval(tv_sec: wait, tv_usec: 0)
         // Nobody has to wait for a full packet, a silent other side is noticed, and a broken line is no reason to end.

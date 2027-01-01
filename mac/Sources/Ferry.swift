@@ -690,12 +690,16 @@ final class Ferry: ObservableObject {
     private func copies(_ out: Outbox) {
         while inside({ line?.out === out }) {
             usleep(300_000)
-            let board = NSPasteboard.general, number = board.changeCount
-            guard inside({ number != copy && line?.out === out }) else { continue }
+            let board = NSPasteboard.general
+            guard inside({ board.changeCount != copy && line?.out === out }) else { continue }
+            // An app often puts several things there, one after the other.
             usleep(120_000)
-            let now = board.changeCount
-            inside { copy = now }
-            guard inside({ line?.copies == true }) else { continue }
+            let (fresh, now) = inside {
+                let now = board.changeCount
+                defer { copy = now }
+                return (now != copy, now)
+            }
+            guard fresh, inside({ line?.copies == true }) else { continue }
             autoreleasepool {
                 guard let (data, picture) = Self.copied(board), !data.isEmpty, data.count <= Across.room, board.changeCount == now else { return }
                 out.copied(data, picture: picture)
@@ -723,15 +727,21 @@ final class Ferry: ObservableObject {
     private func paste(_ data: Data, picture: Bool) {
         let board = NSPasteboard.general
         if picture {
-            guard let image = NSBitmapImageRep(data: data) else { return }
-            board.declareTypes([.png, .tiff], owner: nil)
-            board.setData(data, forType: .png)
             // Some older apps only take this one.
-            board.setData(image.tiffRepresentation ?? Data(), forType: .tiff)
+            guard let old = NSBitmapImageRep(data: data)?.tiffRepresentation else { return }
+            // Behind the gate, so that nobody takes this for something that the person has copied.
+            inside {
+                board.declareTypes([.png, .tiff], owner: nil)
+                board.setData(data, forType: .png)
+                board.setData(old, forType: .tiff)
+                copy = board.changeCount
+            }
         } else if let text = String(data: data, encoding: .utf8) {
-            board.clearContents()
-            board.setString(text, forType: .string)
+            inside {
+                board.clearContents()
+                board.setString(text, forType: .string)
+                copy = board.changeCount
+            }
         }
-        inside { copy = board.changeCount }
     }
 }

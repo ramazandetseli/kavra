@@ -16,6 +16,7 @@ enum Main {
             print(Danger.check(file))
             return
         }
+        if CommandLine.arguments.contains("--across") { return print(Across.trial) }
         if CommandLine.arguments.contains("--doctor"), let home = CommandLine.arguments.last {
             print(Doctor.trial(URL(fileURLWithPath: home), Calendar.current.startOfDay(for: Date()).addingTimeInterval(43_200)))
             return

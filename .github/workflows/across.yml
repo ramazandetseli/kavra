@@ -19,3 +19,15 @@ jobs:
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: always()
         with: { name: across-windows, path: windows/photos }
+  mac:
+    runs-on: macos-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - run: |
+          set -o pipefail
+          cd mac && swift build -c release 2>&1 | tee build.log || { mkdir -p photos; cp build.log photos/; grep -E -A4 "error:" build.log | head -90; exit 1; }
+      - run: node mac/across.mjs "$(cd mac && swift build -c release --show-bin-path)/Kavra" mac/photos
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: always()
+        with: { name: across-mac, path: mac/photos }

@@ -450,6 +450,7 @@ final class Store: ObservableObject {
         Carry.tidy(folder.appendingPathComponent("notes"))
         jukebox.start()
         remote.start()
+        Ferry.shared.start()
         motion.rested = { [weak self] steady in
             self?.steady = steady
             if !steady { self?.rhythm.clear() }

@@ -5,7 +5,7 @@ import SwiftUI
 /// Everything that can be changed, in one window. The menu beside the clock only has what is needed at once.
 struct SettingsView: View {
     enum Page: String, CaseIterable, Identifiable {
-        case notch, tools, jobs, doctor, phone, voice, taps, word, general
+        case notch, tools, jobs, doctor, phone, across, voice, taps, word, general
 
         var id: String { rawValue }
 
@@ -16,6 +16,7 @@ struct SettingsView: View {
             case .jobs: return L("Jobs", "İşler")
             case .doctor: return L("Token doctor", "Token Doktoru")
             case .phone: return L("Phone", "Telefon")
+            case .across: return L("Two computers", "İki bilgisayar")
             case .voice: return L("Lips and whispers", "Dudak ve fısıltı")
             case .taps: return L("Taps", "Vuruşlar")
             case .word: return L("Write to us", "Bize yaz")
@@ -30,6 +31,7 @@ struct SettingsView: View {
             case .jobs: return "list.bullet"
             case .doctor: return "stethoscope"
             case .phone: return "iphone"
+            case .across: return "rectangle.on.rectangle"
             case .voice: return "mouth"
             case .taps: return "hand.tap"
             case .word: return "bubble.left"
@@ -98,6 +100,7 @@ struct SettingsView: View {
         case .jobs: JobsPage(store: store)
         case .doctor: DoctorPage(store: store)
         case .phone: PhonePage(store: store)
+        case .across: AcrossPage(ferry: Ferry.shared)
         case .voice: VoicePage(store: store)
         case .taps: TapsPage(store: store)
         case .word: WordPage(store: store)
@@ -577,6 +580,76 @@ private struct PhonePage: View {
                 Button(L("Connect", "Bağla"), action: store.showPhone).buttonStyle(Pill(strong: true))
             }
         }
+    }
+}
+
+private struct AcrossPage: View {
+    @ObservedObject var ferry: Ferry
+    @State private var code = ""
+    @State private var address = ""
+    @State private var misfit = false
+
+    var body: some View {
+        if let pair = ferry.pair, pair.host {
+            words(L("On the other computer open Kavra's settings, choose Two computers and type this code there. This page changes by itself when it worked. The code works for 10 minutes.",
+                    "Öbür bilgisayarda Kavra'nın ayarlarını aç, İki bilgisayar'a gir ve bu kodu orada yaz. Olunca bu sayfa kendiliğinden değişir. Kod 10 dakika geçerli."))
+            Text(pair.code).font(.system(size: 30, weight: .semibold, design: .monospaced)).foregroundStyle(Color.light).textSelection(.enabled).padding(.vertical, 14)
+            if let address = Across.address { words(L("If they do not find each other, this Mac's address is \(address).", "Birbirini bulamazlarsa bu Mac'in adresi: \(address).")) }
+            if ferry.trouble == "busy" { warn(L("Another program uses the door that Kavra needs. Show the code on the other computer instead.", "Kavra'nın kullandığı kapı başka bir programda. Kodu öbür bilgisayarda göster.")) }
+            Button(L("Cancel", "Vazgeç"), action: ferry.cancel).buttonStyle(Pill(strong: false)).padding(.top, 6)
+        } else if ferry.pair != nil {
+            words(L("Looking for the computer with this code. Both have to be in the same Wi-Fi or on the same router.", "Bu koddaki bilgisayar aranıyor. İkisi de aynı Wi-Fi'da ya da aynı modemde olmalı."))
+            if ferry.trouble == "code" { warn(L("It is there, but it does not know this code. Is it still shown, and typed right?", "Bilgisayar bulundu ama bu kodu tanımıyor. Kod hâlâ ekranda mı, doğru yazdın mı?")) }
+            if ferry.trouble == "nobody" { warn(L("Nobody answers yet. Is the code still shown there? You can also cancel and type the address below the code.", "Henüz cevap veren yok. Kod orada hâlâ görünüyor mu? Vazgeçip kodun altındaki adresi de yazabilirsin.")) }
+            Button(L("Cancel", "Vazgeç"), action: ferry.cancel).buttonStyle(Pill(strong: false)).padding(.top, 6)
+        } else if let saved = ferry.saved {
+            words(!saved.on ? L("Switched off.", "Kapalı.") : ferry.state == .on ? L("\(saved.name) is there. Push the mouse over the edge.", "\(saved.name) bağlı. Fareyi kenardan it, oraya geçsin.") : L("Waiting for \(saved.name). Is Kavra open there?", "\(saved.name) bekleniyor. Orada Kavra açık mı?"))
+            if !Hands.allowed {
+                Setting(title: L("Kavra may not move the mouse yet", "Kavra'nın fareyi kullanma izni yok"), note: L("macOS needs the Accessibility permission for this. Without it only copying works.", "macOS bunun için Erişilebilirlik izni istiyor. Vermezsen sadece kopyala yapıştır çalışır.")) {
+                    Button(L("Allow", "İzin ver"), action: Hands.askPermission).buttonStyle(Pill(strong: true))
+                }
+            }
+            flip(L("One mouse and keyboard for both", "Tek fare ve klavye"), nil, saved.on, \.on)
+            Setting(title: L("Where \(saved.name) stands", "\(saved.name) nerede duruyor"), note: L("The mouse goes over there. Both Shift keys together always bring it back.", "Fare o kenardan geçer. İki Shift'e birlikte basınca her zaman geri gelir.")) {
+                Pick(all: [("left", L("Left", "Solda")), ("right", L("Right", "Sağda")), ("top", L("Above", "Üstte")), ("bottom", L("Below", "Altta"))].map { side in (side.1, saved.side == side.0, { ferry.change { $0.side = side.0 } }) })
+            }
+            flip(L("What I copy is on both", "Kopyaladığım ikisinde de olsun"), L("Texts and pictures up to 40 MB. What a password manager marks as secret stays here. macOS may ask once whether Kavra may paste.", "Yazı ve 40 MB'a kadar resim. Şifre yöneticisinin gizli işaretlediği şey gitmez. macOS, Kavra yapıştırabilsin mi diye sorabilir."), saved.copies, \.copies)
+            flip(L("Carry a browser tab over", "Tarayıcı sekmesini taşı"), L("Hold a tab and push it over the edge. The page opens there, and the tab stays here. macOS asks once whether Kavra may ask the browser.", "Sekmeyi tutup kenardan it. Sayfa orada açılır, sekme burada da kalır. macOS, Kavra tarayıcıya sorabilsin mi diye bir kez sorar."), saved.pages, \.pages)
+            if saved.system != "mac" {
+                flip(L("Shortcuts as on that computer", "Kısayollar karşıdakine uysun"), L("The Ctrl key of Windows works as Command here. So copy and paste stay under the same fingers.", "Windows'un Ctrl tuşu burada Command olur. Kopyala ve yapıştır aynı parmakta kalır."), saved.turned, \.turned)
+            }
+            Setting(title: L("Forget this computer", "Bu bilgisayarı unut"), note: nil) { Button(L("Forget", "Unut"), action: ferry.forget).buttonStyle(Pill(strong: false)) }
+        } else {
+            words(L("Use one mouse and one keyboard on two computers. Push the mouse over the edge and it is on the other one. What you copy is there too, pictures as well. It works between Windows and Mac.",
+                    "İki bilgisayarı tek fare ve klavyeyle kullan. Fareyi kenardan it, öbürüne geçsin. Kopyaladığın da orada olur, resimler de. Windows ve Mac arasında çalışır."))
+            Setting(title: L("Show a code", "Kod göster"), note: L("Press this here and type the code on the other computer. Kavra has to be there too, in the same Wi-Fi.", "Buna bas, çıkan kodu öbür bilgisayarda yaz. Orada da Kavra olmalı, ikisi aynı Wi-Fi'da.")) {
+                Button(L("Show", "Göster"), action: ferry.showCode).buttonStyle(Pill(strong: true))
+            }
+            Setting(title: L("Or type the code of the other one", "Ya da öbürünün kodunu yaz"), note: nil) {
+                HStack(spacing: 8) {
+                    field("ABCD-EFGH-JKLM", $code, 170)
+                    Button(L("Connect", "Bağlan"), action: join).buttonStyle(Pill(strong: false))
+                }
+            }
+            if misfit { warn(L("A code has 12 letters and digits.", "Kod 12 harf ve rakamdan oluşur.")) }
+            Setting(title: L("They do not find each other?", "Birbirini bulamıyorlar mı?"), note: L("Type the address that stands below the code.", "Kodun altındaki adresi yaz.")) { field("192.168.1.20", $address, 130) }
+            words(L("They talk to each other directly and encrypted. Nothing goes through the internet, and Kavra keeps no keys that you press.", "İkisi doğrudan ve şifreli konuşur. İnternetten geçmez, Kavra bastığın tuşları saklamaz.")).padding(.top, 12)
+        }
+    }
+
+    private func join() { misfit = !ferry.type(code, address: address) }
+
+    private func flip(_ title: String, _ note: String?, _ on: Bool, _ path: WritableKeyPath<Ferry.Saved, Bool>) -> some View {
+        Setting(title: title, note: note) { Flip(title: title, on: on) { ferry.change { $0[keyPath: path].toggle() } } }
+    }
+
+    private func warn(_ text: String) -> some View {
+        Text(text).font(.system(size: 12)).foregroundStyle(Color.amber).fixedSize(horizontal: false, vertical: true).padding(.vertical, 6)
+    }
+
+    private func field(_ hint: String, _ text: Binding<String>, _ width: CGFloat) -> some View {
+        TextField(hint, text: text).textFieldStyle(.plain).font(.system(size: 12, design: .monospaced)).foregroundStyle(Color.light).onSubmit(join)
+            .padding(.horizontal, 9).frame(width: width, height: 26).background(RoundedRectangle(cornerRadius: 7).fill(Color.light.opacity(0.08)))
     }
 }
 

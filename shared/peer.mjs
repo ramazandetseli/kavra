@@ -10,11 +10,11 @@ const float = (...all) => { const out = Buffer.alloc(all.length * 4); all.forEac
 const sides = ["left", "right", "top", "bottom"]
 
 export class Peer {
-  constructor(key, name = "Other") { this.key = key; this.name = name; this.heard = []; this.open = false; this.silent = false }
+  constructor(key, name = "Other") { this.secret = key; this.name = name; this.heard = []; this.open = false; this.silent = false }
   // Waits for Kavra to come.
   async host() {
     this.door = createServer(socket => this.begin(socket, true)).listen(PORT, "0.0.0.0"); this.ear = createSocket({ type: "udp4", reuseAddr: true })
-    this.ear.on("message", (ask, from) => { if (ask.length === 36 && ask.subarray(0, 4).equals(MARK) && tag(this.key, "where", ask.subarray(4, 20)).equals(ask.subarray(20))) { this.asked = true; this.ear.send(Buffer.concat([MARK, tag(this.key, "here", ask.subarray(4, 20))]), from.port, from.address) } }).bind(PORT)
+    this.ear.on("message", (ask, from) => { if (ask.length === 36 && ask.subarray(0, 4).equals(MARK) && tag(this.secret, "where", ask.subarray(4, 20)).equals(ask.subarray(20))) { this.asked = true; this.ear.send(Buffer.concat([MARK, tag(this.secret, "here", ask.subarray(4, 20))]), from.port, from.address) } }).bind(PORT)
     await new Promise(done => this.door.on("listening", done)); return this
   }
   // Goes to a Kavra that waits.
@@ -24,18 +24,18 @@ export class Peer {
     const pair = generateKeyPairSync("x25519"), mine = pair.publicKey.export({ type: "spki", format: "der" }).subarray(-32); let data = Buffer.alloc(0), ready = false
     const keys = theirs => {
       const shared = diffieHellman({ privateKey: pair.privateKey, publicKey: createPublicKey({ key: Buffer.concat([der, theirs]), type: "spki", format: "der" }) }), [guest, house] = host ? [theirs, mine] : [mine, theirs]
-      const all = Buffer.from(hkdfSync("sha256", shared, this.key, Buffer.concat([Buffer.from("kavra across"), guest, house]), 96)); this.lasting = all.subarray(64)
+      const all = Buffer.from(hkdfSync("sha256", shared, this.secret, Buffer.concat([Buffer.from("kavra across"), guest, house]), 96)); this.lasting = all.subarray(64)
       ;[this.mouth, this.hearing] = host ? [all.subarray(32, 64), all.subarray(0, 32)] : [all.subarray(0, 32), all.subarray(32, 64)]; ready = true
       this.say(1, JSON.stringify({ name: this.name, system: this.system ?? "mac", version: "0" })); this.beat = setInterval(() => this.silent || this.say(2), 800)
     }
-    if (!host) socket.write(Buffer.concat([MARK, mine, tag(this.key, "hello", mine)]))
+    if (!host) socket.write(Buffer.concat([MARK, mine, tag(this.secret, "hello", mine)]))
     socket.on("data", part => {
       data = Buffer.concat([data, part])
       if (!ready) {
         if (data.length < 52) return
-        const theirs = data.subarray(4, 36), good = (host ? tag(this.key, "hello", theirs) : tag(this.key, "welcome", mine, theirs)).equals(data.subarray(36, 52)); data = data.subarray(52)
+        const theirs = data.subarray(4, 36), good = (host ? tag(this.secret, "hello", theirs) : tag(this.secret, "welcome", mine, theirs)).equals(data.subarray(36, 52)); data = data.subarray(52)
         if (!good) { this.refused = true; return socket.destroy() }
-        if (host) socket.write(Buffer.concat([MARK, mine, tag(this.key, "welcome", theirs, mine)]))
+        if (host) socket.write(Buffer.concat([MARK, mine, tag(this.secret, "welcome", theirs, mine)]))
         keys(Buffer.from(theirs))
       }
       while (data.length >= 4 && data.length >= 4 + data.readUInt32LE(0)) { const size = data.readUInt32LE(0); this.hear(data.subarray(4, 4 + size)); data = data.subarray(4 + size) }

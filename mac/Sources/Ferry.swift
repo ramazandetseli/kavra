@@ -205,7 +205,7 @@ final class Ferry: ObservableObject {
         let bound = [door, ear].allSatisfy { handle in
             withUnsafePointer(to: &place) { $0.withMemoryRebound(to: sockaddr.self, capacity: 1) { bind(handle, $0, socklen_t(MemoryLayout<sockaddr_in>.size)) } } == 0
         }
-        guard bound, listen(door, 4) == 0 else {
+        guard bound, Darwin.listen(door, 4) == 0 else {
             tell(.waiting, "busy")
             _ = bell.wait(timeout: .now() + 5)
             return
@@ -263,7 +263,7 @@ final class Ferry: ObservableObject {
         guard let met = try? Across.meet(wire, keys: keys, host: host) else { wire.end(); return false }
         let coded = coded && met.which == 0, out = Outbox()
         var ear = met.ear
-        let about = ["name": Host.current().localizedName ?? "Mac", "system": "mac", "version": Updater.version]
+        let about = ["name": Foundation.Host.current().localizedName ?? "Mac", "system": "mac", "version": Updater.version]
         out.say(.hello((try? JSONSerialization.data(withJSONObject: about)).flatMap { String(data: $0, encoding: .utf8) } ?? "{}"))
         let done = DispatchSemaphore(value: 0)
         Thread.detachNewThread { out.speak(wire, met.mouth); done.signal() }

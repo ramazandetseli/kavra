@@ -487,8 +487,8 @@ final class Ferry: ObservableObject {
         guard place == .away else { return }
         place = .home
         CGWarpMouseCursorPosition(Across.enters(screens, line?.side ?? .left, at: at ?? 0.5))
-        CGAssociateMouseAndMouseCursorPosition(1)
         Self.hide(false)
+        CGAssociateMouseAndMouseCursorPosition(1)
         if at == nil { line?.out.say(.release) }
         pulse()
     }
@@ -498,11 +498,17 @@ final class Ferry: ObservableObject {
         typealias Number = @convention(c) () -> Int32
         typealias Property = @convention(c) (Int32, Int32, CFString, CFTypeRef) -> Int32
         let all = UnsafeMutableRawPointer(bitPattern: -2)
-        if on, let number = dlsym(all, "CGSMainConnectionID"), let property = dlsym(all, "CGSSetConnectionProperty") {
+        if let number = dlsym(all, "CGSMainConnectionID"), let property = dlsym(all, "CGSSetConnectionProperty") {
             let own = unsafeBitCast(number, to: Number.self)()
             _ = unsafeBitCast(property, to: Property.self)(own, own, "SetsCursorInBackground" as CFString, kCFBooleanTrue)
         }
-        if on { CGDisplayHideCursor(CGMainDisplayID()) } else { CGDisplayShowCursor(CGMainDisplayID()) }
+        guard !on else { return _ = CGDisplayHideCursor(CGMainDisplayID()) }
+        let seen = dlsym(all, "CGCursorIsVisible").map { unsafeBitCast($0, to: Number.self) }
+        // macOS counts how often it was hidden, and now and then it loses count. An arrow that stays away would be the worst of all.
+        for _ in 0..<5 {
+            CGDisplayShowCursor(CGMainDisplayID())
+            if seen.map({ $0() != 0 }) ?? true { break }
+        }
     }
 
     /// Listens to the mouse and the keys while there is somebody on the other side.

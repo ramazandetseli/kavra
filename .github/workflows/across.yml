@@ -31,3 +31,15 @@ jobs:
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: always()
         with: { name: across-mac, path: mac/photos }
+  photos:
+    needs: [windows, mac]
+    if: always()
+    runs-on: ubuntu-latest
+    permissions: { contents: write }
+    env: { TOKEN: "${{ github.token }}" }
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with: { path: all }
+      - run: |
+          cd all && git init -qb photos-across && git add . && git -c user.name=Kavra -c user.email=noreply@github.com commit -qm "Photos of ${GITHUB_SHA::7}"
+          git push -qf "https://x-access-token:$TOKEN@github.com/$GITHUB_REPOSITORY" photos-across

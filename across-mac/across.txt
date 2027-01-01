@@ -1,0 +1,52 @@
+ok   words, keys and edges: ALL OK
+ok   somebody with a wrong code does not come in
+ok   and learns nothing
+ok   the one with the right code does
+ok   both keep the same key for the next time
+ok   which nobody else may read
+ok   it says who it is: {"system":"mac","version":"0.0.0","name":"iad20-eo1205-dd9fc4b2-2f8a-4fa2-9686-1be6083699ae-12A150E1D005"}
+ok   and where the other one is
+ok   the code does not work twice
+ok   nobody is let in
+ok   the lasting key works
+ok   Kavra may use the mouse and the keys here
+ok   {"tap":true,"on":true,"where":"home","hands":true}
+ok   a text from there is here: Merhaba dünya\nşğıİ
+ok   a picture from there can be pasted here
+ok   1400x900 180 3783590
+ok   and does not come back
+ok   a text from here is there
+ok   so is a picture
+ok   and a picture that was copied as a file
+ok   what a password manager marks stays here
+ok   still connected after an app has started
+ok   in front: UserNotificationCenter
+ok   its mouse comes in at the left edge
+ok   and moves: 301 434
+FAIL its keys write here, and Ctrl C copies: [] (false)
+ok   a key is held
+ok   the mouse goes back over the edge
+ok   and no key stays down here
+ok   who takes the mouse of this Mac has it
+ok   pushed over the edge the mouse goes there
+ok   at the same height: 0.25
+ok   every step arrives there: 200 120
+ok   the one here waits: 903,307 923,427
+ok   so do clicks and the wheel: [{"what":"wheel","x":0,"y":240}]
+ok   and the keys: e3+ 6+ 6- e3-
+ok   it comes back where it left there
+ok   then everything stays here
+ok   over again
+ok   both Shift keys bring it back
+ok   who marks a text does not fall over the edge
+ok   over once more
+ok   the line breaks, and the mouse is here at once: 1,384 > 121,384
+ok   the lasting key works
+ok   over
+ok   and a computer that falls silent gives the mouse back
+ok   the lasting key works
+ok   a page from there opens here
+ok   in front: UserNotificationCenter
+ok   Kavra finds the other computer with the code
+ok   without an address
+ok   fail=1 ok=51

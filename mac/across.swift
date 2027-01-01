@@ -28,7 +28,7 @@ while let line = readLine() {
         event.post(tap: .cghidEventTap)
     case "down": said = "\(CGEventSource.keyState(.combinedSessionState, key: UInt16(number[1])))"
     case "front": said = NSWorkspace.shared.frontmostApplication?.localizedName ?? ""
-    case "seen": said = "\(CGCursorIsVisible() != 0)"
+    case "seen": said = dlsym(UnsafeMutableRawPointer(bitPattern: -2), "CGCursorIsVisible").map { "\(unsafeBitCast($0, to: (@convention(c) () -> Int32).self)() != 0)" } ?? "unknown"
     case "text": said = board.string(forType: .string) ?? "none"
     case "copy": board.clearContents(); board.setString(word.dropFirst().joined(separator: " "), forType: .string)
     case "picture": let data = board.data(forType: .png), map = data.flatMap { NSBitmapImageRep(data: $0) }; said = map.map { "\($0.pixelsWide)x\($0.pixelsHigh) \(Int(($0.colorAt(x: 5, y: 5)?.greenComponent ?? 0) * 255)) \(board.data(forType: .tiff)?.count ?? 0)" } ?? "none"

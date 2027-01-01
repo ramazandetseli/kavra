@@ -410,12 +410,14 @@ unsafe extern "system" fn key_hook(code: i32, what: WPARAM, about: LPARAM) -> LR
         return pass();
     }
     let down = matches!(what.0 as u32, WM_KEYDOWN | WM_SYSKEYDOWN);
-    // With AltGr, Windows presses a Ctrl that nobody has touched.
-    if data.vkCode == u32::from(VK_LCONTROL.0) && data.scanCode & 0x200 != 0 {
+    // With AltGr, Windows presses a Ctrl that nobody has touched, and around some other keys a Shift.
+    if data.scanCode & 0x200 != 0 {
         return LRESULT(1);
     }
     let scan = if data.scanCode & 0xff == 0 { MapVirtualKeyW(data.vkCode, MAPVK_VK_TO_VSC) } else { data.scanCode & 0xff };
-    let Some(usage) = across::usage(scan, data.flags.contains(LLKHF_EXTENDED)) else { return pass() };
+    // Windows marks the right Shift in a way that no keyboard does, and some programs leave the mark out.
+    let after = data.flags.contains(LLKHF_EXTENDED);
+    let Some(usage) = across::usage(scan, after).or_else(|| across::usage(scan, !after)) else { return pass() };
     {
         let mut sent = lock(&SENT);
         // What was pressed before the mouse left is let go here.

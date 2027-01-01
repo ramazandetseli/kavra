@@ -98,6 +98,8 @@ Değiştirmek için adaya sağ tıkla. Özellikleri de oradan açıp kapatırsı
 
 ![Windows'ta Claude Code izin istiyor, İzin ver'e basılıyor, sonra soru soruyor ve bir cevap seçiliyor](docs/ask-tr.webp)
 
+**İki bilgisayar, tek fare.** Fareyi kenardan it, öbür bilgisayarına geçsin. Klavyen ve kopyaladıkların da onunla gider. Windows ve Mac.
+
 **Pencerelerin**, fareyi bir uygulamanın üstünde tutunca küçük küçük görünür. Windows'un gizli simgeleri ve klavye dili de barda.
 
 **Arama, ses ve Wi-Fi** Kavra barında. Windows tuşu aramayı açar: uygulama, proje ve dosya bulur, hesap yapar. Ses ya da Wi-Fi simgesine tıklayınca küçük bir panel açılır. Saat takvimi açar. Zil bildirimlerini, altında da Bluetooth, uçak modu, odak ve diğerlerini açar. Kavra bildirimleri sadece izin verirsen gösterir, sadece o panel açıkken okur, saklamaz ve hiçbir yere göndermez.

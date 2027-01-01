@@ -2,7 +2,7 @@ name: Build
 
 on:
   push:
-    branches: [main, "try/**", "!try/across"]
+    branches: [main, "try/**"]
   pull_request:
   workflow_dispatch:
 
@@ -25,6 +25,8 @@ jobs:
             grep -E -A4 "error:" build.log | head -40 | sed 's/%/%25/g' | awk '{printf "%s%%0A", $0}' | sed 's/^/::error title=build::/'; echo; exit 1; }
       - name: Use it
         run: python3 mac/check.py "$(cd mac && swift build -c release --arch arm64 --arch x86_64 --show-bin-path)/Kavra" mac/photos
+      - name: Use it with a second computer
+        run: node mac/across.mjs "$(cd mac && swift build -c release --arch arm64 --arch x86_64 --show-bin-path)/Kavra" mac/photos
       - name: Talk to it through the shared bot
         run: |
           cd relay && npm ci --no-audit --no-fund && node test.mjs 2>&1 | tee talk.log && [ "${PIPESTATUS[0]}" = 0 ] && open ../mac/build/Kavra-mac.dmg && sleep 5
@@ -72,6 +74,11 @@ jobs:
           cd check
           npm install --no-save --no-package-lock playwright-core@1.66.1
           node check.mjs ../target/release/kavra.exe ../photos
+      - name: Use it with a second computer
+        if: ${{ !cancelled() }}
+        run: |
+          taskkill //IM kavra.exe //F || true
+          node check/across.mjs target/release/kavra.exe photos
       - name: Talk to it through the shared bot
         if: ${{ !cancelled() }}
         run: |

@@ -1,3 +1,21 @@
+# 0.42.1
+
+## English
+
+- One mouse and one keyboard for two computers: push the mouse over the edge of the screen and it is on the other one, and your keys go along. It works between Windows and Mac. Connect them in the settings, under Two computers.
+- What you copy on one can be pasted on the other, pictures too.
+- Hold a browser tab and push it over the edge: the page opens there. The tab stays here.
+- The Ctrl key of Windows works as Command on the Mac and the other way round, so copy and paste stay under the same fingers. You can turn that off.
+- Both talk to each other directly and encrypted, not over the internet. Both Shift keys together always bring the mouse back.
+
+## Türkçe
+
+- İki bilgisayara tek fare ve klavye: fareyi ekranın kenarından it, öbür bilgisayara geçsin, tuşların da onunla gider. Windows ve Mac arasında çalışır. Ayarlarda İki bilgisayar bölümünden bağlarsın.
+- Birinde kopyaladığını öbüründe yapıştırırsın, resimler de dahil.
+- Tarayıcı sekmesini tutup kenardan it: sayfa orada açılır. Sekme burada da kalır.
+- Windows'un Ctrl tuşu Mac'te Command gibi çalışır, tersi de öyle. Kopyala ve yapıştır aynı parmakta kalır. İstersen kapatırsın.
+- İkisi doğrudan ve şifreli konuşur, internetten geçmez. İki Shift'e birlikte basınca fare her zaman geri gelir.
+
 # 0.41.4
 
 ## English

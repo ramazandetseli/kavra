@@ -4,6 +4,7 @@
 #[cfg(not(windows))]
 compile_error!("Kavra Bar is for Windows. The Mac app is in the mac folder.");
 
+mod across;
 mod bar;
 mod blue;
 mod center;
@@ -69,6 +70,8 @@ pub const JOBS: u32 = WM_APP + 6;
 pub const DOCTOR: u32 = WM_APP + 7;
 /// The window of the city wants to know how the houses stand.
 pub const TOWN: u32 = WM_APP + 8;
+/// It has changed something about the other computer.
+pub const ACROSS: u32 = WM_APP + 9;
 /// The Windows key was pressed alone.
 pub const LAUNCH: u32 = WM_APP + 5;
 

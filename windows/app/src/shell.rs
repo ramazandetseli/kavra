@@ -589,7 +589,11 @@ fn plain(id: &str) -> Option<Pixels> {
 }
 
 fn read_png(file: &Path) -> Option<Pixels> {
-    let mut decoder = png::Decoder::new(std::fs::File::open(file).ok()?);
+    decode_png(std::fs::File::open(file).ok()?)
+}
+
+pub fn decode_png(file: impl std::io::Read) -> Option<Pixels> {
+    let mut decoder = png::Decoder::new(file);
     decoder.set_transformations(png::Transformations::normalize_to_color8() | png::Transformations::ALPHA);
     let mut reader = decoder.read_info().ok()?;
     let mut data = vec![0; reader.output_buffer_size()];

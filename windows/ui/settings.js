@@ -1,6 +1,7 @@
 let settings = {}, version = "", tab = "features", found = null
 let pending = null
 let draft = { bug: false, text: "", contact: "", log: false, sent: "" }
+let pair = null, typed = { code: "", address: "" }, misfit = false
 let claude = false, phone = null, code = null, trouble = "", desk = null, doctor = null, span = "week"
 const job = { text: "", path: "" }
 function save(change) {
@@ -9,7 +10,7 @@ function save(change) {
   pending = { ...change }
   setTimeout(() => { invoke("save", { change: pending }); pending = null }, 30)
 }
-const tabs = { features: L("Features", "Özellikler"), look: L("Appearance", "Görünüm"), act: L("Behaviour", "Davranış"), apps: L("Apps", "Uygulamalar"), search: L("Search", "Arama"), jobs: L("Jobs", "İşler"), doctor: L("Token doctor", "Token Doktoru"), phone: L("Phone", "Telefon"), word: L("Write to us", "Bize yaz"), kavra: "Kavra" }
+const tabs = { features: L("Features", "Özellikler"), look: L("Appearance", "Görünüm"), act: L("Behaviour", "Davranış"), apps: L("Apps", "Uygulamalar"), search: L("Search", "Arama"), jobs: L("Jobs", "İşler"), doctor: L("Token doctor", "Token Doktoru"), phone: L("Phone", "Telefon"), across: L("Two computers", "İki bilgisayar"), word: L("Write to us", "Bize yaz"), kavra: "Kavra" }
 
 const row = (title, control, note) => make("div", { class: "row" }, make("strong", {}, title), control, note && make("small", {}, note))
 function slide(title, name, low, high, step, show, note) {
@@ -193,6 +194,34 @@ const pages = {
       }, true)), trouble && make("p", { class: "trouble" }, trouble),
       make("p", {}, L("The bot is shared, but everybody only reaches their own computer. Messages pass through a small server that does not keep them. Whoever runs it could in theory read them, so the screen stays closed until you open it.", "Bot ortak ama herkes yalnız kendi bilgisayarına ulaşır. Mesajlar, onları saklamayan küçük bir sunucudan geçer. Sunucuyu işleten kişi teoride okuyabilir, bu yüzden ekran sen açana kadar kapalı kalır."))].filter(Boolean)
   },
+  across() {
+    const button = (text, act, strong) => make("button", { class: strong ? "strong" : "soft", onclick: act }, text), head = [make("h1", {}, tabs.across)]
+    const again = async (name, more) => { await invoke(name, more); await nearby(true) }
+    const saved = pair?.saved, set = change => { Object.assign(saved, change); invoke("across_change", { change }); render() }
+    const check = (title, name, note) => { const input = make("input", { type: "checkbox", "aria-label": title }); input.checked = saved[name]; input.onchange = () => set({ [name]: input.checked }); return row(title, input, note) }
+    if (pair?.pair?.host) return [...head, make("p", {}, L("On the other computer open Kavra's settings, choose Two computers and type this code there. This page changes by itself when it worked. The code works for 10 minutes.", "Öbür bilgisayarda Kavra'nın ayarlarını aç, İki bilgisayar'a gir ve bu kodu orada yaz. Olunca bu sayfa kendiliğinden değişir. Kod 10 dakika geçerli.")),
+      make("p", { class: "key", "aria-label": L("The code", "Kod") }, pair.pair.code), pair.pair.address && make("p", {}, L("If they do not find each other, this computer's address is ", "Birbirini bulamazlarsa bu bilgisayarın adresi: ") + pair.pair.address + "."),
+      pair.trouble === "busy" && make("p", { class: "trouble" }, L("Another program uses the door that Kavra needs. Show the code on the other computer instead.", "Kavra'nın kullandığı kapı başka bir programda. Kodu öbür bilgisayarda göster.")),
+      make("p", {}, L("If Windows asks whether Kavra may use the network, allow it for private networks.", "Windows, Kavra ağı kullansın mı diye sorarsa özel ağlar için izin ver.")), make("div", { class: "row" }, button(L("Cancel", "Vazgeç"), () => again("across_stop")))].filter(Boolean)
+    if (pair?.pair) return [...head, make("p", {}, L("Looking for the computer with this code. Both have to be in the same Wi-Fi or on the same router.", "Bu koddaki bilgisayar aranıyor. İkisi de aynı Wi-Fi'da ya da aynı modemde olmalı.")),
+      pair.trouble === "code" && make("p", { class: "trouble" }, L("It is there, but it does not know this code. Is it still shown, and typed right?", "Bilgisayar bulundu ama bu kodu tanımıyor. Kod hâlâ ekranda mı, doğru yazdın mı?")),
+      pair.trouble === "nobody" && make("p", { class: "trouble" }, L("Nobody answers yet. Is the code still shown there? You can also cancel and type the address below the code.", "Henüz cevap veren yok. Kod orada hâlâ görünüyor mu? Vazgeçip kodun altındaki adresi de yazabilirsin.")), make("div", { class: "row" }, button(L("Cancel", "Vazgeç"), () => again("across_stop")))].filter(Boolean)
+    if (saved) return [...head, make("p", {}, !saved.on ? L("Switched off.", "Kapalı.") : pair.state === "on" ? L(`${saved.name} is there. Push the mouse over the edge.`, `${saved.name} bağlı. Fareyi kenardan it, oraya geçsin.`) : L(`Waiting for ${saved.name}. Is Kavra open there?`, `${saved.name} bekleniyor. Orada Kavra açık mı?`)),
+      check(L("One mouse and keyboard for both", "Tek fare ve klavye"), "on"),
+      row(L(`Where ${saved.name} stands`, `${saved.name} nerede duruyor`), make("div", { class: "pick" }, ...Object.entries({ left: L("Left", "Solda"), right: L("Right", "Sağda"), top: L("Above", "Üstte"), bottom: L("Below", "Altta") }).map(([side, text]) => make("button", { "aria-pressed": saved.side === side, onclick: () => set({ side }) }, text))), L("The mouse goes over there. Both Shift keys together always bring it back.", "Fare o kenardan geçer. İki Shift'e birlikte basınca her zaman geri gelir.")),
+      check(L("What I copy is on both", "Kopyaladığım ikisinde de olsun"), "copies", L("Texts and pictures up to 40 MB. What a password manager marks as secret stays here.", "Yazı ve 40 MB'a kadar resim. Şifre yöneticisinin gizli işaretlediği şey gitmez.")),
+      check(L("Carry a browser tab over", "Tarayıcı sekmesini taşı"), "pages", L("Hold a tab and push it over the edge. The page opens there, and the tab stays here.", "Sekmeyi tutup kenardan it. Sayfa orada açılır, sekme burada da kalır.")),
+      saved.system !== "windows" && check(L("Shortcuts as on that computer", "Kısayollar karşıdakine uysun"), "turned", L("The Mac's Command key works as Ctrl here. So copy and paste stay under the same fingers.", "Mac'in Command tuşu burada Ctrl olur. Kopyala ve yapıştır aynı parmakta kalır.")),
+      row(L("Forget this computer", "Bu bilgisayarı unut"), button(L("Forget", "Unut"), () => again("across_forget")))].filter(Boolean)
+    const field = (name, hint, label) => { const input = make("input", { type: "text", class: "write", placeholder: hint, "aria-label": label, spellcheck: "false", autocomplete: "off" }); input.value = typed[name]; input.oninput = () => typed[name] = input.value; input.onkeydown = event => { if (event.key === "Enter") join() }; return input }
+    const join = async () => { misfit = !await invoke("across_pair", { code: typed.code, address: typed.address }); if (!misfit) typed = { code: "", address: "" }; await nearby(true) }
+    return [...head, make("p", {}, L("Use one mouse and one keyboard on two computers. Push the mouse over the edge and it is on the other one. What you copy is there too, pictures as well. It works between Windows and Mac.", "İki bilgisayarı tek fare ve klavyeyle kullan. Fareyi kenardan it, öbürüne geçsin. Kopyaladığın da orada olur, resimler de. Windows ve Mac arasında çalışır.")),
+      make("ol", {}, make("li", {}, L("Install Kavra on both, in the same Wi-Fi.", "İkisine de Kavra kur, aynı Wi-Fi'da olsunlar.")), make("li", {}, L("With a Mac, press Show a code there.", "Biri Mac ise Kod göster'e orada bas.")), make("li", {}, L("Type that code here.", "Çıkan kodu buraya yaz."))),
+      field("code", "ABCD-EFGH-JKLM", L("The code of the other computer", "Öbür bilgisayardaki kod")), misfit && make("p", { class: "trouble" }, L("A code has 12 letters and digits.", "Kod 12 harf ve rakamdan oluşur.")),
+      make("details", {}, make("summary", {}, L("They do not find each other", "Birbirini bulamıyorlar")), field("address", "192.168.1.20", L("The address of the other computer", "Öbür bilgisayarın adresi"))),
+      make("div", { class: "row" }, button(L("Connect", "Bağlan"), join, true), button(L("Show a code here", "Kodu burada göster"), () => again("across_pair", { code: null, address: "" }))),
+      make("p", {}, L("They talk to each other directly and encrypted. Nothing goes through the internet, and Kavra keeps no keys that you press.", "İkisi doğrudan ve şifreli konuşur. İnternetten geçmez, Kavra bastığın tuşları saklamaz."))].filter(Boolean)
+  },
   word() {
     const field = (tag, more) => make(tag, { ...more, class: "write" })
     const text = field("textarea", { rows: 6, maxlength: 2000, placeholder: draft.bug ? L("What happened, and what did you do before?", "Ne oldu, öncesinde ne yapmıştın?") : L("What would make Kavra better?", "Kavra'da ne olsa güzel olur?"), "aria-label": L("Your message", "Mesajın") }); text.value = draft.text; text.oninput = () => { draft.text = text.value; send.disabled = draft.text.trim().length < 3 }
@@ -221,13 +250,18 @@ const pages = {
 }
 
 function render() {
-  $("tabs").replaceChildren(...Object.entries(tabs).map(([key, name]) => make("button", { role: "tab", "aria-selected": key === tab, onclick: () => { tab = key; render(); $("page").scrollTop = 0; if (key === "jobs") ask(); if (key === "doctor") consult() } }, name)))
+  $("tabs").replaceChildren(...Object.entries(tabs).map(([key, name]) => make("button", { role: "tab", "aria-selected": key === tab, onclick: () => { tab = key; render(); $("page").scrollTop = 0; if (key === "jobs") ask(); if (key === "doctor") consult(); if (key === "across") nearby(true) } }, name)))
   $("page").replaceChildren(...pages[tab]().filter(Boolean))
 }
 async function look() {
   const now = await invoke("phone_now"), changed = JSON.stringify(now) !== JSON.stringify(phone)
   phone = now; if (phone?.connected || !phone) { if (code && (phone?.connected || changed)) code = null }
   if (changed && (tab === "phone" || tab === "features")) render()
+}
+async function nearby(now) {
+  const next = await invoke("across_now"), changed = JSON.stringify(next) !== JSON.stringify(pair); pair = next
+  // Somebody who is typing the code keeps the cursor.
+  if ((changed && !document.activeElement?.matches("input[type=text]") || now) && tab === "across") render()
 }
 async function ask(wish = null) {
   const now = await invoke("jobs", { wish }); if (!now) return
@@ -241,8 +275,10 @@ async function consult(wish = null) {
   const bare = ({ at, ...rest }) => JSON.stringify(rest), changed = !doctor || bare(now) !== bare(doctor)
   doctor = now; if (changed && tab === "doctor") render()
 }
+setInterval(() => { if (tab === "across" && document.visibilityState === "visible") nearby() }, 1000)
 setInterval(() => { if (tab === "doctor" && document.visibilityState === "visible") consult() }, 10000)
 setInterval(() => { if (tab === "jobs" && document.visibilityState === "visible") ask() }, 2000)
 setInterval(() => { if (tab === "phone" && document.visibilityState === "visible") look() }, 1500)
 listen("settings", event => { const other = JSON.stringify(event.payload) !== JSON.stringify(settings); if (other && !document.activeElement?.matches("input[type=range], input[type=color]")) { settings = event.payload; render() } })
+nearby()
 invoke("begin").then(first => { settings = first.settings; version = first.version; claude = first.claude; if (!first.phone) { delete tabs.phone; delete tabs.word; delete tabs.jobs } { const wanted = asked.get("tab") ?? first.tab; if (tabs[wanted]) tab = wanted } look(); render(); if (tab === "jobs") ask(); if (tab === "doctor") consult() })

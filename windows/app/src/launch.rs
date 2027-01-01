@@ -603,7 +603,8 @@ unsafe extern "system" fn hook(code: i32, what: WPARAM, about: LPARAM) -> LRESUL
         return pass();
     }
     let key = &*(about.0 as *const KBDLLHOOKSTRUCT);
-    if key.dwExtraInfo == OURS {
+    // While the mouse is on the other computer, the keys are there too.
+    if key.dwExtraInfo == OURS || crate::across::away() {
         return pass();
     }
     let windows = [VK_LWIN.0 as u32, VK_RWIN.0 as u32].contains(&key.vkCode);

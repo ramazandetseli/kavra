@@ -79,6 +79,7 @@ pub fn start() {
     std::thread::spawn(crate::update::watch);
     std::thread::spawn(crate::glass::look);
     std::thread::spawn(crate::hidden::watch);
+    crate::across::start();
     let panel = [std::thread::spawn(prices), std::thread::spawn(facts), std::thread::spawn(claude), std::thread::spawn(songs), std::thread::spawn(crate::tray::watch)];
     let _ = FACTS.set(panel[1].thread().clone());
     let _ = SONGS.set(panel[3].thread().clone());

@@ -160,8 +160,12 @@ unsafe extern "system" fn hear(window: HWND, message: u32, first: WPARAM, second
         WM_MOUSEACTIVATE => return LRESULT(MA_NOACTIVATE as isize),
         NEWS => Event::News,
         SETTINGS => Event::Settings,
-        LOOK | PHONE => {
-            if message == LOOK { update::look() } else { phone::reload() }
+        LOOK | PHONE | crate::ACROSS => {
+            match message {
+                LOOK => update::look(),
+                PHONE => phone::reload(),
+                _ => crate::across::reload(),
+            }
             return LRESULT(0);
         }
         _ if message == SHELL.load(Relaxed) && message != 0 => {
@@ -2519,7 +2523,7 @@ impl Bar {
         // How far something reaches over an edge of the screen.
         let over = areas.iter().map(|area| (-area.x).max(-area.y).max(area.x + area.w - self.wide())).fold(0.0, f32::max);
         let state = serde_json::json!({
-            "glance": self.glance_state(), "cards": self.glance.as_ref().map(|glance| spots(&glance.spots)), "signs": crate::hidden::state(), "tongue": self.spoken().map(|one| one.short.clone()), "tongues": self.tongues.iter().map(|one| one.name.clone()).collect::<Vec<_>>(),
+            "across": crate::across::state(), "glance": self.glance_state(), "cards": self.glance.as_ref().map(|glance| spots(&glance.spots)), "signs": crate::hidden::state(), "tongue": self.spoken().map(|one| one.short.clone()), "tongues": self.tongues.iter().map(|one| one.name.clone()).collect::<Vec<_>>(),
             "date": self.time.1, "over": over, "saving": crate::tray::saving(), "tray": [self.tray.net.map(i32::from), self.tray.sound.map(i32::from), self.tray.battery.map(|(left, _)| i32::from(left))],
             "ready": lock(&KAVRA.ready).as_ref().map(|release| release.version.clone()), "center": crate::center::state(), "lid": crate::lid::state(), "leaf": self.quick.as_ref().map(|quick| (quick.month, quick.day.map(|day| day.to_string()))), "quick": self.quick.as_ref().map(|quick| spots(&quick.spots)), "items": items.collect::<Vec<_>>(), "icon": self.icon, "grow": self.grow.value, "down": self.down.value, "rise": self.rise.value, "shown": self.shown, "full": KAVRA.full.load(Relaxed),
             "name": self.named.is_some(), "menu": self.menu.as_ref().map(|menu| spots(&menu.spots)), "panel": spots(&self.spots), "pill": self.pill.iter().map(|(tool, text, _)| format!("{tool} {text}")).collect::<Vec<_>>(),

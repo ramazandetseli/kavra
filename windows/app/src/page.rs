@@ -132,6 +132,37 @@ fn phone_forget() {
 }
 
 #[tauri::command(async)]
+fn across_now() -> Value {
+    crate::across::now()
+}
+
+/// Without a code this computer shows one. With a code it looks for the computer that shows it.
+#[tauri::command(async)]
+fn across_pair(code: Option<String>, address: String) -> bool {
+    let fits = crate::across::pair(code.as_deref(), &address);
+    tell(crate::ACROSS);
+    fits
+}
+
+#[tauri::command(async)]
+fn across_stop() {
+    crate::across::stop();
+    tell(crate::ACROSS);
+}
+
+#[tauri::command(async)]
+fn across_forget() {
+    crate::across::forget();
+    tell(crate::ACROSS);
+}
+
+#[tauri::command(async)]
+fn across_change(change: Value) {
+    crate::across::change(&change);
+    tell(crate::ACROSS);
+}
+
+#[tauri::command(async)]
 fn telegram(link: String) {
     if link.starts_with("https://t.me/") {
         shell::com();
@@ -273,7 +304,7 @@ pub fn run() {
     let port = std::env::var("KAVRA_CHECK_PORT").ok().and_then(|port| port.parse::<u16>().ok()).map(|port| format!(" --remote-debugging-port={port}")).unwrap_or_default();
     let build = tauri::Builder::default()
         .manage(Known::default())
-        .invoke_handler(tauri::generate_handler![begin, save, tongue, all_apps, icon, pin, site, terms, look, door, assets, save_assets, phone_now, phone_connect, phone_allow, phone_forget, telegram, log, word, jobs, doctor, town, town_looks, town_keep, town_picture, town_web, town_open, quit])
+        .invoke_handler(tauri::generate_handler![begin, save, tongue, all_apps, icon, pin, site, terms, look, door, assets, save_assets, phone_now, phone_connect, phone_allow, phone_forget, telegram, across_now, across_pair, across_stop, across_forget, across_change, log, word, jobs, doctor, town, town_looks, town_keep, town_picture, town_web, town_open, quit])
         .setup(move |app| {
             // A small laptop with big letters has less room than the window would like.
             let room = app.primary_monitor()?.map_or(620.0, |screen| screen.size().height as f64 / screen.scale_factor() - 90.0);

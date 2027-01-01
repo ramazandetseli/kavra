@@ -1,5 +1,5 @@
 // One mouse for two computers, on a real Mac: node across.mjs <Kavra> <folder for the photos>. The other computer is shared/peer.mjs.
-import { execFileSync, spawn, spawnSync } from "node:child_process"
+import { execFileSync, spawn } from "node:child_process"
 import { mkdirSync, mkdtempSync, readFileSync, statSync, writeFileSync } from "node:fs"
 import { createServer } from "node:http"
 import { deflateSync } from "node:zlib"
@@ -11,7 +11,8 @@ const [program, out] = process.argv.slice(2).map(path => resolve(path)), here = 
 mkdirSync(out, { recursive: true }); let bad = 0; const all = []
 const say = (good, text) => { const line = `${good ? "ok  " : "FAIL"} ${String(text).slice(0, 700)}`; all.push(line); writeFileSync(join(out, "across.txt"), all.join("\n")); console.log(good ? line : `::error title=FAIL::${line}`); if (!good) bad++ }
 const until = async (act, text, time = 10000) => { let last; for (const end = Date.now() + time; Date.now() < end; await nap(60)) { last = await act(); if (last) { say(true, text); return last } } say(false, `${text} (${JSON.stringify(last)})`) }
-const photo = name => spawnSync("screencapture", ["-x", join(out, name)])
+// Never in one piece: a peer that says nothing for four seconds is taken for gone.
+const run = (tool, ...words) => new Promise(done => spawn(tool, words, { stdio: "ignore" }).on("exit", done)), photo = name => run("screencapture", "-x", join(out, name))
 say(/ALL OK/.test(execFileSync(program, ["--across"], { encoding: "utf8" })), "words, keys and edges: " + execFileSync(program, ["--across"], { encoding: "utf8" }).trim())
 const home = mkdtempSync(join(tmpdir(), "kavra-")), tool = join(home, "hands"); execFileSync("swiftc", ["-O", join(here, "across.swift"), "-o", tool], { stdio: "inherit" })
 const hands = spawn(tool); let words = "", waits = []; hands.stdout.on("data", part => { words += part; for (let at; (at = words.indexOf("<")) >= 0; words = words.slice(at + 1)) waits.shift()?.(words.slice(0, at).trim()) }); hands.stderr.on("data", part => console.log("hands: " + part))
@@ -27,7 +28,7 @@ const png = (w, h, colour) => { const head = Buffer.alloc(13); head.writeUInt32B
 
 // Kavra shows the code, and a Windows computer comes
 pair(true); start(); await nap(6000); const wrong = new Peer(seed("ABCD-EFGH-JKLN")).visit(); await until(() => wrong.closed || wrong.failed, "somebody with a wrong code does not come in"); say(!wrong.open && !wrong.about, "and learns nothing")
-let peer = new Peer(seed(code), "PC of Ada"); peer.system = "windows"; peer.visit(); if (!await until(() => peer.open, "the one with the right code does", 20000)) { photo("across-none.png"); process.exit(1) }
+let peer = new Peer(seed(code), "PC of Ada"); peer.system = "windows"; peer.visit(); if (!await until(() => peer.open, "the one with the right code does", 20000)) { await photo("across-none.png"); process.exit(1) }
 await until(() => read("across.json")?.key === peer.lasting.toString("base64"), "both keep the same key for the next time"); say((statSync(join(folder, "across.json")).mode & 0o777) === 0o600, "which nobody else may read"); say(peer.about.system === "mac" && peer.about.name, "it says who it is: " + JSON.stringify(peer.about)); await until(() => peer.get("stands")[0]?.side === "right", "and where the other one is")
 const lasting = peer.lasting; peer.end(); await nap(600); const old = new Peer(seed(code)).visit(); await until(() => old.closed, "the code does not work twice"); say(!old.open, "nobody is let in")
 const again = async () => { peer = new Peer(lasting, "PC of Ada"); peer.system = "windows"; peer.visit(); await until(() => peer.open, "the lasting key works", 20000); await nap(900) }; await again()
@@ -41,16 +42,16 @@ peer.clear(); const file = join(home, "photo.png"); writeFileSync(file, png(50, 
 
 if (ready) {
   // the mouse of the other computer comes here
-  spawnSync("open", ["-a", "TextEdit"]); await nap(4000); spawnSync("osascript", ["-e", 'tell application "TextEdit" to make new document', "-e", 'tell application "TextEdit" to activate']); await nap(1500); say(true, "in front: " + await hand("front"))
+  await run("open", "-a", "TextEdit"); await nap(4000); await run("osascript", "-e", 'tell application "TextEdit" to make new document', "-e", 'tell application "TextEdit" to activate'); await nap(1500); say(true, "in front: " + await hand("front"))
   await hand("set", 400, 200); peer.enter(.5); await until(async () => { const [x, y] = await spot(); return near(x, 1) && near(y, high / 2) }, "its mouse comes in at the left edge"); peer.move(300, 50); await until(async () => { const [x, y] = await spot(); return near(x, 301) && near(y, high / 2 + 50) }, "and moves: " + await hand("where"))
-  for (const key of [0xb, 0x8, 0xf, 0xf, 0x12]) peer.tap(key); peer.tap(0xe1, 0x1e); peer.tap(0x2c); peer.tap(0x1c); await nap(600); photo("across-guest.png"); peer.tap(0xe0, 0x04); await nap(300); peer.clear(); peer.tap(0xe0, 0x06); await until(() => peer.get("copied").some(word => word.data.toString() === "hello! y"), "its keys write here, and Ctrl C copies: " + JSON.stringify(peer.get("copied").map(word => word.data.toString())))
+  for (const key of [0xb, 0x8, 0xf, 0xf, 0x12]) peer.tap(key); peer.tap(0xe1, 0x1e); peer.tap(0x2c); peer.tap(0x1c); await nap(600); await photo("across-guest.png"); peer.tap(0xe0, 0x04); await nap(300); peer.clear(); peer.tap(0xe0, 0x06); await until(() => peer.get("copied").some(word => word.data.toString() === "hello! y"), "its keys write here, and Ctrl C copies: " + JSON.stringify(peer.get("copied").map(word => word.data.toString())))
   peer.clear(); peer.key(0xe1, true); await nap(200); say(await hand("down", 56) === "true", "a key is held"); peer.move(-4000, 0); await until(() => peer.get("leave").length, "the mouse goes back over the edge"); await nap(200); say(await hand("down", 56) === "false", "and no key stays down here")
   peer.clear(); peer.enter(.5); await nap(200); await push(30, 0, 3); await until(() => peer.get("release").length, "who takes the mouse of this Mac has it")
   // the mouse of this Mac goes there
   await hand("set", 60, Math.round(high * .25)); peer.clear(); await push(-40, 0, 4); const enter = await until(() => peer.get("enter")[0], "pushed over the edge the mouse goes there"); say(near(enter?.at * 100, 25, 2), `at the same height: ${enter?.at}`); await nap(300); const park = await spot(); say(await hand("seen") === "false", "the arrow is hidden: " + await hand("seen"))
   peer.clear(); await push(25, 10, 12); await push(-25, 0, 4); await nap(200); const sum = name => peer.get("move").reduce((all, step) => all + step[name], 0); say(near(sum("x"), 200, 3) && near(sum("y"), 120, 3), `every step arrives there: ${sum("x")} ${sum("y")}`); say((await spot()).join() === park.join(), `and the one here waits: ${park}`)
   await hand("mouse", 1); await hand("mouse", 0); await hand("wheel", 2); await hand("key", 55, 1); await hand("key", 8, 1); await hand("key", 8, 0); await hand("key", 55, 0); await nap(300)
-  say(peer.get("button").map(word => +word.down).join() === "1,0" && peer.get("wheel").some(word => word.y > 0), "so do clicks and the wheel: " + JSON.stringify(peer.get("wheel"))); const keys = peer.get("key").map(word => word.key.toString(16) + (word.down ? "+" : "-")).join(" "); say(keys === "e3+ 6+ 6- e3-", "and the keys: " + keys); photo("across-away.png")
+  say(peer.get("button").map(word => +word.down).join() === "1,0" && peer.get("wheel").some(word => word.y > 0), "so do clicks and the wheel: " + JSON.stringify(peer.get("wheel"))); const keys = peer.get("key").map(word => word.key.toString(16) + (word.down ? "+" : "-")).join(" "); say(keys === "e3+ 6+ 6- e3-", "and the keys: " + keys); await photo("across-away.png")
   peer.leave(.75); await until(async () => { const [x, y] = await spot(); return near(x, 1) && near(y, high * .75, 4) }, "it comes back where it left there"); say(await hand("seen") === "true", "and is seen again"); peer.clear(); await push(20, 0, 3); await nap(200); say(!peer.heard.length, "then everything stays here")
   await push(-60, 0, 4); await until(() => peer.get("enter").length, "over again"); await hand("key", 56, 1); await hand("key", 60, 1); await until(() => peer.get("release").length, "both Shift keys bring it back"); await hand("key", 56, 0); await hand("key", 60, 0); await nap(200)
   await push(50, 0, 3); await hand("mouse", 1); peer.clear(); await push(-60, 0, 6); await nap(300); say(!peer.get("enter").length, "who marks a text does not fall over the edge"); await hand("mouse", 0); await nap(200)
@@ -58,7 +59,7 @@ if (ready) {
   await again(); await hand("set", 60, 300); await push(-40, 0, 4); await until(() => peer.get("enter").length, "over"); peer.silent = true; await nap(5500); const quiet = await spot(); await push(30, 0, 4); await nap(200); say((await spot())[0] > quiet[0] + 60, "and a computer that falls silent gives the mouse back"); peer.end(); await nap(500); await again()
   // a page
   const asked = []; createServer((ask, answer) => { asked.push(ask.url); answer.setHeader("content-type", "text/html"); answer.end("<title>Kavra page</title><h1>Hello</h1>") }).listen(9555, "127.0.0.1")
-  peer.page("file:///etc/passwd"); peer.page("http://127.0.0.1:9555/hello?a=1"); await until(() => asked.includes("/hello?a=1"), "a page from there opens here", 40000); await nap(4000); say(true, "in front: " + await hand("front")); photo("across-page.png")
+  peer.page("file:///etc/passwd"); peer.page("http://127.0.0.1:9555/hello?a=1"); await until(() => asked.includes("/hello?a=1"), "a page from there opens here", 40000); await nap(4000); say(true, "in front: " + await hand("front")); await photo("across-page.png")
 }
 peer.end(); await stop()
 // the other way round: Kavra types the code

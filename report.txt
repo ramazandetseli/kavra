@@ -1,0 +1,92 @@
+idle 308 35
+working 374 35
+tokens 308 35
+ask 540 193
+delete 540 193
+edit 540 203
+question 540 224
+news 520 230
+clips 480 222
+clips-asks 480 318
+changes 560 328
+greet 480 136
+crowded 180 35
+home 610 385
+grown 610 435
+rest 610 385
+many 610 424
+tour-terms 560 362
+tour-hello 520 268
+tour-glance 520 268
+tour-door 520 268
+tour-drop 520 268
+tour-phone 520 268
+tour-end 520 268
+ok   without Claude Code nothing is written
+ok   a new settings file is made and emptied
+ok   the line is added once and the rest stays
+ok   the old settings are kept
+ok   turning it off gives the old settings back
+ok   broken settings are left alone
+ok   it sees what is risky in a command, as on Windows: ALL OK 87, days 111 none 000 100 010 111
+ok   and counts each day, week and month once
+ok   it keeps a Mac awake with its lid closed only when it may, and gives that up again: 0010100 taken true given true lid none
+ok   it finds and counts the 12 newer AI tools, as on Windows: kilo 563, cline 1173, roo 450, qwen 80, kimi 30, goose 77, droid 10, openclaw 16, pi 32, hermes 44, ollama 6, lmstudio 10 | 90 true true 8800 90000 true | 20 text 20 text 25 text 6 false 5 | 0010100 taken true given true lid none | kilo:Use the free model, qwen:Write a test
+ok   the token doctor says the same as on Windows
+ok   a week goes from Monday to Sunday, as on Windows: 2026-12-21 [1001, 0, 501, 0, 0, 0, 0] Claude 1502 2
+2026-12-21 [1001, 0, 501, 0, 0, 0, 0] Claude 1502 2
+2026-12-14 [101, 0, 55, 0, 0, 0, 301] Claude 402, Codex 55 0
+2026-12-14 2026-12-21 2026-12-21 2026-12-21
+ok   the houses of the city are the same as on Windows
+ok   it greets with the same words as on Windows
+ok   a new chat opens in the project with the notes: [3J[H[2J/var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/tmpt1a_2skb/It's $HOME `x`
+Read the notes of my last chat first: /var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/tmpt1a_2skb/It's $HOME `x`/notes/BCD1CDB9-BAA4-4A41-BCE5-11DB0ACB4812/notes.md Then say in two sentences where we stopped, and wait for me. Change nothing yet.
+--add-dir
+/var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/tmpt1a_2skb/It's $HOME `x`/notes/BCD1CDB9-BAA4-4A41-BCE5-11DB0ACB4812
+It's a note
+ok   without Kavra the question stays in the terminal
+ok   Kavra waits for questions
+ok   a question arrives
+ok   allowed: {"hookSpecificOutput":{"hookEventName":"PermissionRequest","decision":{"behavior":"allow"}}}
+ok   and it is cleared away
+ok   refused
+ok   left to the terminal
+ok   a question is answered: {'behavior': 'allow', 'updatedInput': {'questions': [{'multiSelect': False, 'options': [{'label': 'A', 'description': ''}, {'label': 'B', 'description': ''}], 'question': 'Which one?', 'header': 'One'}], 'answers': {'Which one?': 'B'}}}
+ok   a job from the phone does not ask here
+ok   a question stays while nobody answers
+ok   an answer in the terminal closes it here
+ok   another program of Claude Code does not close it
+ok   a command allowed in the terminal closes it too
+ok   a question whose Claude Code is gone disappears
+ok   when Kavra ends, the question stays in the terminal
+ok   the question before the copies freezes nothing: stuck for 0.0 seconds at most, the Mac itself for 0.0, free clips 0 -, while opening 0.0
+ok   the copy that was there is in the list: free clips 1 copied before
+ok   a new copy freezes nothing: stuck for 0.0 seconds at most, the Mac itself for 0.0, free clips 2 copied in another app, while opening 0.0
+ok   a new copy arrives: free clips 2 copied in another app
+ok   the question before the copies freezes nothing: stuck for 0.0 seconds at most, the Mac itself for 0.0, free clips 0 -, while opening 0.0
+ok   a question of macOS whose icon does not come freezes nothing: stuck for 0.0 seconds at most, the Mac itself for 0.0, free clips 0 -, while opening 0.0
+ok   once the icon is there, macOS asks
+ok   a question of macOS freezes nothing: stuck for 0.0 seconds at most, the Mac itself for 0.0, free clips 0 -, while opening 0.0
+ok   the copy that was there is in the list: asks clips 1 copied before
+ok   a new copy freezes nothing: stuck for 0.0 seconds at most, the Mac itself for 0.0, asks clips 1 copied before, while opening 0.0
+ok   macOS is not made to ask at every copy: asks clips 1 copied before
+ok   without Telegram a cloud waits under the notch: 2026-12-21
+ok   and it does not go away by itself
+ok   not even when Kavra starts again
+ok   a click opens it, and only then it is gone
+ok   whoever comes back is greeted
+ok   but only once in each part of the day
+ok   the project is a house in the city: ,/Users/runner/kavra-shop
+ok   its story goes back to before Kavra was there: Built on 23 November 2026. You worked here on 4 days and finished 4 jobs with 1.7 million tokens. It all began with Build a shop <b>with</b> a cart 
+ok   what the person chooses is kept: {'x': 4, 'light': 2, 'wall': 5, 'y': 2, 'flag': True, 'shape': 'round', 'roof': 'garden'}
+ok   its picture is in Pictures
+ok   the page cannot leave, load anything, or open a folder that is no house: shut about:blank
+ok   one click goes on where the work stopped
+ok   with the same chat, in the same folder: ['/Users/runner/kavra-shop/web', '--resume', 'c1ty-0001', '']
+ok   when somebody goes on elsewhere, the city closes by itself
+ok   without a new version it stays quiet: closed
+ok   a new version is told while Kavra runs: news
+ok   a changed file is not installed
+ok   the update takes the old one's place: 0.42.1
+ok   and Kavra starts again
+ok   nothing is left behind: Kavra.app

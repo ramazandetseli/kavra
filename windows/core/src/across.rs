@@ -439,6 +439,11 @@ fn bounds(screens: &[Screen]) -> Option<Screen> {
 
 /// The mouse stands on `from` and wants to go to `to`. If that leads over the edge to the other computer: how far along it.
 pub fn crosses(screens: &[Screen], side: Side, from: (f64, f64), to: (f64, f64)) -> Option<f32> {
+    // A computer whose screens are off may have none. The way back stays open all the same.
+    if screens.is_empty() {
+        let step = [from.0 - to.0, to.0 - from.0, from.1 - to.1, to.1 - from.1][side as usize];
+        return (step >= 1.0).then_some(0.5);
+    }
     let here = screens.iter().find(|screen| holds(screen, from.0, from.1))?;
     let (x, y) = (to.0.clamp(here.0, here.2 - 1.0), to.1.clamp(here.1, here.3 - 1.0));
     let (out, next) = match side {
@@ -727,6 +732,8 @@ mod tests {
                 }
             }
         }
+        assert_eq!(crosses(&[], Side::Left, (0.0, 0.0), (-3.0, 0.0)), Some(0.5));
+        assert_eq!(crosses(&[], Side::Left, (0.0, 0.0), (3.0, 9.0)), None);
         assert_eq!(enters(&two, Side::Right, 0.5).0, 3838.0);
         assert_eq!(stays(&one, (5.0, 5.0), (-4.0, 2000.0)), (0.0, 1079.0));
         assert_eq!(stays(&two, (1919.0, 500.0), (1930.0, 500.0)), (1930.0, 500.0));

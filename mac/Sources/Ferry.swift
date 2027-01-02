@@ -1,6 +1,7 @@
 import AppKit
 import Carbon
 import IOKit.hidsystem
+import IOKit.pwr_mgt
 
 /// One mouse and one keyboard for two computers. The mouse leaves over the edge of the screen, and from then on everything that is pressed here
 /// goes to the other computer. What both say to each other is in Across.swift.
@@ -68,6 +69,10 @@ final class Ferry: ObservableObject {
     private var turn = 0
     private var now: (saved: Saved?, pair: Pair?) = (nil, nil)
     private var wanted = false
+    /// When the other computer said something last, and when this screen was last kept awake for it.
+    private var heardAt = Date.distantPast
+    private var wokeAt = Date.distantPast
+    private var awake = IOPMAssertionID(0)
 
     private let bell = DispatchSemaphore(value: 0)
     private var tap: CFMachPort?
@@ -290,6 +295,7 @@ final class Ferry: ObservableObject {
             line = Line(out: out, side: Across.Side(name: saved.side) ?? .left, copies: saved.copies, pages: saved.pages, turned: saved.turned && saved.system != "mac")
             screens = Self.look()
             copy = NSPasteboard.general.changeCount
+            heardAt = Date()
         }
         if host { out.say(.stands((Across.Side(name: saved.side) ?? .left).other)) }
         tell(.on)
@@ -299,10 +305,11 @@ final class Ferry: ObservableObject {
         while true {
             let word: Across.Word?
             do { word = try hear() } catch { break }
+            inside { heardAt = Date() }
             if Date().timeIntervalSince(looked) > 1 {
                 looked = Date()
                 let all = Self.look()
-                inside { screens = all }
+                if !all.isEmpty { inside { screens = all } }
                 if tap == nil, inside({ wanted }) { listen() }
                 if Hands.allowed != (trouble != "hands") { tell(.on, Hands.allowed ? "" : "hands") }
             }
@@ -331,6 +338,8 @@ final class Ferry: ObservableObject {
     private static func look() -> [CGRect] {
         var all = [CGDirectDisplayID](repeating: 0, count: 16), count: UInt32 = 0
         CGGetActiveDisplayList(16, &all, &count)
+        // A screen that sleeps is not active, but it is still there.
+        if count == 0 { CGGetOnlineDisplayList(16, &all, &count) }
         return all.prefix(Int(count)).map(CGDisplayBounds)
     }
 
@@ -340,11 +349,13 @@ final class Ferry: ObservableObject {
         defer { gate.unlock() }
         guard let line else { return }
         let guest = place == .guest
+        if guest, word != .beat { wake() }
         switch word {
         case .enter(let at):
             // If both left at the same moment, both mice go home again.
             guard place != .away else { return back(nil) }
             place = .guest
+            wake()
             spot = Across.enters(screens, line.side, at: at)
             go(spot, step: .zero)
             pulse()
@@ -377,6 +388,16 @@ final class Ferry: ObservableObject {
             if let done = parcel.take(word), line.copies { DispatchQueue.main.async { self.paste(done.data, picture: done.picture) } }
         }
     }
+
+    /// What a program presses does not wake a screen, so macOS has to be told that somebody is here.
+    private func wake() {
+        guard Date().timeIntervalSince(wokeAt) > 15 || CGDisplayIsAsleep(CGMainDisplayID()) != 0 && Date().timeIntervalSince(wokeAt) > 1 else { return }
+        wokeAt = Date()
+        IOPMAssertionDeclareUserActivity("Kavra: the mouse of the other computer" as CFString, kIOPMUserActiveLocal, &awake)
+    }
+
+    /// The other one says something every second. If it does not, it sleeps or is gone, and nobody should have to wait for that.
+    private var silent: Bool { Date().timeIntervalSince(heardAt) > 3 }
 
     // MARK: what Kavra presses for the other computer
 
@@ -469,7 +490,7 @@ final class Ferry: ObservableObject {
 
     /// The mouse goes to the other computer.
     private func leave(_ at: Float) {
-        guard place == .home, let line, let far = screens.max(by: { $0.maxX < $1.maxX }) else { return }
+        guard place == .home, !silent, let line, let far = screens.max(by: { $0.maxX < $1.maxX }) else { return }
         place = .away
         (sent, sentButtons) = ([], [])
         Self.hide(true)
@@ -564,6 +585,7 @@ final class Ferry: ObservableObject {
         case .otherMouseUp: button = (Int(event.getIntegerValueField(.mouseEventButtonNumber)), false)
         default: button = nil
         }
+        if place == .away, silent { back(nil) }
         if place == .away {
             if let button {
                 if !button.down, down.remove(button.which) != nil { return true }

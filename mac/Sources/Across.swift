@@ -265,6 +265,11 @@ enum Across {
 
     /// The mouse stands on `from` and wants to go to `to`. If that leads over the edge to the other computer: how far along it.
     static func crosses(_ screens: [CGRect], _ side: Side, from: CGPoint, to: CGPoint) -> Float? {
+        // A computer whose screens are off may have none. The way back stays open all the same.
+        if screens.isEmpty {
+            let step = [from.x - to.x, to.x - from.x, from.y - to.y, to.y - from.y][Int(side.rawValue)]
+            return step >= 1 ? 0.5 : nil
+        }
         guard let here = screens.first(where: { holds($0, from) }) else { return nil }
         let x = min(max(to.x, here.minX), here.maxX - 1), y = min(max(to.y, here.minY), here.maxY - 1)
         let (out, next): (Bool, CGPoint)
@@ -349,6 +354,7 @@ enum Across {
                 say(crosses(two, side, from: spot, to: CGPoint(x: spot.x + step.x, y: spot.y + step.y)).map { abs($0 - at) < 0.16 } ?? false, "in and out \(side) \(at)")
             }
         }
+        say(crosses([], .left, from: .zero, to: CGPoint(x: -3, y: 0)) == 0.5 && crosses([], .left, from: .zero, to: CGPoint(x: 3, y: 0)) == nil, "no screen")
         say(table.allSatisfy { code($0.0, wide: false) == $0.1 && usage($0.1, wide: true) == usage(swapped($0.1, wide: true), wide: false) }, "keys")
         return bad.isEmpty ? "ALL OK" : "WRONG: " + bad.joined(separator: ", ")
     }

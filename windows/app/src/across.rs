@@ -12,7 +12,7 @@ use std::collections::BTreeSet;
 use std::net::{IpAddr, SocketAddr, TcpListener, TcpStream, UdpSocket};
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU8, Ordering::SeqCst};
-use std::sync::{Arc, Mutex, OnceLock};
+use std::sync::{Arc, LazyLock, Mutex, OnceLock};
 use std::thread::Thread;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 use windows::core::{w, BOOL};
@@ -191,6 +191,33 @@ fn say(word: Word) {
     }
 }
 
+/// When the other computer said something last, in milliseconds of this program.
+static HEARD: AtomicU32 = AtomicU32::new(0);
+static START: LazyLock<Instant> = LazyLock::new(Instant::now);
+
+fn clock() -> u32 {
+    START.elapsed().as_millis() as u32
+}
+
+/// The other one says something every second. If it does not, it sleeps or is gone, and nobody should have to wait for that.
+fn silent() -> bool {
+    clock().wrapping_sub(HEARD.load(SeqCst)) > 3000
+}
+
+/// Keeps the screen on while the mouse of the other computer is here.
+fn wake() {
+    use windows::Win32::System::Power::{SetThreadExecutionState, ES_DISPLAY_REQUIRED, ES_SYSTEM_REQUIRED};
+    unsafe { SetThreadExecutionState(ES_DISPLAY_REQUIRED | ES_SYSTEM_REQUIRED) };
+}
+
+/// A screen that is off may be missing for a while. Then the last ones count.
+fn measure() {
+    let all = screens();
+    if !all.is_empty() {
+        *lock(&SCREENS) = all;
+    }
+}
+
 fn screens() -> Vec<Screen> {
     unsafe extern "system" fn each(_: HMONITOR, _: HDC, place: *mut RECT, all: LPARAM) -> BOOL {
         let (place, all) = (&*place, &mut *(all.0 as *mut Vec<Screen>));
@@ -257,6 +284,9 @@ fn loosen() {
 
 /// The mouse goes to the other computer.
 fn leave(at: f32) {
+    if silent() {
+        return;
+    }
     let all = lock(&SCREENS).clone();
     // The arrow cannot be hidden from other programs. At the right edge only a thin line of it is left.
     let Some(far) = all.iter().copied().max_by(|one, two| one.2.total_cmp(&two.2)) else { return };
@@ -322,6 +352,9 @@ unsafe extern "system" fn mouse_hook(code: i32, what: WPARAM, about: LPARAM) -> 
         WM_XBUTTONUP => Some((2 + high.clamp(1, 2) as u8, false)),
         _ => None,
     };
+    if away() && silent() {
+        back(None);
+    }
     if away() {
         if let Some((which, down)) = press {
             let bit = 1 << which;
@@ -845,7 +878,8 @@ fn talk(mut stream: TcpStream, from: SocketAddr, keys: &[Key], host: bool, coded
         return false;
     };
     tell("on", "");
-    *lock(&SCREENS) = screens();
+    measure();
+    HEARD.store(clock(), SeqCst);
     let scale = || f64::from(unsafe { windows::Win32::UI::HiDpi::GetDpiForSystem() }) / 96.0;
     *lock(&LINE) = Some(Line { out: out.clone(), side: Side::from(&saved.side).unwrap_or(Side::Right), copies: saved.copies, pages: saved.pages, turned: saved.turned && saved.system != "windows", scale: scale() });
     if host {
@@ -860,9 +894,13 @@ fn talk(mut stream: TcpStream, from: SocketAddr, keys: &[Key], host: bool, coded
     let (mut parcel, mut looked) = (Parcel::default(), Instant::now());
     let mut seen = turn;
     while let Ok(word) = ear.hear(&mut stream) {
+        HEARD.store(clock(), SeqCst);
         if looked.elapsed() > Duration::from_secs(1) {
             looked = Instant::now();
-            *lock(&SCREENS) = screens();
+            measure();
+            if WHERE.load(SeqCst) == GUEST {
+                wake();
+            }
             if let Some(line) = &mut *lock(&LINE) {
                 line.scale = scale();
             }
@@ -907,6 +945,7 @@ fn take(word: Word, parcel: &mut Parcel) {
                 return;
             }
             WHERE.store(GUEST, SeqCst);
+            wake();
             let spot = enters(&lock(&SCREENS), line.side, at);
             *lock(&SPOT) = spot;
             go(spot);

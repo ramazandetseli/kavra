@@ -26,6 +26,7 @@ while let line = readLine() {
         event.flags = CGEventFlags(rawValue: number[2] == 1 ? marks[number[1]] ?? 0 : 0)
         if marks[number[1]] != nil { event.type = .flagsChanged }
         event.post(tap: .cghidEventTap)
+    case "asleep": var all = [CGDirectDisplayID](repeating: 0, count: 8), count: UInt32 = 0; CGGetActiveDisplayList(8, &all, &count); said = "\(CGDisplayIsAsleep(CGMainDisplayID()) != 0), active screens: \(count)"
     case "down": said = "\(CGEventSource.keyState(.combinedSessionState, key: UInt16(number[1])))"
     case "front": said = NSWorkspace.shared.frontmostApplication?.localizedName ?? ""
     case "text": said = board.string(forType: .string) ?? "none"

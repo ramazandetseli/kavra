@@ -1,0 +1,65 @@
+ok   Kavra finds the other computer with the code
+ok   and says who it is: {"name":"runnervm8z2it","system":"windows","version":"0.42.1"}
+ok   both keep the same key for the next time
+ok   the code is used up
+ok   they meet again without a code
+ok   its mouse comes in at the right edge
+ok   and moves: 1022 384
+ok   it stops at the other edge
+ok   a click brings a window up: Untitled - Notepad
+ok   its keys write here, and Command C copies: []
+ok   the text arrives there once
+ok   a text from there is here: Merhaba dünya\nşğıİ
+ok   a picture from there can be pasted here
+ok   1400x900 Color [A=255, R=20, G=180, B=90]
+ok   and does not come back
+ok   a picture from here is there
+ok   so is a picture that was copied as a file
+ok   what a password manager marks stays here
+ok   a key is held
+ok   the mouse goes back over the edge
+ok   and no key stays down here
+ok   who takes the mouse of this computer has it
+ok   the other one does nothing any more
+ok   pushed over the edge the mouse goes there
+ok   at the same height: 0.25
+ok   every step arrives there: -200 120
+ok   and the one here waits: 1023,307
+ok   so do clicks and the wheel
+ok   and the keys: e0+ 6+ 6- e0- e3+ e3-
+ok   nothing of it happens here: *Untitled - Notepad
+ok   it comes back where it left there
+ok   and then everything stays here
+ok   over again
+ok   both Shift keys bring it back
+ok   without a Shift that stays
+ok   who marks a text does not fall over the edge
+ok   over once more
+ok   the line breaks, and the mouse is here at once: 1022,384 > 902,384
+ok   they find each other again
+ok   over
+ok   after three seconds without a word it comes home
+ok   and a computer that falls silent gives the mouse back
+ok   here again
+ok   a page from there opens here
+ok   Chrome with the page
+ok   browser: chrome Kavra page - Google Chrome
+ok   its tab: 196 110
+ok   a tab that is pushed over the edge opens there
+ok   the same page: http://127.0.0.1:9555/hello?a=1
+ok   and the mouse goes along
+ok   a button that was never pressed there is not let go there
+ok   and the tab is still here: chrome Kavra page - Google Chrome
+ok   the other one says that it stands above
+ok   the mouse goes over the upper edge
+ok   somebody with a wrong code does not come in
+ok   and learns nothing
+ok   the one with the right code does
+ok   and is known from then on
+ok   it learns where it stands
+ok   the code does not work twice
+ok   nobody is let in
+ok   the lasting key does
+ok   and its mouse works: 922,384
+ok   done
+ok   fail=0 ok=65

@@ -1,0 +1,231 @@
+ok   the bar starts and finds the open windows
+ok   apps: Windows Explorer [exe:c:\windows\explorer.exe] 0 pinned | Microsoft Edge [exe:c:\program files (x86)\microsoft\edge\application\msedge.exe] 0 pinned | Notepad [exe:c:\windows\system32\notepad.exe] 1 | Terminal [app:microsoft.windowsterminal_8wekyb3d8bbwe!app] 1
+ok   the terms come first
+ok   and before a yes nothing goes to the internet
+ok   a click elsewhere does not get around them
+ok   after a yes the welcome opens
+ok   at first Kavra is an island on the Windows taskbar
+ok   then the tour starts
+ok   its second page offers to connect Claude Code
+ok   its third page
+ok   Claude Code is connected
+ok   and its other settings stay
+ok   and the phone
+ok   the tour ends
+ok   whoever comes back is greeted by the island
+ok   greeting: Good afternoon The day is not over yet.
+ok   its panel says what was done
+ok   and one click puts it away
+ok   closed
+ok   the island is in front: KavraBar
+ok   and stays there after a click on the taskbar: KavraBar
+ok   the island opens on the taskbar
+ok   a piece of work shows what was changed
+ok   and goes back
+ok   and closes
+ok   cost on the taskbar: 17.0 MB as Task Manager counts, 25.8 MB private, 2 processes, processor 3.516% of one core
+ok   Claude Code's question opens on the island
+ok   allowed
+ok   and it closes
+ok   a command that deletes
+ok   needs a second press
+ok   refused
+ok   a third one
+ok   left to the terminal
+ok   a question with its answers
+ok   its second page
+ok   is answered
+ok   a long command
+ok   a click elsewhere closes it, and the island still says it
+ok   a click brings it back
+ok   a question whose Claude Code is gone disappears
+ok   one that the terminal answers
+ok   goes away by itself
+ok   one that runs
+ok   after a yes in the terminal goes away too
+ok   all is quiet
+ok   a job from the phone: asks nothing here
+ok   something to drag
+ok   the island asks what to do with a dropped picture
+ok   a PDF is made
+ok   next to the picture
+ok   it is kept on the shelf
+ok   a place to drop it
+ok   the file is carried from the shelf into another program
+ok   and leaves the shelf
+ok   all is quiet again
+ok   something to drag
+ok   once more
+ok   the text in a picture
+ok   Windows read: ﻿Kavra reads this / 
+ok   on the shelf
+ok   and off it
+ok   closed
+ok   the menu for the prices
+ok   are switched on
+ok   prices come
+ok   EUR/USD 1.0544 | Gold 3588.9 | S&P 500 7265.61 | Bitcoin 46600.14
+ok   closed again
+ok   the island has a menu
+ok   a switch in the menu turns the limits off
+ok   and on again
+ok   one click changes to the Kavra bar
+ok   and the Windows taskbar goes away
+ok   windows leave room for the bar: 704 of 768
+ok   network, sound and battery are on the bar
+ok   tray: [4,null,80]
+ok   the icon grows under the real mouse
+ok   a click brings the window up and down: "Untitled - Notepad" > "C:\ProgramData\GitHub\HostedComputeAgent\hosted-compute-agent" > "Untitled - Notepad"
+ok   the island opens
+ok   Claude's limit is read
+ok   Kilo is found and counted, Ollama and Kiro are found: [["Claude 1.6 M","Kilo 20 K"],[["Ollama"],["Kiro"]]]
+ok   each number stands beside its own tool: claude 1.6 M, + 69%, kilo 20 K
+ok   new tokens are counted at once
+ok   after 303 ms, and the total stands on the island: claude 1.6 M, + 69%, kilo 20 K
+ok   two bars show how full Claude's limits are, also beside tokens
+ok   work and tokens are read, and the week begins on Monday: [940000,0,240000,690000,1240000,1652400,0]
+ok   the week is saved
+ok   and says so
+ok   a click elsewhere closes the island
+ok   a console is on the bar
+ok   and so is a second one, wherever Windows opens it
+ok   consoles: app:microsoft.windowsterminal_8wekyb3d8bbwe!app 1 > app:microsoft.windowsterminal_8wekyb3d8bbwe!app 1, exe:c:\windows\system32\cmd.exe 1 > app:microsoft.windowsterminal_8wekyb3d8bbwe!app 2, exe:c:\windows\system32\cmd.exe 1
+ok   a program that does not want to close
+ok   its menu: Close
+ok   stays open when it is asked
+ok   its menu: Force
+ok   and is ended by force
+ok   the consoles are closed again
+ok   a right click opens the menu
+ok   and a click elsewhere closes it
+ok   Kavra hears about the icons beside the clock
+ok   there already: ["Safely Remove Hardware and Eject Media","Service Fabric Local Cluster Manager"]
+ok   other programs still learn where the taskbar is: 64 bits: 1 0,720,1024,768 | 32 bits: 1 0,720,1024,768
+ok   a program puts its icon beside the clock
+ok   a click on the arrow shows it
+ok   all of it is on the screen
+ok   a click arrives at the program
+ok   a right click makes room for its menu
+ok   and the menu works
+ok   the bar rests
+ok   a mouse that rests on an app sees both of its windows
+ok   all of it is on the screen
+ok   they stay while the mouse is on them
+ok   a click brings that window up
+ok   and the pictures go
+ok   they come again
+ok   and go when the mouse leaves
+ok   once more
+ok   the cross closes that window, and the other one stays
+ok   away
+ok   the bar rests
+ok   a click on the app brings its window up
+ok   without pictures
+ok   the bar rests
+ok   a second one puts it down
+ok   a window that is down keeps its last picture
+ok   a program that ended leaves no icon
+ok   and no picture
+ok   languages: WARNING: If the Windows Display Language has changed, it will take effect after the next sign-in. / WARNING: If the Windows Display Language has changed, it will take effect after the next sign-in. / en-US,tr-TR
+ok   a second language of the keyboard shows a sign
+ok   ["EN","0409","Untitled - Notepad",["English · US","Türkçe · Turkish Q"]]
+ok   a click changes it
+ok   and it stays
+ok   in the window that has the keyboard: 0409 > 041f
+ok   another click changes it back
+ok   six more clicks change it six times: [["EN","TR","041f"],["TR","EN","0409"],["EN","TR","041f"],["TR","EN","0409"],["EN","TR","041f"],["TR","EN","0409"]]
+ok   a right click lists them
+ok   closed
+ok   two windows
+ok   on the bar
+ok   the bar rests
+ok   both above it
+ok   one is in front
+ok   the bar rests
+ok   Win+Alt+H puts it aside
+ok   it is out of sight, and the other one is not
+ok   something else is in front: Untitled - Notepad
+ok   the bar has a sign for it
+ok   the bar rests
+ok   a click on the sign lists it
+ok   all of it is on the screen
+ok   a click brings it back to the front
+ok   and the sign goes
+ok   aside again
+ok   Win+Alt+Shift+H brings the last one back
+ok   nothing is aside
+ok   the menu puts all of an app aside
+ok   none is seen
+ok   a program that ended leaves nothing behind
+ok   the bar rests
+ok   the start button opens Kavra's search
+ok   and it has the keyboard: Kavra Bar
+ok   typing finds an app
+ok   typed: sound settings
+ok   "sound settings" finds Sound: Sound | Sound control panel | sound settings
+ok   typed: ses ayarlari
+ok   "ses ayarlari" finds Sound: Sound | Volume mixer | ses ayarlari
+ok   typed: bluethooth
+ok   "bluethooth" finds Bluetooth: Bluetooth | bluethooth
+ok   typed: ekran
+ok   "ekran" finds Display: Display | Project to a screen | Narrator | Take a screenshot | ekran
+ok   typed: update
+ok   "update" finds Windows Update: Windows Update | Windows Update history | update
+ok   typed: restart
+ok   "restart" finds Restart: Restart | restart
+ok   restarting asks once more
+ok   and works out a sum
+ok   escape clears it
+ok   a file in Documents is found
+ok   found: found Kavra note to myself.txt | found kavra note | lock | sleep | restart | off | gear
+ok   and escape closes it
+ok   the window before is in front again: Untitled - Notepad
+ok   the Windows key opens it too
+ok   enter closes it
+ok   and opens the app
+ok   the Windows key with S opens it, not the search of Windows
+ok   nothing of Windows is over it: KavraBar
+ok   the Windows key closes it again
+ok   the Windows key with D still shows the desktop: "Kavra Bar" > "Program Manager"
+ok   where Kavra cannot hear the key, its search takes the place of the Windows menu: KavraBar > KavraBar
+ok   closed
+ok   all is quiet
+ok   before Windows asks for the location, Kavra says why
+ok   a click on the network shows the networks around
+ok   a new one asks for its password
+ok   with the keyboard
+ok   the password is written down nowhere
+ok   escape closes it
+ok   no speaker on this machine
+ok   open once more
+ok   a click elsewhere closes it
+ok   open once more
+ok   shutting down asks first
+ok   a click elsewhere closes it
+ok   the Task Manager is open
+ok   its menu
+ok   it closes
+ok   it snows on the bar
+ok   the clock opens the calendar
+ok   all of it is on the screen
+ok   a click shows the next month
+ok   a day can be pressed
+ok   and back to today
+ok   a second click closes it
+ok   toasts: sent
+ok   the bell first says what it reads
+ok   all of it is on the screen
+ok   center: {"view":"why","count":0,"blue":null,"fly":null,"quiet":false,"place":false}
+ok   then the answer of Windows
+ok   center: {"view":"refused","count":0,"blue":null,"fly":null,"quiet":false,"place":false}
+ok   consent: HKLM:=Allow  / HKLM:\NonPackaged=  / HKCU:=Deny  / HKCU:\NonPackaged=
+ok   consent: HKLM:=Allow  / HKLM:\NonPackaged=Allow  / HKCU:=Allow  / HKCU:\NonPackaged=Allow
+ok   looked again
+ok   the notifications are there once Windows allows it: {"view":"on","count":2,"blue":null,"fly":null,"quiet":false,"place":false}
+ok   one can be cleared
+ok   and stays away
+ok   all can be cleared
+ok   and stay away
+FAIL a second click closes it, and nothing of it is kept (false)
+FAIL open once more (null)
+FAIL the check stopped: Error: not there: () => state()[where]?.find(spot => spot.name.includes(name)) /     at patient (file:///D:/a/mac-island/mac-island/windows/check/check.mjs:70:184) /     at spot (file:///D:/a/mac-island/mac-island/windows/check/check.mjs:72:31) /     at file:///D:/a/mac-island/mac-island/windows/check/check.mjs:240:89

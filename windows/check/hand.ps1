@@ -100,6 +100,8 @@ switch ($what) {
   'titles' { [Hand]::Titles() }
   'windows' { (Get-Process | Where-Object { $_.MainWindowTitle } | ForEach-Object { $_.MainWindowTitle }) -join '|' }
   'at' { $kind = New-Object Text.StringBuilder 300; $spot = New-Object Drawing.Point $x, $y; $window = [Hand]::GetAncestor([Hand]::WindowFromPoint($spot), 2); [void][Hand]::GetClassName($window, $kind, 300); $kind.ToString() }
+  # Win+Alt and a key, with Shift if the second number is 1.
+  'chord' { $all = @(0x5B, 0x12) + $(if ($y) { 0x10 }) + $x; foreach ($one in $all) { [Hand]::keybd_event($one, 0, 0, [UIntPtr]::Zero); Start-Sleep -Milliseconds 40 }; [array]::Reverse($all); foreach ($one in $all) { [Hand]::keybd_event($one, 0, 2, [UIntPtr]::Zero); Start-Sleep -Milliseconds 30 } }
   'key' { [Hand]::keybd_event($x, 0, 0, [UIntPtr]::Zero); [Hand]::keybd_event($x, 0, 2, [UIntPtr]::Zero) }
   # The Windows key with another one, and one that Kavra cannot hear, as over a program that runs as administrator.
   'with' { [Hand]::keybd_event(0x5B, 0, 0, [UIntPtr]::Zero); Start-Sleep -Milliseconds 60; [Hand]::keybd_event($x, 0, 0, [UIntPtr]::Zero); Start-Sleep -Milliseconds 40; [Hand]::keybd_event($x, 0, 2, [UIntPtr]::Zero); Start-Sleep -Milliseconds 40; [Hand]::keybd_event(0x5B, 0, 2, [UIntPtr]::Zero) }

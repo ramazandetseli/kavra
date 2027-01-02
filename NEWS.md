@@ -6,7 +6,8 @@
 - What you copy on one can be pasted on the other, pictures too.
 - Hold a browser tab and push it over the edge: the page opens there. The tab stays here.
 - The Ctrl key of Windows works as Command on the Mac and the other way round, so copy and paste stay under the same fingers. You can turn that off.
-- Both talk to each other directly and encrypted, not over the internet. Both Shift keys together always bring the mouse back.
+- Windows: Win+Alt+H puts the window in front aside. It is out of sight and out of Alt+Tab, and its program goes on. A sign on the bar or Win+Alt+Shift+H brings it back.
+- Both computers talk to each other directly and encrypted, not over the internet. Both Shift keys together always bring the mouse back.
 
 ## Türkçe
 
@@ -14,7 +15,8 @@
 - Birinde kopyaladığını öbüründe yapıştırırsın, resimler de dahil.
 - Tarayıcı sekmesini tutup kenardan it: sayfa orada açılır. Sekme burada da kalır.
 - Windows'un Ctrl tuşu Mac'te Command gibi çalışır, tersi de öyle. Kopyala ve yapıştır aynı parmakta kalır. İstersen kapatırsın.
-- İkisi doğrudan ve şifreli konuşur, internetten geçmez. İki Shift'e birlikte basınca fare her zaman geri gelir.
+- Windows: Win+Alt+H öndeki pencereyi kenara koyar. Ortada da Alt+Tab'da da görünmez, programı çalışmaya devam eder. Bardaki işaret ya da Win+Alt+Shift+H geri getirir.
+- İki bilgisayar doğrudan ve şifreli konuşur, internetten geçmez. İki Shift'e birlikte basınca fare her zaman geri gelir.
 
 # 0.41.4
 

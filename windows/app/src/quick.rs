@@ -28,6 +28,8 @@ pub enum Part {
     Bell,
     /// The icons that programs keep beside the clock.
     More,
+    /// The windows that were put aside.
+    Nook,
 }
 
 /// What the panel and the thread behind it share.
@@ -159,6 +161,7 @@ impl Bar {
             Under::Clock => Some(Part::Time),
             Under::Bell => Some(Part::Bell),
             Under::More => Some(Part::More),
+            Under::Nook => Some(Part::Nook),
             _ => None,
         }
     }
@@ -174,7 +177,7 @@ impl Bar {
         let thread = std::thread::spawn(move || {
             match part {
                 Part::Time => beat(turn),
-                Part::More => {}
+                Part::More | Part::Nook => {}
                 Part::Bell => {
                     shell::free();
                     gather(turn)
@@ -409,6 +412,7 @@ impl Bar {
             Part::Time => return 390.0,
             Part::Bell => return self.center_tall(),
             Part::More => return self.hidden_size().1,
+            Part::Nook => return self.nook_size().1,
             _ => {}
         }
         let shared = lock(&SHARED);
@@ -435,12 +439,13 @@ impl Bar {
             Part::Time => (Kind::Clock, 312.0),
             Part::Bell => (Kind::Bell, 384.0),
             Part::More => (Kind::More, self.hidden_size().0),
+            Part::Nook => (Kind::Nook, self.nook_size().0),
             _ => (Kind::Tray, WIDE),
         };
         let (x, wide) = self.place(kind).unwrap_or((self.wide(), 0.0));
         let middle = x + match part {
             Part::Sound => 34.0,
-            Part::Time | Part::Bell | Part::More => wide / 2.0,
+            Part::Time | Part::Bell | Part::More | Part::Nook => wide / 2.0,
             _ => 9.0_f32.min(wide),
         };
         let tall = self.quick_tall(part);
@@ -469,6 +474,7 @@ impl Bar {
             Part::Sound => (l("Sound", "Ses"), "ms-settings:sound"),
             Part::Bell => (l("Notifications", "Bildirimler"), "ms-settings:notifications"),
             Part::More => (l("Hidden icons", "Gizli simgeler"), "ms-settings:taskbar"),
+            Part::Nook => (l("Put aside", "Kenardakiler"), "ms-settings:multitasking"),
             _ => ("Wi-Fi", "ms-settings:network-wifi"),
         };
         self.paint.text(title, Area::new(left, area.y + 14.0, 160.0, 28.0), font(15.0, 600), LIGHT);
@@ -479,6 +485,7 @@ impl Bar {
             Part::Sound => self.draw_sound(&mut quick, area),
             Part::Bell => self.draw_center(&mut quick, area),
             Part::More => self.draw_hidden(&mut quick, area),
+            Part::Nook => self.draw_nook(&mut quick, area),
             _ => self.draw_air(&mut quick, area),
         }
         self.paint.unclip();

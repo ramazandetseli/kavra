@@ -61,6 +61,8 @@ pub struct Settings {
     pub market: bool,
     /// Small pictures of the windows above an app.
     pub glance: bool,
+    /// Windows can be put aside.
+    pub nook: bool,
     /// The icons that programs keep beside the clock.
     pub hidden: bool,
     /// The language of the keyboard.
@@ -125,6 +127,7 @@ impl Default for Settings {
             door: false,
             market: false,
             glance: true,
+            nook: true,
             hidden: true,
             tongue: true,
             blue: true,

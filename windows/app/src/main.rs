@@ -22,6 +22,7 @@ mod launch;
 mod lid;
 mod live;
 mod media;
+mod nook;
 mod page;
 mod paint;
 mod panel;
@@ -243,7 +244,10 @@ fn main() {
             return;
         }
         Some("--guard") => return taskbar::guard(words.get(2).and_then(|id| id.parse().ok()).unwrap_or(0)),
-        Some("--restore") => return taskbar::restore(),
+        Some("--restore") => {
+            nook::all_back();
+            return taskbar::restore();
+        }
         Some("--settings") => return page::run(),
         _ => {}
     }
@@ -275,6 +279,7 @@ fn main() {
     if let Err(trouble) = bar::run() {
         note(&format!("the bar: {trouble}"));
     }
+    nook::all_back();
     jobs::end();
     lid::give_back();
     live::close("");

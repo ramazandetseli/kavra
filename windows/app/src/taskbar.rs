@@ -110,6 +110,7 @@ pub fn guard(process: u32) {
             let _ = CloseHandle(process);
         }
     }
+    crate::nook::all_back();
     if hidden() {
         restore();
     }
